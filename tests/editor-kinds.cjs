@@ -19,6 +19,8 @@ const run=async([k,n])=>{
   for(const s of samples.filter(known).filter((_,i)=>i%n===k)){
     const ed=createEditor(document.body,{...s,mermaid,onMessage:t=>said.push(t)});await ed.ready;
     const base=ed.source,keys=ed.hits.map(h=>h.key);kinds.push(s.id);
+    // The English words describe the same figure.
+    if(s.en){await ed.setSource(s.en);if(ed.failed||ed.hits.length!==keys.length)problems.push(s.id+' differs in English: '+ed.hits.length+' of '+keys.length+' parts');await ed.setSource(base)}
     if(!keys.length)problems.push(s.id+' offers nothing to select');
     // One color and one icon stand for all of them.
     const flat=(items,name='')=>items.flatMap(t=>t.items?flat(t.grid||t.icon==='color'?t.items.slice(1,2):t.items,name+t.label+'>'):t.run?[[name+t.label,t.run]]:[]);

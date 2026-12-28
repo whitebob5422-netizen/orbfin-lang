@@ -1,0 +1,10 @@
+{"name":"Orbfin","scopeName":"source.orbfin","patterns":[
+  {"name":"string.quoted.double.orbfin","begin":"\"","end":"\"|$","patterns":[{"name":"constant.character.escape.orbfin","match":"\\\\."}]},
+  {"name":"comment.line.double-slash.orbfin","match":"//.*$"},
+  {"match":"^\\s*([\\p{L}_][\\p{L}\\p{N}_-]*)\\s*:\\s*([\\p{L}_][\\w-]*)","captures":{"1":{"name":"variable.other.orbfin"},"2":{"name":"entity.name.type.orbfin"}}},
+  {"match":"^\\s*(figure|slide|master|use|manual)\\b","name":"keyword.control.orbfin"},
+  {"match":"<->|->|<-|--","name":"keyword.operator.orbfin"},
+  {"match":"\\blabels\\b","name":"keyword.control.orbfin"},
+  {"match":"\\b([\\p{L}_][\\w-]*)(?=\\s*=)","name":"entity.other.attribute-name.orbfin"},
+  {"match":"#[0-9A-Fa-f]{3,8}\\b|-?\\b\\d+(?:\\.\\d+)?%?","name":"constant.numeric.orbfin"}
+]}

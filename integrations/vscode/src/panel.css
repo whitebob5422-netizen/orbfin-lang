@@ -1,0 +1,9 @@
+body{margin:0;padding:12px 16px 24px;background:var(--vscode-editor-background);color:var(--vscode-editor-foreground)}
+.orbfin-ui,.orbfin-ui[data-dark]{--orbfin-dark-paper:var(--vscode-editorWidget-background,#1b2028)}
+.orbfin-editor{min-height:60vh}
+.orbfin-editor,.orbfin-editor:hover,.orbfin-editor.orbfin-active{border-color:transparent;outline:0}
+/* One figure fills the panel, so its buttons stay above it, never over it. */
+.orbfin-editor .orbfin-bar{position:sticky;top:8px;width:fit-content;max-width:none;margin:0 0 20px;opacity:1;pointer-events:auto}
+/* Room for the buttons around a part at the edge. */
+.orbfin-stage{padding:44px 36px 0}
+#hint{margin:16px 2px 0;font-size:12px;color:var(--vscode-descriptionForeground)}

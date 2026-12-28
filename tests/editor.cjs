@@ -55,5 +55,6 @@ const used=new Set([...code.matchAll(/\bT\('((?:[^'\\]|\\.)*)'/g)].map(m=>m[1]))
 const table=new Function('return '+ja.slice(ja.indexOf('{ja:'),ja.indexOf('}};')+2))().ja;
 for(const k of used)assert.ok(Object.hasOwn(table,k),'No Japanese for: '+k);
 for(const k of Object.keys(table))assert.ok(used.has(k)||code.includes("'"+k+"'")||/^[a-z]+$/.test(k),'Unused: '+k);
-for(const s of E.samples){assert.ok(s.title.ja&&s.title.en);assert.ok(!/orbfin .*move=/.test(s.source))}
+for(const s of E.samples){assert.ok(s.title.ja&&s.title.en);assert.ok(!/orbfin .*move=/.test(s.source));assert.doesNotMatch(s.en??s.source,/[\u3040-\u30ff\u4e00-\u9fff]/,s.id)}
+assert.match(E.pictureFigure('a b.png',{w:1600,h:800},'x'),/size=\[900,450\] alt="x"$/);
 console.log('Editor sources passed: code blocks, insertion, JSON and YAML edits, '+used.size+' phrases in two languages.');

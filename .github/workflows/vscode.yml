@@ -1,0 +1,29 @@
+name: vscode
+# Publishes the VS Code extension on the Visual Studio Marketplace. It runs only
+# when a maintainer starts it. The Marketplace trusts this file by name (Trusted
+# Publishing on the page of the publisher), so there is no token to store.
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+  id-token: write
+jobs:
+  marketplace:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: {node-version: 22}
+      - run: node build.cjs
+      - name: Committed build matches the source
+        run: git diff --exit-code --stat
+      - run: npm install --ignore-scripts --no-audit --no-fund
+        working-directory: integrations/vscode
+      - run: npm install --no-save playwright@1.63.0
+      - run: npx playwright install --with-deps chromium
+      - run: node tests/vscode.cjs
+      - run: npm run package
+        working-directory: integrations/vscode
+      - run: npx vsce publish --oidc --packagePath orbfin-*.vsix
+        working-directory: integrations/vscode
