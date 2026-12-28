@@ -20,6 +20,10 @@ Orbfin（オーブフィン）は、図形とその関係をテキストで記�
 
 Mermaid と同じように、Markdown を表示するアプリへ短いコードで組み込めます。
 
+```sh
+npm install orbfin
+```
+
 ```js
 import mermaid from 'mermaid'
 import { embed } from 'orbfin/embed'
