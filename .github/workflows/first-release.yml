@@ -1,0 +1,24 @@
+name: first-release
+# Stages the very first version on npm. npm can only trust release.yml once the
+# package exists, so this one run uses a token kept in the NPM_TOKEN secret.
+# Nothing can be installed until a maintainer approves it on npmjs.com with
+# two-factor authentication. Delete this file and the secret afterwards.
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  npm:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: {node-version: 22, registry-url: 'https://registry.npmjs.org'}
+      - run: npm test
+      - name: Committed build matches the source
+        run: git diff --exit-code --stat
+      - run: npm install --global npm@12
+      - run: npm stage publish
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
