@@ -9,6 +9,7 @@ Orbfin は、Markdown のコードブロックに図を描く部品として使�
 | Electron のメインプロセス、エディターの拡張 | `orbfin/node` の `loadAssets`(画像の読み込み) |
 | 図をその場で編集するアプリ | `orbfin/editor`([下の説明](#図をその場で編集する)) |
 | VS Code | [拡張機能](../integrations/vscode) |
+| PowerPoint | [アドイン](../integrations/powerpoint) |
 
 ## 入れる
 

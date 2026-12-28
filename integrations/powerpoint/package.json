@@ -1,0 +1,12 @@
+{
+  "name": "orbfin-powerpoint",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "build": "node build.cjs",
+    "start": "node build.cjs https://localhost:3000 && node serve.cjs"
+  },
+  "dependencies": {"mermaid": "13.0.0"},
+  "devDependencies": {"office-addin-dev-certs": "^3.0.1"}
+}
