@@ -97,12 +97,20 @@ export interface NoteOptions extends Omit<EditorOptions, 'source' | 'language' |
   markdown: string;
   onChange?: (markdown: string) => void;
 }
-export interface CodeMirrorOptions extends Omit<EditorOptions, 'source' | 'language' | 'onChange' | 'onRemove' | 'onUndo' | 'onRedo'> {
+export interface CodeMirrorOptions extends Omit<EditorOptions, 'source' | 'language' | 'onChange' | 'onRemove' | 'onUndo' | 'onRedo' | 'resolve' | 'saveImage' | 'pickImage' | 'onAsset' | 'onDraw'> {
+  /** These get the CodeMirror view last, since one extension can serve many notes. */
+  resolve?: (name: string, view: any) => Asset | null | undefined | Promise<Asset | null | undefined>;
+  saveImage?: (file: File | Blob, asset: Asset, view: any) => string | { name: string; asset?: Asset } | null | Promise<string | { name: string; asset?: Asset } | null>;
+  pickImage?: (view: any) => File | Blob | null | undefined | Promise<File | Blob | null | undefined>;
+  onAsset?: (name: string, asset: Asset, view: any) => void;
+  onDraw?: (editor: FigureEditor, view: any) => void;
   /** false leaves the right click to the host. See insertItems. */
   menu?: boolean;
   /** The host's own items, below the figures. */
   menuItems?: (view: any) => MenuItem[];
   previews?: boolean;
+  /** false shows the source below the figure instead of in the note. */
+  sourceInNote?: boolean;
   /** false leaves pasted and dropped pictures to the host. */
   pastePictures?: boolean;
   /** true while the note shows its plain source. */
@@ -126,6 +134,8 @@ export declare function insertInto(view: any, figure: FigureSource, at?: number)
 export declare function figuresIn(view: any): (FigureBlock & { editor: FigureEditor | null })[];
 /** A figure around a picture, ready for annotations. */
 export declare function figureFromImage(file: File | Blob, options?: PictureOptions & LookOptions): Promise<FigureSource | null>;
+/** Read a PNG, JPEG or WebP picture for assets or resolve. */
+export declare function imageAsset(from: string | Blob): Promise<Asset>;
 export declare function findFigures(markdown: string): FigureBlock[];
 export declare function figureChange(markdown: string, block: FigureBlock, source: string): Change;
 /** start is the offset of the new block after the change. */
@@ -135,7 +145,7 @@ export declare const samples: readonly { id: string; language: Language; group: 
 export declare function setLanguage(tag?: string): void;
 declare const OrbfinEditor: {
   version: typeof version; Orbfin: typeof Orbfin; OrbfinMermaid: typeof OrbfinMermaid; createEditor: typeof createEditor; editNote: typeof editNote;
-  codeMirror: typeof codeMirror; insertItems: typeof insertItems; openInsertMenu: typeof openInsertMenu; insertInto: typeof insertInto; figuresIn: typeof figuresIn; figureFromImage: typeof figureFromImage;
+  codeMirror: typeof codeMirror; insertItems: typeof insertItems; openInsertMenu: typeof openInsertMenu; insertInto: typeof insertInto; figuresIn: typeof figuresIn; figureFromImage: typeof figureFromImage; imageAsset: typeof imageAsset;
   findFigures: typeof findFigures; figureChange: typeof figureChange; insertChange: typeof insertChange; samples: typeof samples; setLanguage: typeof setLanguage;
 };
 export default OrbfinEditor;

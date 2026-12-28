@@ -22,7 +22,7 @@ const editor=wrap(embed.slice(embed.indexOf("'use strict';")+13,embed.lastIndexO
 const browser='globalThis.Orbfin='+runtime+';\n';
 for(const [file,name,body] of [['orbfin-core','OrbfinCore',core],['orbfin-standard','OrbfinStandard',standard],['orbfin','Orbfin',runtime],['orbfin-mermaid','OrbfinMermaid',mermaid],['orbfin-embed','OrbfinEmbed',embed],['orbfin-editor','OrbfinEditor',editor]]){
   const bound=name==='OrbfinStandard'?'':name==='OrbfinEditor'?
-    'export const {version,Orbfin,OrbfinMermaid,createEditor,editNote,codeMirror,insertItems,openInsertMenu,insertInto,figuresIn,figureFromImage,findFigures,figureChange,insertChange,samples,setLanguage}='+name+';\n':name==='OrbfinEmbed'?
+    'export const {version,Orbfin,OrbfinMermaid,createEditor,editNote,codeMirror,insertItems,openInsertMenu,insertInto,figuresIn,figureFromImage,imageAsset,findFigures,figureChange,insertChange,samples,setLanguage}='+name+';\n':name==='OrbfinEmbed'?
     'export const {version,Orbfin,OrbfinMermaid,embed,markdownIt,imageAsset,assetNames,annotated,problemList,icons}='+name+';\n':name==='OrbfinMermaid'?
     'export const {version,kinds,parse,describe,strip,add,setPart,setItem,remove,rename,apply,render}='+name+';\n':'export const {render,parse,describe,readDeck,pages,toJSON,format,expand,run,version,types,assetOK,use,packages}='+name+';\n';
   put(file+'.js','globalThis.'+name+'='+body+';\n');
