@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<OfficeApp xmlns="http://schemas.microsoft.com/office/appforoffice/1.1" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:bt="http://schemas.microsoft.com/office/officeappbasictypes/1.0" xmlns:ov="http://schemas.microsoft.com/office/taskpaneappversionoverrides" xsi:type="TaskPaneApp">
+  <Id>7d1c0a52-3f0e-4c7b-9a86-5e2f4b8d6c31</Id>
+  <Version>1.0.0.0</Version>
+  <ProviderName>orbfin</ProviderName>
+  <DefaultLocale>ja-JP</DefaultLocale>
+  <DisplayName DefaultValue="orbfin"><Override Locale="en-US" Value="orbfin"/></DisplayName>
+  <Description DefaultValue="Mermaid と orbfin の図を、PowerPoint の図形として入れて編集します。"><Override Locale="en-US" Value="Insert Mermaid and orbfin figures as PowerPoint shapes, and edit them in place."/></Description>
+  <IconUrl DefaultValue="{{BASE}}/icon-32.png"/>
+  <HighResolutionIconUrl DefaultValue="{{BASE}}/icon-64.png"/>
+  <SupportUrl DefaultValue="https://github.com/whitebob5422-netizen/orbfin-lang/issues"/>
+  <AppDomains><AppDomain>{{ORIGIN}}</AppDomain></AppDomains>
+  <Hosts><Host Name="Presentation"/></Hosts>
+  <DefaultSettings><SourceLocation DefaultValue="{{BASE}}/index.html"/></DefaultSettings>
+  <Permissions>ReadWriteDocument</Permissions>
+  <VersionOverrides xmlns="http://schemas.microsoft.com/office/taskpaneappversionoverrides" xsi:type="VersionOverridesV1_0">
+    <Hosts>
+      <Host xsi:type="Presentation">
+        <DesktopFormFactor>
+          <GetStarted><Title resid="GetStarted.Title"/><Description resid="GetStarted.Text"/><LearnMoreUrl resid="Help.Url"/></GetStarted>
+          <ExtensionPoint xsi:type="PrimaryCommandSurface">
+            <OfficeTab id="TabInsert">
+              <Group id="Orbfin.Group">
+                <Label resid="Group.Label"/>
+                <Icon><bt:Image size="16" resid="Icon.16"/><bt:Image size="32" resid="Icon.32"/><bt:Image size="80" resid="Icon.80"/></Icon>
+                <Control xsi:type="Button" id="Orbfin.Open">
+                  <Label resid="Open.Label"/>
+                  <Supertip><Title resid="Open.Label"/><Description resid="Open.Text"/></Supertip>
+                  <Icon><bt:Image size="16" resid="Icon.16"/><bt:Image size="32" resid="Icon.32"/><bt:Image size="80" resid="Icon.80"/></Icon>
+                  <Action xsi:type="ShowTaskpane"><TaskpaneId>Orbfin.Pane</TaskpaneId><SourceLocation resid="Pane.Url"/></Action>
+                </Control>
+              </Group>
+            </OfficeTab>
+          </ExtensionPoint>
+        </DesktopFormFactor>
+      </Host>
+    </Hosts>
+    <Resources>
+      <bt:Images>
+        <bt:Image id="Icon.16" DefaultValue="{{BASE}}/icon-16.png"/>
+        <bt:Image id="Icon.32" DefaultValue="{{BASE}}/icon-32.png"/>
+        <bt:Image id="Icon.80" DefaultValue="{{BASE}}/icon-80.png"/>
+      </bt:Images>
+      <bt:Urls>
+        <bt:Url id="Pane.Url" DefaultValue="{{BASE}}/index.html"/>
+        <bt:Url id="Help.Url" DefaultValue="https://github.com/whitebob5422-netizen/orbfin-lang/tree/main/integrations/powerpoint"/>
+      </bt:Urls>
+      <bt:ShortStrings>
+        <bt:String id="Group.Label" DefaultValue="orbfin"/>
+        <bt:String id="Open.Label" DefaultValue="orbfin の図"><bt:Override Locale="en-US" Value="orbfin figure"/></bt:String>
+        <bt:String id="GetStarted.Title" DefaultValue="orbfin を使えます"><bt:Override Locale="en-US" Value="orbfin is ready"/></bt:String>
+      </bt:ShortStrings>
+      <bt:LongStrings>
+        <bt:String id="Open.Text" DefaultValue="図を入れる画面を開きます。スライドの図を選ぶと編集できます。"><bt:Override Locale="en-US" Value="Open the pane to insert a figure. Select a figure on a slide to edit it."/></bt:String>
+        <bt:String id="GetStarted.Text" DefaultValue="「挿入」タブの「orbfin の図」から始めます。"><bt:Override Locale="en-US" Value="Choose “orbfin figure” on the Insert tab."/></bt:String>
+      </bt:LongStrings>
+    </Resources>
+  </VersionOverrides>
+</OfficeApp>

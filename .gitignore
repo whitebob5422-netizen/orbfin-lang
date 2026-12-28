@@ -5,3 +5,4 @@ Thumbs.db
 integrations/vscode/lib/
 *.vsix
 *.tgz
+integrations/powerpoint/site/
