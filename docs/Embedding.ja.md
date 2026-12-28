@@ -10,6 +10,7 @@ Orbfin は、Markdown のコードブロックに図を描く部品として使�
 | 図をその場で編集するアプリ | `orbfin/editor`([下の説明](#図をその場で編集する)) |
 | VS Code | [拡張機能](../integrations/vscode) |
 | PowerPoint | [アドイン](../integrations/powerpoint) |
+| Obsidian | [プラグイン](../integrations/obsidian) |
 
 ## 入れる
 
@@ -87,7 +88,10 @@ new view.EditorView({ parent, doc: ノート, extensions: [commands.history(), f
 | `menuItems(view)` | 右クリックのメニューに、アプリ自身の項目を足す |
 | `menu: false` | 右クリックをアプリに任せる。図の一覧は `insertItems` で受け取れる |
 | `pastePictures: false` | 画像の貼り付けとドロップをアプリに任せる |
+| `sourceInNote: false` | 「記法」のボタンで、原稿を本文ではなく図の下に出す |
 | `showSource(state)` | `true` を返す間、図にせず原稿のまま見せる |
+
+`resolve`、`saveImage`、`pickImage`、`onAsset`、`onDraw` の最後の引数には、図のある `view` が入ります。1つの拡張を複数のノートで使うときに、どのノートの画像かを見分けられます。
 
 `figuresIn(view)` は、ノートの中の図と編集画面の一覧を返します。`EditorState.readOnly` か `EditorView.editable` で編集を止めると、図の編集も止まります。
 
@@ -192,6 +196,19 @@ code --install-extension orbfin-0.10.0.vsix
 ```
 
 配布サイト(Visual Studio Marketplace)に出すときは、`integrations/vscode/package.json` の `version` を本体にそろえて `CHANGELOG.md` に変更点を書き、main に入れてから GitHub Actions の `vscode` を手動で実行します。最初に一度だけ、配布サイトの発行者 `orbfin` のページにある Trusted Publishing に、このリポジトリと `vscode.yml` を登録します。
+
+## Obsidian
+
+Obsidian 1.15 は Mermaid を独自の描画(Pele)に替えました。その図には Mermaid の部品の名前が残らないため、注釈を重ねられません。[プラグイン](../integrations/obsidian)は Mermaid を同梱し、`mermaid` と `orbfin` のブロックを自分で描きます。CodeMirror 6 を使うほかのノートアプリに組み込むときは、`integrations/obsidian/src/main.js` を手本にできます。
+
+```sh
+npm run build
+cd integrations/obsidian
+npm install
+npm run build
+```
+
+できた `plugin` フォルダーの3つのファイルを、保管庫の `.obsidian/plugins/orbfin/` に置きます。コミュニティプラグインの一覧にはまだ公開していません。
 
 ## 新しい版を npm に出す
 

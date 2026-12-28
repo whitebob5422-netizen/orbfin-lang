@@ -75,6 +75,23 @@ const note='# 手順\n\n最初の段落。\n\n```mermaid\nflowchart LR\n  a[撮�
     await page.keyboard.press('Backspace');await page.waitForFunction(()=>!/flowchart/.test(cm.state.doc.toString()));
     await page.evaluate(()=>cm.destroy());
 
+    // One extension serves two notes, and the host can take it away again.
+    const two=await page.evaluate(async camera=>{
+      const [state,view,commands]=await Promise.all(['state','view','commands'].map(n=>import('@codemirror/'+n)));
+      const asked=[],part=new state.Compartment(),note='```orbfin\nphoto: image src="a.png" size=[200,100]\n```\n\n終わり\n';
+      const figures=OrbfinEditor.codeMirror({state,view,commands},{mermaid,sourceInNote:false,resolve:(name,v)=>{asked.push([name,v]);return camera}});
+      const views=['one','two'].map(id=>{const v=new view.EditorView({parent:document.querySelector('main'),doc:note,extensions:part.of(figures)});v.dom.id=id;return v});
+      await new Promise(done=>setTimeout(done,600));
+      const editors=views.map(v=>OrbfinEditor.figuresIn(v)[0].editor);await Promise.all(editors.map(e=>e.ready));
+      [...editors[0].element.querySelectorAll('.orbfin-bar button')].find(b=>b.textContent.includes('記法')).click();
+      const source=editors[0].element.querySelector('.orbfin-source')?.value,folded=!views[0].contentDOM.querySelector('.cm-line')?.textContent.includes('orbfin');
+      for(const v of views)v.dispatch({effects:part.reconfigure([])});
+      const left=document.querySelectorAll('#one .orbfin-editor,#two .orbfin-editor').length;views.forEach(v=>v.destroy());
+      return {asked:asked.map(([name,v])=>[name,v.dom.id]),source,folded,left};
+    },camera);
+    assert.deepEqual(two.asked.sort(),[['a.png','one'],['a.png','two']]);
+    assert.match(two.source,/^photo: image/);assert.equal(two.folded,true,'the source opens below the figure');assert.equal(two.left,0);
+
     // A page that already shows the note as HTML.
     const out=await page.evaluate(async note=>{
       const main=document.querySelector('main');main.innerHTML='<h1>手順</h1><pre><code class="language-mermaid">flowchart LR\n  a[撮影] --> b[検査]\n</code></pre><p>次</p>';

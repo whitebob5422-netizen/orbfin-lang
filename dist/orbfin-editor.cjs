@@ -7970,6 +7970,8 @@ function codeMirror(modules,options={}) {
   const {StateField,StateEffect,EditorState,Prec}=modules.state,{EditorView,Decoration,WidgetType,ViewPlugin,keymap}=modules.view,isolate=modules.commands?.isolateHistory;
   setLanguage(options.locale);
   const refresh=StateEffect.define(),full=isolate?[isolate.of('full')]:[];
+  // One extension can serve many notes, so the callbacks also get the view.
+  const inView=(view,more)=>({...options,...Object.fromEntries(['resolve','saveImage','pickImage','onAsset'].filter(k=>options[k]).map(k=>[k,(...a)=>options[k](...a,view)])),...more});
   // One editor per code block. It moves with its block and outlives redraws.
   class Slot {
     constructor(){this.box=null;this.editor=null;this.open=false;this.height=0}
@@ -7978,16 +7980,16 @@ function codeMirror(modules,options={}) {
         this.box=view.dom.ownerDocument.createElement('div');this.box.className='orbfin-block';this.box.contentEditable='false';
         const at=()=>this.block;
         this.source=this.block.source;
-        this.editor=createEditor(this.box,{...options,readOnly:!!options.readOnly||view.state.readOnly||!view.state.facet(EditorView.editable),language:this.block.language,source:this.source,
+        this.editor=createEditor(this.box,inView(view,{readOnly:!!options.readOnly||view.state.readOnly||!view.state.facet(EditorView.editable),language:this.block.language,source:this.source,
           onChange:s=>{this.source=s;const f=at();view.dispatch({changes:figureChange(view.state.doc.toString(),f,s),annotations:full,userEvent:'input.figure'})},
           onUndo:modules.commands&&(()=>modules.commands.undo(view)),onRedo:modules.commands&&(()=>modules.commands.redo(view)),
           onRemove:()=>{
             const f=at(),n=view.state.doc.length,gap=view.state.sliceDoc(f.end,f.end+2)==='\n\n'?2:1;
             view.dispatch({changes:{from:f.start,to:Math.min(n,f.end+gap)},annotations:full,userEvent:'delete.figure'});view.focus();
           },
-          onToggleSource:()=>{this.open=!this.open;view.dispatch({effects:refresh.of(null)})},sourceShown:()=>this.open,
+          ...(options.sourceInNote===false?{}:{onToggleSource:()=>{this.open=!this.open;view.dispatch({effects:refresh.of(null)})},sourceShown:()=>this.open}),
           onLeave:()=>{const f=at();view.focus();view.dispatch({selection:{anchor:Math.min(view.state.doc.length,f.end+1)}})},
-          onDraw:e=>{this.height=this.box.offsetHeight||this.height;view.requestMeasure();options.onDraw?.(e)}});
+          onDraw:e=>{this.height=this.box.offsetHeight||this.height;view.requestMeasure();options.onDraw?.(e,view)}}));
         this.stop=new ResizeObserver(()=>view.requestMeasure());this.stop.observe(this.box);
       }
       return this.box;
@@ -8020,17 +8022,19 @@ function codeMirror(modules,options={}) {
     provide:f=>[EditorView.decorations.from(f,v=>v.deco),EditorView.atomicRanges.of(w=>w.state.field(f).closed)]
   });
   const keeper=ViewPlugin.fromClass(class {
-    constructor(view){this.view=view;editorFields.set(view,field)}
+    constructor(view){this.view=view;this.slots=view.state.field(field).slots;editorFields.set(view,field)}
     update(u) {
       const now=u.state.field(field),was=u.startState.field(field,false);
       const locked=s=>!!options.readOnly||s.readOnly||!s.facet(EditorView.editable);
       if(locked(u.state)!==locked(u.startState))for(const s of now.slots)s.editor?.setReadOnly(locked(u.state));
       if(now===was)return;
+      this.slots=now.slots;
       // Undo, typing and other editors change the text from outside.
       for(const s of now.slots)if(s.editor&&s.source!==s.block.source){s.source=s.block.source;queueMicrotask(()=>s.editor?.setSource(s.source))}
-      for(const s of now.gone)queueMicrotask(()=>{if(!this.view.state.field(field).slots.includes(s))s.destroy()});
+      for(const s of now.gone)queueMicrotask(()=>{if(!this.slots.includes(s))s.destroy()});
     }
-    destroy(){for(const s of this.view.state.field(field).slots)s.destroy()}
+    // The host may have removed the extension, and the field with it.
+    destroy(){for(const s of this.slots)s.destroy()}
   });
   // Text typed at the edge of a closed block would break its fence, so the
   // cursor passes to the line before or after.
@@ -8049,7 +8053,7 @@ function codeMirror(modules,options={}) {
     s.editor.select(null);s.editor.focus();s.editor.say(T('The figure is selected. Press again to delete it.'));return true;
   };
   const picture=async(view,file,at)=>{
-    const f=await figureFromImage(file,{...options,onMessage:options.onMessage});
+    const f=await figureFromImage(file,inView(view));
     if(f)insertFigure(view,f,at);
   };
   const pictureIn=list=>[...(list??[])].find(f=>/^image\/(png|jpeg|webp)$/.test(f.type));
@@ -8059,7 +8063,7 @@ function codeMirror(modules,options={}) {
       e.preventDefault();
       const at=view.posAtCoords({x:e.clientX,y:e.clientY},false),r=view.state.selection.main;
       if(r.empty||at<r.from||at>r.to)view.dispatch({selection:{anchor:at}});
-      const more=options.menuItems?.(view)??[],items=[{label:T('Insert figure'),icon:'shapes',items:insertItems({...options,onInsert:f=>insertFigure(view,f)})}];
+      const more=options.menuItems?.(view)??[],items=[{label:T('Insert figure'),icon:'shapes',items:insertItems(inView(view,{onInsert:f=>insertFigure(view,f)}))}];
       menu.open(view.dom.ownerDocument,[...items,...(more.length?[{divider:true},...more]:[])],e.clientX,e.clientY,{back:()=>view.focus(),dark:options.theme==='dark'||options.theme!=='light'&&isDark(view.dom)});
       return true;
     },
@@ -8092,6 +8096,6 @@ function insertInto(view,f,at=view.state.selection.main.head) {
   const {start,...change}=insertChange(view.state.doc.toString(),at,f);
   view.dispatch({changes:change,userEvent:'input.figure'});return start;
 }
-return Object.freeze({version:Orbfin.version,Orbfin,OrbfinMermaid,createEditor,editNote,codeMirror,insertItems,openInsertMenu,insertInto,figuresIn,figureFromImage,pictureFigure,findFigures,figureChange,insertChange,samples:Object.freeze(samples),setLanguage});
+return Object.freeze({version:Orbfin.version,Orbfin,OrbfinMermaid,createEditor,editNote,codeMirror,insertItems,openInsertMenu,insertInto,figuresIn,figureFromImage,pictureFigure,imageAsset,findFigures,figureChange,insertChange,samples:Object.freeze(samples),setLanguage});
 
 })();

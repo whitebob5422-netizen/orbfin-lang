@@ -1,0 +1,11 @@
+{
+  "name": "orbfin-obsidian",
+  "private": true,
+  "version": "0.10.0",
+  "license": "MIT",
+  "scripts": {
+    "build": "node build.cjs"
+  },
+  "dependencies": {"mermaid": "13.0.0"},
+  "devDependencies": {"esbuild": "0.28.2"}
+}

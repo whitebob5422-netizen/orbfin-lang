@@ -6,3 +6,4 @@ integrations/vscode/lib/
 *.vsix
 *.tgz
 integrations/powerpoint/site/
+integrations/obsidian/plugin/
