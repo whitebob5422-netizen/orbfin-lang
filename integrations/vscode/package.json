@@ -1,58 +1,79 @@
 {
-  "name": "orbfin-markdown",
-  "displayName": "Orbfin Markdown Preview",
-  "description": "Diagrams, annotated photographs and annotations on Mermaid in the Markdown preview",
+  "name": "orbfin",
+  "displayName": "%displayName%",
+  "description": "%description%",
   "license": "MIT",
   "version": "0.10.0",
   "publisher": "orbfin",
-  "private": true,
+  "icon": "media/icon.png",
+  "galleryBanner": {"color": "#f4f7ff", "theme": "light"},
+  "pricing": "Free",
+  "homepage": "https://github.com/whitebob5422-netizen/orbfin-lang/tree/main/integrations/vscode#readme",
+  "bugs": {"url": "https://github.com/whitebob5422-netizen/orbfin-lang/issues"},
+  "qna": "https://github.com/whitebob5422-netizen/orbfin-lang/issues",
   "repository": {
     "type": "git",
     "url": "https://github.com/whitebob5422-netizen/orbfin-lang.git",
     "directory": "integrations/vscode"
   },
-  "engines": {
-    "vscode": "^1.121.0"
-  },
-  "categories": [
-    "Visualization",
-    "Other"
-  ],
-  "keywords": [
-    "markdown",
-    "mermaid",
-    "diagram",
-    "annotation"
-  ],
+  "engines": {"vscode": "^1.121.0"},
+  "categories": ["Visualization", "Education", "Other"],
+  "keywords": ["mermaid", "markdown", "diagram", "flowchart", "image annotation", "annotate", "screenshot", "visual editor", "drag and drop", "作図", "図", "注釈"],
   "main": "./extension.cjs",
+  "l10n": "./l10n",
   "activationEvents": [],
   "capabilities": {
-    "untrustedWorkspaces": {
-      "supported": true
-    },
-    "virtualWorkspaces": {
-      "supported": "limited",
-      "description": "Images are read only from folders on this computer."
-    }
+    "untrustedWorkspaces": {"supported": true},
+    "virtualWorkspaces": {"supported": false, "description": "%virtual%"}
   },
   "contributes": {
     "markdown.markdownItPlugins": true,
-    "markdown.previewStyles": [
-      "./lib/dist/orbfin-embed.css",
-      "./preview.css"
+    "markdown.previewStyles": ["./lib/dist/orbfin-embed.css", "./src/preview.css"],
+    "markdown.previewScripts": ["./lib/preview.js"],
+    "commands": [
+      {"command": "orbfin.openSample", "title": "%command.openSample%", "category": "Orbfin"},
+      {"command": "orbfin.editFigure", "title": "%command.editFigure%", "category": "Orbfin", "icon": "$(edit)"},
+      {"command": "orbfin.insertFigure", "title": "%command.insertFigure%", "category": "Orbfin"},
+      {"command": "orbfin.annotatePicture", "title": "%command.annotatePicture%", "category": "Orbfin"}
     ],
-    "markdown.previewScripts": [
-      "./lib/preview.js"
+    "submenus": [{"id": "orbfin.menu", "label": "%menu%"}],
+    "menus": {
+      "editor/context": [{"submenu": "orbfin.menu", "when": "editorLangId == markdown && resourceScheme =~ /^(file|untitled)$/", "group": "1_modification@9"}],
+      "orbfin.menu": [
+        {"command": "orbfin.insertFigure", "group": "1@1"},
+        {"command": "orbfin.annotatePicture", "group": "1@2"},
+        {"command": "orbfin.editFigure", "group": "2@1"}
+      ],
+      "webview/context": [{"command": "orbfin.editFigure", "when": "webviewId =~ /^(vscode\\.)?markdown\\.preview/ && webviewSection =~ /^(mermaid|orbfin)$/", "group": "navigation@0"}]
+    },
+    "configuration": {
+      "title": "Orbfin",
+      "properties": {
+        "orbfin.codeLens": {"type": "boolean", "default": true, "scope": "resource", "description": "%config.codeLens%"}
+      }
+    },
+    "languages": [{"id": "orbfin", "aliases": ["Orbfin"], "extensions": [".orbfin"], "configuration": "./syntaxes/language-configuration.json"}],
+    "grammars": [
+      {"language": "orbfin", "scopeName": "source.orbfin", "path": "./syntaxes/orbfin.tmLanguage.json"},
+      {"scopeName": "markdown.orbfin.codeblock", "path": "./syntaxes/codeblock.tmLanguage.json", "injectTo": ["text.html.markdown"], "embeddedLanguages": {"meta.embedded.block.orbfin": "orbfin"}}
+    ],
+    "walkthroughs": [
+      {
+        "id": "start",
+        "title": "%walk.title%",
+        "description": "%walk.description%",
+        "steps": [
+          {"id": "sample", "title": "%walk.sample.title%", "description": "%walk.sample.text%", "media": {"image": "%walk.sample.image%", "altText": "%walk.sample.alt%"}, "completionEvents": ["onCommand:orbfin.openSample"]},
+          {"id": "picture", "title": "%walk.picture.title%", "description": "%walk.picture.text%", "media": {"image": "%walk.picture.image%", "altText": "%walk.picture.alt%"}, "completionEvents": ["onCommand:orbfin.annotatePicture"]},
+          {"id": "insert", "title": "%walk.insert.title%", "description": "%walk.insert.text%", "media": {"image": "%walk.insert.image%", "altText": "%walk.insert.alt%"}, "completionEvents": ["onCommand:orbfin.insertFigure"]}
+        ]
+      }
     ]
   },
   "scripts": {
     "build": "node build.cjs",
     "package": "node build.cjs && vsce package --no-dependencies"
   },
-  "files": [
-    "extension.cjs",
-    "preview.css",
-    "lib",
-    "README.md"
-  ]
+  "devDependencies": {"@vscode/vsce": "4.1.1", "mermaid": "13.0.0"},
+  "files": ["extension.cjs", "src/*.cjs", "src/preview.css", "lib", "l10n", "media", "sample", "syntaxes", "package.nls*.json", "README.md", "README.ja.md", "CHANGELOG.md", "LICENSE"]
 }

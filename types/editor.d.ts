@@ -134,18 +134,20 @@ export declare function insertInto(view: any, figure: FigureSource, at?: number)
 export declare function figuresIn(view: any): (FigureBlock & { editor: FigureEditor | null })[];
 /** A figure around a picture, ready for annotations. */
 export declare function figureFromImage(file: File | Blob, options?: PictureOptions & LookOptions): Promise<FigureSource | null>;
+/** The source of a figure around a picture whose name and size are known. */
+export declare function pictureFigure(name: string, asset: { w: number; h: number }, alt?: string): string;
 /** Read a PNG, JPEG or WebP picture for assets or resolve. */
 export declare function imageAsset(from: string | Blob): Promise<Asset>;
 export declare function findFigures(markdown: string): FigureBlock[];
 export declare function figureChange(markdown: string, block: FigureBlock, source: string): Change;
 /** start is the offset of the new block after the change. */
 export declare function insertChange(markdown: string, offset: number, figure: FigureSource): Change & { start: number };
-export declare const samples: readonly { id: string; language: Language; group: string; title: { ja: string; en: string }; source: string }[];
+export declare const samples: readonly { id: string; language: Language; group: string; title: { ja: string; en: string }; source: string; /** The source with English words, where it has any. */ en?: string }[];
 /** Set the language of the interface. Without a tag, use that of the page. */
 export declare function setLanguage(tag?: string): void;
 declare const OrbfinEditor: {
   version: typeof version; Orbfin: typeof Orbfin; OrbfinMermaid: typeof OrbfinMermaid; createEditor: typeof createEditor; editNote: typeof editNote;
   codeMirror: typeof codeMirror; insertItems: typeof insertItems; openInsertMenu: typeof openInsertMenu; insertInto: typeof insertInto; figuresIn: typeof figuresIn; figureFromImage: typeof figureFromImage; imageAsset: typeof imageAsset;
-  findFigures: typeof findFigures; figureChange: typeof figureChange; insertChange: typeof insertChange; samples: typeof samples; setLanguage: typeof setLanguage;
+  pictureFigure: typeof pictureFigure; findFigures: typeof findFigures; figureChange: typeof figureChange; insertChange: typeof insertChange; samples: typeof samples; setLanguage: typeof setLanguage;
 };
 export default OrbfinEditor;

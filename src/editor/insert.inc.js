@@ -2,6 +2,8 @@
 const samples=/*@SAMPLES@*/[];
 const groupNames={connections:'Connections',design:'Design',plan:'Planning',think:'Thinking',data:'Numbers',shapes:'Shapes and sketches'};
 const titleIn=s=>s.title[currentLanguage]??s.title.en;
+// Samples without words have a single source for every language.
+const sourceIn=s=>currentLanguage==='ja'?s.source:s.en??s.source;
 const titleOf=kind=>{const s=samples.find(s=>s.id===kind);return s?titleIn(s):T('Mermaid diagram')};
 // A new figure around a picture, ready for annotations.
 function pictureFigure(name,asset,alt=T('Picture')) {
@@ -10,8 +12,8 @@ function pictureFigure(name,asset,alt=T('Picture')) {
 }
 const previews=new Map();
 async function preview(card,s,options) {
-  const key=s.id+(isDark(card.ownerDocument.body)?'-dark':'');
-  if(!previews.has(key))previews.set(key,(async()=>s.language==='orbfin'?(options.engine??Orbfin).render(s.source,options.assets??{}):(await inTurn(()=>options.mermaid.render('orbfin-preview-'+(++serialNumber),s.source))).svg)());
+  const source=sourceIn(s),key=s.id+'-'+currentLanguage+(isDark(card.ownerDocument.body)?'-dark':'');
+  if(!previews.has(key))previews.set(key,(async()=>s.language==='orbfin'?(options.engine??Orbfin).render(source,options.assets??{}):(await inTurn(()=>options.mermaid.render('orbfin-preview-'+(++serialNumber),source))).svg)());
   let svg;
   try{svg=await previews.get(key)}catch(e){previews.delete(key);throw e}
   if(!card.isConnected)return;
@@ -25,7 +27,7 @@ function insertItems(options) {
   const insert=(language,source)=>options.onInsert({language,source});
   // Offer only what the host's version of Mermaid can draw.
   const drawn=s=>{try{return !options.mermaid.detectType||!!options.mermaid.detectType(s.source)}catch{return false}};
-  const of=group=>samples.filter(s=>s.group===group&&(s.language==='orbfin'||options.mermaid&&drawn(s))).map(s=>({label:titleIn(s),icon:s.id==='sketch'?'shapes':s.id,run:()=>insert(s.language,s.source),...(options.previews===false?{}:{preview:card=>preview(card,s,options)})}));
+  const of=group=>samples.filter(s=>s.group===group&&(s.language==='orbfin'||options.mermaid&&drawn(s))).map(s=>({label:titleIn(s),icon:s.id==='sketch'?'shapes':s.id,run:()=>insert(s.language,sourceIn(s)),...(options.previews===false?{}:{preview:card=>preview(card,s,options)})}));
   const groups=Object.keys(groupNames).map(group=>({label:T(groupNames[group]),icon:group,items:of(group)})).filter(g=>g.items.length);
   return [...groups.slice(0,-1),...(groups.length>1?[{divider:true}]:[]),groups.at(-1),{label:T('Annotated picture…'),icon:'photo',run:async()=>{
     const helper=pictureHelper(options),file=await helper.pickImage(),got=file&&await helper.importImage(file);

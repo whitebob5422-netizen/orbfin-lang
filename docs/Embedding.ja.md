@@ -185,17 +185,17 @@ md.use(markdownIt, { assets: (source, env) => 画像の辞書 })
 
 ## VS Code
 
-VS Code 1.121 以降は Mermaid を標準で描きます。[拡張機能](../integrations/vscode)はその図に注釈を重ね、`orbfin` のブロックも表示します。
+[拡張機能](../integrations/vscode)を入れると、組み込みの作業をせずに使えます。Markdown の図をマウスで編集し、画像に注釈を付け、図を挿入できます。編集画面は `orbfin/editor`、プレビューの表示は `orbfin/embed` です。VS Code 1.121 以降で動きます。
 
 ```sh
 npm run build
 cd integrations/vscode
-node build.cjs
-npx @vscode/vsce package --no-dependencies
-code --install-extension orbfin-markdown-0.10.0.vsix
+npm install
+npm run package
+code --install-extension orbfin-0.10.0.vsix
 ```
 
-拡張機能の配布サイトにはまだ公開していません。
+配布サイト(Visual Studio Marketplace)に出すときは、`integrations/vscode/package.json` の `version` を本体にそろえて `CHANGELOG.md` に変更点を書き、main に入れてから GitHub Actions の `vscode` を手動で実行します。最初に一度だけ、配布サイトの発行者 `orbfin` のページにある Trusted Publishing に、このリポジトリと `vscode.yml` を登録します。
 
 ## Obsidian
 
