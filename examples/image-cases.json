@@ -1,0 +1,98 @@
+[
+  {
+    "id": "inspection",
+    "title": "写真で追う外観検査",
+    "category": "拡張",
+    "tip": "inspectionLine は工場向けの追加定義です。箱を1行増やすと、矢印と工程の順序も増えます。写真は説明用の生成画像です。",
+    "source": "figure structure \"撮像から検査結果の確認まで\"\nline: inspectionLine {\n  camera: box \"撮像する\" src=\"camera\"\n    alt=\"レンズを取り付けた工業用カメラ\" color=blue bold\n  pc: box \"画像を判定する\" color=navy solid bold\n  check: box \"結果を確認する\" src=\"parts\"\n    alt=\"二つのリングを並べた検査画像\" color=mint bold\n}",
+    "extension": true
+  },
+  {
+    "id": "machine",
+    "title": "撮像機器と検査PCをつなぐ",
+    "category": "基本",
+    "tip": "画像の付いた箱も、同じ ID で複数の線をつなげます。画像の差し替え後も接続先は変わりません。",
+    "source": "figure structure \"検査PCで画像を処理して結果を2か所に送る\"\ndevice: network {\n  cell: zone \"撮像ユニット\" color=blue {\n    cam: box \"工業用カメラ\" src=\"camera\"\n      alt=\"レンズ付きの撮像機器\" bold\n  }\n  pc: box \"検査 PC\" color=navy solid bold\n  output: zone \"出力先\" color=mint {\n    screen: box \"検査画面\" src=\"parts\"\n      alt=\"リングの比較画面\" color=mint bold\n    db: cylinder \"判定履歴\" color=mint\n  }\n}\ncam -> pc \"画像\"\npc -> screen \"表示\" color=mint\npc -> db \"記録\" color=mint",
+    "extension": false
+  },
+  {
+    "id": "compare",
+    "title": "空から見た火星と地上の火星",
+    "category": "標準",
+    "tip": "compare で写真を比較します。左は NASA/JPL-Caltech、右は NASA/JPL-Caltech/ASU/MSSS 提供。",
+    "source": "figure comparison \"火星の地表を二つの視点で比較\"\nmars: compare {\n  sky: box \"上空から見た走行跡\" src=\"aerial\"\n    alt=\"火星の砂地に残る走行跡\" color=amber\n  land: box \"地上から見たヘリ\" src=\"airfield\"\n    alt=\"岩場の中央にある小型ヘリ\" color=navy\n}",
+    "extension": false
+  },
+  {
+    "id": "changes",
+    "title": "目視からカメラ検査へ",
+    "category": "拡張",
+    "tip": "beforeAfter は2項目だけを許し、変更前から変更後への changesTo 関係と矢印を補います。",
+    "source": "figure structure \"外観検査の方法を変える\"\nupdate: beforeAfter {\n  old: box \"導入前　目視検査\" color=navy bold\n  next: box \"導入後　カメラ検査\" src=\"camera\"\n    alt=\"撮像ユニットの例\" color=mint bold\n}",
+    "extension": true
+  },
+  {
+    "id": "radial",
+    "title": "設備を中心に関連機器を配置",
+    "category": "基本",
+    "tip": "radial の先頭の箱が中心になります。カメラと対象部品の写真を個別に変更できます。",
+    "source": "figure structure \"検査PCを中心に機器と画像を配置\"\nstation: radial {\n  host: box \"検査 PC\" color=navy solid bold\n  plc: box \"PLC\" color=purple\n  cam: box \"カメラ\" src=\"camera\" alt=\"撮像用カメラ\"\n  light: box \"照明\" color=amber\n  screen: box \"検査画面\" src=\"parts\" alt=\"金属リングの検査画像\" color=mint\n}",
+    "extension": false
+  },
+  {
+    "id": "quadrants",
+    "title": "2軸で整理する撮像条件",
+    "category": "標準",
+    "tip": "matrix のセルごとに、テキストだけの説明と画像付きの説明を混在できます。",
+    "source": "figure concept \"検査前後の確認事項を整理\"\nsetup: matrix xLabel=\"撮像前　　　　　撮像後\" yLabel=\"画像　　　　機器\" {\n  fix: cell \"レンズの固定\" src=\"camera\"\n    alt=\"治具に固定したカメラ\"\n  drift: cell \"位置ずれを確認\"\n  exposure: cell \"明るさを設定\"\n  result: cell \"線傷を確認\" src=\"parts\"\n    alt=\"二つの金属リング\"\n}",
+    "extension": false
+  },
+  {
+    "id": "pyramid",
+    "title": "検査の目的と手段を積み上げる",
+    "category": "標準",
+    "tip": "tier にも src を指定できます。段の幅に合わせて写真とラベルが配置されます。",
+    "source": "figure structure \"検査の目的、対象、手段\"\nlevels: pyramid {\n  goal: tier \"品質の保証\"\n  target: tier \"検査対象　リング\" src=\"parts\" alt=\"検査するリング\"\n  hardware: tier \"撮像手段　カメラ\" src=\"camera\" alt=\"工業用カメラ\"\n}",
+    "extension": false
+  },
+  {
+    "id": "funnel",
+    "title": "確認対象を段階的に絞り込む",
+    "category": "標準",
+    "tip": "stage の一部に検査画像を入れた例です。段の幅は処理件数の比率を示しません。",
+    "source": "figure structure \"検査画像から再確認の対象を選ぶ\"\nreview: funnel {\n  all: stage \"撮像した画像\" src=\"parts\" alt=\"金属リングの全体像\"\n  list: stage \"線傷の候補\"\n  check: stage \"要確認\"\n}",
+    "extension": false
+  },
+  {
+    "id": "venn",
+    "title": "二つの担当領域と共通作業",
+    "category": "標準",
+    "tip": "集合と共通部分に写真を追加できます。共通作業が双方に含まれることも記録されます。",
+    "source": "figure structure \"設備担当と品質担当が一緒に実施すること\"\nteams: venn {\n  equipment: set \"設備担当\" src=\"camera\" alt=\"カメラの取付状態\"\n  quality: set \"品質担当\" src=\"parts\" alt=\"検査対象のリング\"\n  shared: intersection \"検査条件の確認\"\n}",
+    "extension": false
+  },
+  {
+    "id": "rings",
+    "title": "ラインの中にある設備と機器",
+    "category": "標準",
+    "tip": "外から内への包含関係と、最も内側にある実物の写真を組み合わせます。",
+    "source": "figure structure \"製造ラインに含まれる検査機器\"\nsite: rings {\n  production: layer \"製造ライン\"\n  station: layer \"検査設備\"\n  camera: layer \"カメラ\" src=\"camera\" alt=\"レンズ付きのカメラ\"\n}",
+    "extension": false
+  },
+  {
+    "id": "notes",
+    "title": "写真の一部を拡大して比較",
+    "category": "標準",
+    "tip": "右上の領域を region=ne で選びます。画像の差し替え後は注目箇所と説明が合うか確認してください。",
+    "source": "figure annotation \"金属リングの表面を見比べ、線傷が疑われる箇所を記録する\"\nsheet: zone \"外観検査　／　リングの端面\" color=navy {\n  inspection: annotate {\n    rings: image src=\"parts\" alt=\"金属リングが左右に並ぶ説明用の画像\"\n    scratch: detail \"右上の線傷を確認\" region=ne\n  }\n  checks: compare {\n    normal: box \"左　基準リング\" color=mint bold\n    candidate: box \"右　線傷の疑い\" color=amber bold\n  }\n}\nrel candidate pointsTo scratch",
+    "extension": false
+  },
+  {
+    "id": "slide",
+    "title": "1枚のスライドに写真と説明を置く",
+    "category": "基本",
+    "tip": "大きい写真は image で独立して配置できます。slide の指定を外してタイトルを通常の text に変えると、内容に合わせた図になります。",
+    "source": "figure slide \"カメラ取付時の確認箇所\"\nslide 16:9\nheading: text \"撮像ユニットの取付を確認する\" in=title bold\nbody: row {\n  unit: image src=\"camera\" alt=\"取付金具とレンズのあるカメラ\"\n  checklist: zone \"確認箇所\" color=mint {\n    lens: box \"レンズの固定\" color=mint\n    jig: box \"金具の向き\" color=mint\n    wire: box \"ケーブルの取り回し\" color=mint\n  }\n}\nrel checklist labels unit",
+    "extension": false
+  }
+]

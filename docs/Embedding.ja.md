@@ -1,0 +1,201 @@
+# アプリに組み込む
+
+Orbfin は、Markdown のコードブロックに図を描く部品として使えます。Mermaid と並べて使う前提で、Mermaid 本体は含みません。アプリが使っている版をそのまま渡します。
+
+| 使う場所 | 使うもの |
+|---|---|
+| ブラウザー、Electron の画面 | `orbfin/embed` の `embed` |
+| markdown-it を使うアプリ、サーバー側の変換 | `orbfin/embed` の `markdownIt` |
+| Electron のメインプロセス、エディターの拡張 | `orbfin/node` の `loadAssets`(画像の読み込み) |
+| 図をその場で編集するアプリ | `orbfin/editor`([下の説明](#図をその場で編集する)) |
+| VS Code | [拡張機能](../integrations/vscode) |
+
+## 入れる
+
+```sh
+npm install orbfin
+```
+
+実行時に必要な外部パッケージはありません。型定義も入っています。
+
+## 画面に描く
+
+```js
+import mermaid from 'mermaid'
+import { embed } from 'orbfin/embed'
+import 'orbfin/embed.css'
+
+mermaid.initialize({ startOnLoad: false })
+const figures = await embed(document.querySelector('#note'), { mermaid })
+```
+
+`#note` の中の `orbfin` と `mermaid` のコードブロックをすべて図に置き換えます。Mermaid の図に `%% orbfin` の行があれば、注釈も付けます。すでにアプリが Mermaid を描いている場合は `mermaid` を渡さずに使い、描いた後の SVG に `OrbfinMermaid.apply(svg, source)` を呼びます。
+
+| 指定 | 内容 |
+|---|---|
+| `mermaid` | アプリが使う Mermaid。省くと `orbfin` のブロックだけを描く |
+| `assets` | 画像の辞書 `{ 名前: { url, w, h } }` |
+| `resolve(name)` | `assets` にない画像を求められたときに呼ぶ関数。非同期でもよい |
+| `icons` | 追加のアイコン。`camera` や `database` など16種類は最初から使える |
+| `engine` | 構図を追加したエンジン。`Orbfin.use(拡張)` の戻り値 |
+| `showProblems` | `false` で、適用できなかった行の表示を消す |
+
+戻り値は図ごとの記録です。`problems` に適用できなかった行、`error` に描けなかった理由、`view` にドラッグなどの編集に使う[操作](Extensions.ja.md#mermaid)が入ります。1つの図に間違いがあっても、ほかの図は描きます。
+
+script 要素で読み込む場合は `dist/orbfin-embed.js` を使います。グローバル名は `OrbfinEmbed` です。
+
+## 画像を読む
+
+原稿の `src="images/camera.jpg"` は名前にすぎず、Orbfin が自分で読みに行くことはありません。どのファイルを渡すかは、アプリが決めます。Node.js と Electron では次の関数を使えます。
+
+```js
+import { loadAssets } from 'orbfin/node'
+
+const { assets, problems } = loadAssets(source, { dir: ノートのあるフォルダー, root: 保管庫のフォルダー })
+```
+
+`dir` から見たパスで PNG、JPEG、WebP を読みます。`root` の外にあるファイルは、`..` やリンクを使っても読みません。Mermaid の図の画像には `language: 'mermaid'` を付けます。ブラウザーだけのアプリでは、`imageAsset(file)` で選択されたファイルを変換できます。
+
+## 図をその場で編集する
+
+`orbfin/editor` は、図の上で部品を追加、接続、移動、回転できる編集画面です。編集の結果はすべて Mermaid か Orbfin の原稿に戻ります。表示用の `orbfin/embed` の機能も含むので、どちらか一方を読み込みます。PC のマウスとキーボードでの操作を前提にしています。
+
+### CodeMirror 6 のノートに組み込む
+
+```js
+import * as state from '@codemirror/state'
+import * as view from '@codemirror/view'
+import * as commands from '@codemirror/commands'
+import mermaid from 'mermaid'
+import { codeMirror } from 'orbfin/editor'
+import 'orbfin/editor.css'
+
+mermaid.initialize({ startOnLoad: false })
+const figures = codeMirror({ state, view, commands }, {
+  mermaid,
+  resolve: name => 画像を読む(name),
+  saveImage: async (file, asset) => ({ name: await 画像を保存する(file), asset })
+})
+new view.EditorView({ parent, doc: ノート, extensions: [commands.history(), figures] })
+```
+
+`mermaid` と `orbfin` のコードブロックが図に変わり、本文の右クリックに「図を挿入」が出ます。画像の貼り付けとドロップも受け取ります。元に戻す操作は CodeMirror の履歴と共通です。CodeMirror はアプリが使っているものを渡します。同じページに2つ目の CodeMirror があると動かないためです。
+
+| 指定 | 内容 |
+|---|---|
+| `menuItems(view)` | 右クリックのメニューに、アプリ自身の項目を足す |
+| `menu: false` | 右クリックをアプリに任せる。図の一覧は `insertItems` で受け取れる |
+| `pastePictures: false` | 画像の貼り付けとドロップをアプリに任せる |
+| `showSource(state)` | `true` を返す間、図にせず原稿のまま見せる |
+
+`figuresIn(view)` は、ノートの中の図と編集画面の一覧を返します。`EditorState.readOnly` か `EditorView.editable` で編集を止めると、図の編集も止まります。
+
+### 表示済みの HTML に組み込む
+
+```js
+import { editNote, openInsertMenu, insertChange } from 'orbfin/editor'
+
+const note = await editNote(document.querySelector('#note'), { markdown, mermaid, onChange: 保存する })
+```
+
+HTML にしたノートのコードブロックを編集画面に置き換え、変更後の Markdown 全体を `onChange` に渡します。右クリックでの挿入は `openInsertMenu({ x, y, mermaid, onInsert })` と `insertChange(markdown, 位置, 図)` で作れます。[integrations/electron](../integrations/electron) がこの形です。
+
+### 図を1つだけ編集する
+
+```js
+import { createEditor } from 'orbfin/editor'
+
+const editor = createEditor(要素, { language: 'mermaid', source, mermaid, onChange: s => 保存する(s) })
+```
+
+### 共通の指定
+
+| 指定 | 内容 |
+|---|---|
+| `assets`、`resolve(name)`、`icons`、`engine` | `embed` と同じ |
+| `saveImage(file, asset)` | 追加された画像を保存し、原稿に書く名前を返す。`null` で取り消し。省くと縮小した画像を `onAsset(name, asset)` に渡す |
+| `pickImage()` | アプリのファイル選択を使う |
+| `readOnly` | 選択だけできる表示にする |
+| `theme` | `'light'` か `'dark'`。省くと、図の後ろの背景の明るさに合わせる |
+| `locale` | `'ja'` か `'en'`。省くとページの言語に合わせる |
+| `onMessage(text)` | 短い知らせをアプリの表示で出す |
+
+図には下地がなく、ノートの背景の上に直接描きます。暗い背景では、読めなくなる文字と線の色だけを変えます。Mermaid の配色もそろえる場合は、描く直前に設定を替えます。
+
+```js
+let was
+const themed = {
+  render(id, source) {
+    const dark = 暗い表示か()
+    if (dark !== was) mermaid.initialize({ startOnLoad: false, theme: (was = dark) ? 'dark' : 'default' })
+    return mermaid.render(id, source)
+  },
+  detectType: source => mermaid.detectType(source)
+}
+```
+
+色は `--orbfin-accent`、`--orbfin-paper`、`--orbfin-line` などの変数で変えられます。`.orbfin-ui` に指定します。
+
+### できること
+
+- 部品を引いて動かす。ほかの部品の中心にそろい、Alt を押すとそろえない。位置に意味がある図(ガントチャートや棒グラフなど)では、注釈と画像だけが動く
+- 四方の「+」を押すと追加、別の部品まで引くと接続。線の両端も引いてつなぎ直せる
+- ダブルクリックで文字を直す。Shift+Enter で改行
+- 注釈(説明、番号、囲み枠)と画像を、部品、線、画像の中の一点に付ける
+- 図形は角のつまみで回す。大きさは反対側の角か辺を動かさずに変わる
+- 写真の一部を拡大して見せる。対象の枠、線、拡大図、説明は、色と形がそろう
+- 描けない結果になる操作は、取り消して理由を知らせる
+- 挿入できる図は、渡した Mermaid の版が描けるものだけが出る
+
+script 要素で読み込む場合は `dist/orbfin-editor.js` を使います。グローバル名は `OrbfinEditor` です。
+
+## Electron
+
+[integrations/electron](../integrations/electron) が動く最小の例です。メインプロセスがノートと画像を読み書きし、画面が図を描いて編集します。本文を右クリックすると図を挿入できます。編集はすぐ `note.md` に保存されます。画面側からファイルを直接読む必要はありません。
+
+```sh
+npm run build
+cd integrations/electron
+npm install
+npm start
+```
+
+Content Security Policy を設定する場合は `style-src` に `'unsafe-inline'`、`img-src` に `data:` が必要です。編集画面は `blob:` も許可すると画像の多いノートで軽くなります。なくても動きます。Mermaid も同じ `style-src` を必要とします。
+
+## markdown-it
+
+```js
+import MarkdownIt from 'markdown-it'
+import { markdownIt } from 'orbfin/embed'
+
+const md = new MarkdownIt()
+md.use(markdownIt, { assets: (source, env) => 画像の辞書 })
+```
+
+`orbfin` のブロックを SVG にします。画面がなくても動きます。Mermaid の図は表示した後でないと大きさが決まらないので、注釈は画面側の `embed` で付けます。
+
+## 見た目
+
+`orbfin/embed.css` は任意です。暗い画面では、`data-theme="dark"` か `dark` のクラスが付いた要素の中で Mermaid の注釈の色が変わります。Orbfin の図は濃い色の線で描くため、白い下地を敷きます。下地の色は `--orbfin-sheet`、注釈の下地は `--orbfin-paper` で変えられます。
+
+## VS Code
+
+VS Code 1.121 以降は Mermaid を標準で描きます。[拡張機能](../integrations/vscode)はその図に注釈を重ね、`orbfin` のブロックも表示します。
+
+```sh
+npm run build
+cd integrations/vscode
+node build.cjs
+npx @vscode/vsce package --no-dependencies
+code --install-extension orbfin-markdown-0.10.0.vsix
+```
+
+拡張機能の配布サイトにはまだ公開していません。
+
+## 新しい版を npm に出す
+
+1. `package.json` の `version` を上げ、`node build.cjs` を実行して main に入れます。
+2. GitHub で `v0.10.1` のように版と同じ名前のリリースを作ります。`release.yml` がテストを実行し、npm の承認待ちに置きます。
+3. npm のサイトで承認すると公開されます。
+
+ライセンスは [MIT](../LICENSE) です。

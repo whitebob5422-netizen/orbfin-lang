@@ -1,0 +1,78 @@
+/* The editor for figures. A host can set the variables below. */
+.orbfin-ui{
+  --orbfin-paper:#fff;--orbfin-text:#1a2233;--orbfin-muted:#5d6678;--orbfin-line:#d8dde6;--orbfin-soft:#e8edfb;--orbfin-accent:#2152d9;--orbfin-danger:#b3261e;--orbfin-code:#fff9e3;
+  color:var(--orbfin-text);font:14px/1.5 var(--orbfin-font,system-ui,"Hiragino Sans","Yu Gothic UI","Noto Sans JP",sans-serif)
+}
+.orbfin-ui[data-dark]{
+  --orbfin-paper:var(--orbfin-dark-paper,#1b2028);--orbfin-text:#e2e8f2;--orbfin-muted:#a1abbd;--orbfin-line:#3a4353;--orbfin-soft:#2b3650;--orbfin-accent:#7d9bff;--orbfin-danger:#ff9a8f;--orbfin-code:#332e1a;
+  --orbfin-ink-red:#ff9d92;--orbfin-ink-blue:#9dc0ff;--orbfin-ink-navy:#b9cbe4;--orbfin-ink-mint:#7fdcc8;--orbfin-ink-amber:#f5bd63;--orbfin-ink-purple:#c0abff;--orbfin-ink-gray:#c3cedb;--orbfin-ink-yellow:#ffe27a;--orbfin-ink-pink:#ffa3d6;--orbfin-ink-black:#e6ecf3;--orbfin-ink-white:#e6ecf3
+}
+.orbfin-ui *{box-sizing:border-box}
+.orbfin-ui [hidden]{display:none!important}
+.orbfin-ui button{font:inherit;color:inherit;margin:0;cursor:pointer;border:0;background:none;border-radius:6px}
+.orbfin-ui button:disabled{opacity:.4;cursor:default}
+.orbfin-glyph{width:18px;height:18px;flex:none;display:block;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.orbfin-swatch{width:20px;height:20px;border-radius:50%;display:block;flex:none;border:2px solid #fff}
+
+.orbfin-editor{position:relative;margin:.5em 0;padding:12px 2px 6px;border:1px solid transparent;border-radius:8px;outline:0;white-space:normal;text-align:start;text-indent:0;cursor:default}
+.orbfin-editor:hover{border-color:var(--orbfin-line)}
+.orbfin-editor.orbfin-active{border-color:var(--orbfin-accent)}
+.orbfin-editor:focus-visible{outline:2px solid var(--orbfin-accent);outline-offset:2px}
+.orbfin-stage{overflow:visible;user-select:none;-webkit-user-select:none;touch-action:pan-x pan-y}
+.orbfin-stage>svg{display:block;margin:auto;overflow:visible}
+.orbfin-dragging,.orbfin-dragging *{cursor:grabbing!important}
+.orbfin-aim .orbfin-stage,.orbfin-aim .orbfin-stage *{cursor:crosshair!important}
+
+.orbfin-bar{position:absolute;right:6px;top:-20px;z-index:6;display:flex;flex-wrap:wrap;align-items:center;gap:2px;padding:2px;max-width:calc(100% - 8px);background:var(--orbfin-paper);border:1px solid var(--orbfin-line);border-radius:8px;box-shadow:0 2px 8px #0002;font-size:13px;opacity:0;pointer-events:none}
+.orbfin-editor:hover .orbfin-bar,.orbfin-editor:focus-within .orbfin-bar,.orbfin-active .orbfin-bar{opacity:1;pointer-events:auto}
+.orbfin-dragging .orbfin-bar{opacity:0!important}
+.orbfin-bar b{display:flex;gap:6px;align-items:center;padding:0 8px 0 6px;font-weight:600;color:var(--orbfin-muted)}
+.orbfin-bar button{display:flex;align-items:center;gap:5px;min-height:28px;padding:2px 8px}
+.orbfin-bar button:hover,.orbfin-bar [aria-pressed=true]{background:var(--orbfin-soft)}
+.orbfin-bar .orbfin-add{color:var(--orbfin-accent);font-weight:600}
+
+.orbfin-box{position:absolute;z-index:2;border:2px solid var(--orbfin-accent);border-radius:4px;pointer-events:none}
+.orbfin-editor .orbfin-plus,.orbfin-editor .orbfin-size,.orbfin-editor .orbfin-turn,.orbfin-editor .orbfin-end{position:absolute;z-index:4;padding:0;touch-action:none;translate:-50% -50%}
+/* A larger area than the visible dot answers to the mouse. */
+.orbfin-plus::after,.orbfin-size::after,.orbfin-turn::after,.orbfin-end::after{content:"";position:absolute;inset:-6px}
+.orbfin-editor .orbfin-plus{width:22px;height:22px;border-radius:50%;border:2px solid var(--orbfin-paper);background:var(--orbfin-accent);color:var(--orbfin-paper);font-size:15px;line-height:1;cursor:crosshair}
+.orbfin-editor .orbfin-size{width:12px;height:12px;border-radius:2px;background:var(--orbfin-paper);border:2px solid var(--orbfin-accent)}
+.orbfin-editor .orbfin-end{width:14px;height:14px;border-radius:50%;background:var(--orbfin-paper);border:3px solid var(--orbfin-accent);cursor:crosshair}
+.orbfin-editor .orbfin-turn{width:28px;height:28px;border-radius:50%;background:var(--orbfin-paper);color:var(--orbfin-accent);border:2px solid var(--orbfin-accent);display:grid;place-items:center;cursor:grab}
+.orbfin-turn svg{width:16px;height:16px}
+/* While the person points at a target, nothing may cover it. */
+.orbfin-dragging .orbfin-plus,.orbfin-dragging .orbfin-end,.orbfin-aim :is(.orbfin-tools,.orbfin-plus,.orbfin-size,.orbfin-end,.orbfin-turn){visibility:hidden}
+
+.orbfin-tools{position:absolute;z-index:7;display:flex;flex-wrap:wrap;width:max-content;max-width:min(560px,calc(100% - 8px));padding:3px;border-radius:8px;background:#19233a;color:#fff;box-shadow:0 6px 20px #0004;font-size:13px}
+[data-dark] .orbfin-tools{background:#3b465d}
+.orbfin-tools button{display:flex;align-items:center;gap:5px;min-height:32px;padding:3px 8px}
+.orbfin-tools button:hover,.orbfin-tools [aria-pressed=true]{background:#ffffff2e}
+.orbfin-tools .orbfin-remove{color:#ffb3ab}
+.orbfin-tools .orbfin-square{width:34px;padding:0;justify-content:center}
+.orbfin-tools :focus-visible{outline:2px solid #a9bbff;outline-offset:-2px}
+
+.orbfin-rename{position:absolute;z-index:8;min-height:38px;padding:5px 10px;border:2px solid var(--orbfin-accent);border-radius:6px;background:var(--orbfin-paper);color:var(--orbfin-text);font:16px/1.4 inherit;font-family:inherit;text-align:center;resize:none;outline:0;box-shadow:0 4px 14px #0003}
+.orbfin-source{display:block;width:100%;margin-top:8px;padding:8px 12px;border:1px solid var(--orbfin-line);border-radius:6px;background:var(--orbfin-code);color:var(--orbfin-text);font:14px/1.5 ui-monospace,Menlo,Consolas,"Noto Sans Mono CJK JP",monospace;resize:vertical}
+.orbfin-trouble{margin:8px 0 0;padding:8px 12px;border-top:1px solid var(--orbfin-line);color:var(--orbfin-danger);font-size:13px;white-space:pre-wrap;overflow-wrap:anywhere}
+.orbfin-wire{position:absolute;inset:0;z-index:5;pointer-events:none}
+.orbfin-wire svg{width:100%;height:100%;overflow:visible;display:block}
+.orbfin-wire line,.orbfin-wire rect{stroke:var(--orbfin-accent);stroke-width:3px;fill:none}
+.orbfin-wire line{stroke-dasharray:7 5}
+.orbfin-wire rect{fill:color-mix(in srgb,var(--orbfin-accent) 14%,transparent)}
+.orbfin-guide{position:absolute;z-index:5;background:#d6249f;pointer-events:none}
+.orbfin-tip{position:absolute;z-index:9;padding:2px 8px;border-radius:5px;background:#19233a;color:#fff;font-size:13px;white-space:nowrap;pointer-events:none}
+
+.orbfin-menu-shade{position:fixed;inset:0;z-index:9998}
+.orbfin-menu{position:fixed;z-index:9999;min-width:210px;max-height:calc(100vh - 16px);overflow:auto;padding:5px;background:var(--orbfin-paper);border:1px solid var(--orbfin-line);border-radius:8px;box-shadow:0 10px 32px #0005}
+.orbfin-menu button{display:flex;align-items:center;gap:10px;width:100%;min-height:30px;padding:3px 10px;text-align:left;white-space:nowrap;border-radius:5px}
+.orbfin-menu button:hover,.orbfin-menu button:focus,.orbfin-menu [aria-expanded=true]{background:var(--orbfin-soft);outline:0}
+.orbfin-menu .orbfin-glyph{color:var(--orbfin-accent)}
+.orbfin-menu .orbfin-remove,.orbfin-menu .orbfin-remove .orbfin-glyph{color:var(--orbfin-danger)}
+.orbfin-menu small,.orbfin-more{margin-left:auto;padding-left:16px;color:var(--orbfin-muted);font-size:13px}
+.orbfin-menu hr{border:0;border-top:1px solid var(--orbfin-line);margin:5px 0}
+.orbfin-preview{position:fixed;z-index:9999;width:280px;padding:10px;background:var(--orbfin-paper);border:1px solid var(--orbfin-line);border-radius:8px;box-shadow:0 10px 32px #0005;pointer-events:none}
+.orbfin-preview:empty{visibility:hidden}
+.orbfin-preview p{margin:6px 0 0;font-size:13px}
+.orbfin-toast{position:fixed;left:50%;bottom:24px;translate:-50% 0;z-index:10000;width:max-content;max-width:calc(100% - 32px);padding:9px 16px;border-radius:8px;background:#19233a;color:#fff;font:14px/1.5 system-ui,"Hiragino Sans","Yu Gothic UI","Noto Sans JP",sans-serif;box-shadow:0 6px 20px #0005}
+.orbfin-toast[hidden]{display:none}
+.orbfin-block{padding:14px 0 6px;cursor:default}

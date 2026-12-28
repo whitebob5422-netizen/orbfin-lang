@@ -1,0 +1,58 @@
+{
+  "name": "orbfin-markdown",
+  "displayName": "Orbfin Markdown Preview",
+  "description": "Diagrams, annotated photographs and annotations on Mermaid in the Markdown preview",
+  "license": "MIT",
+  "version": "0.10.0",
+  "publisher": "orbfin",
+  "private": true,
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/whitebob5422-netizen/orbfin-lang.git",
+    "directory": "integrations/vscode"
+  },
+  "engines": {
+    "vscode": "^1.121.0"
+  },
+  "categories": [
+    "Visualization",
+    "Other"
+  ],
+  "keywords": [
+    "markdown",
+    "mermaid",
+    "diagram",
+    "annotation"
+  ],
+  "main": "./extension.cjs",
+  "activationEvents": [],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": true
+    },
+    "virtualWorkspaces": {
+      "supported": "limited",
+      "description": "Images are read only from folders on this computer."
+    }
+  },
+  "contributes": {
+    "markdown.markdownItPlugins": true,
+    "markdown.previewStyles": [
+      "./lib/dist/orbfin-embed.css",
+      "./preview.css"
+    ],
+    "markdown.previewScripts": [
+      "./lib/preview.js"
+    ]
+  },
+  "scripts": {
+    "build": "node build.cjs",
+    "package": "node build.cjs && vsce package --no-dependencies"
+  },
+  "files": [
+    "extension.cjs",
+    "preview.css",
+    "lib",
+    "README.md"
+  ]
+}

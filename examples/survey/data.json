@@ -1,0 +1,146 @@
+[
+  {
+    "id": "planet-classes",
+    "title": "惑星を内側と外側に分類",
+    "category": "データ・空間",
+    "task": "8惑星を二つの名前付きの枠に分け、各枠で4個を整列する。",
+    "source": "figure structure \"太陽に近い4惑星と遠い4惑星\"\nsystem: row {\n  inner: zone \"小惑星帯の内側\" color=mint layout=grid cols=2 {\n    mercury: circle \"水星\" color=mint\n    venus: circle \"金星\" color=mint\n    earth: circle \"地球\" color=mint\n    mars: circle \"火星\" color=mint\n  }\n  outer: zone \"小惑星帯の外側\" color=blue layout=grid cols=2 {\n    jupiter: circle \"木星\" color=blue\n    saturn: circle \"土星\" color=blue\n    uranus: circle \"天王星\" color=blue\n    neptune: circle \"海王星\" color=blue\n  }\n}",
+    "grade": "A",
+    "before": "figure structure \"太陽に近い4惑星と遠い4惑星\"\nsystem: row {\n  inner: stack {\n    titleA: text \"小惑星帯の内側\" ink=mint bold\n    nearby: grid cols=2 {\n      mercury: circle \"水星\" color=mint\n      venus: circle \"金星\" color=mint\n      earth: circle \"地球\" color=mint\n      mars: circle \"火星\" color=mint\n    }\n  }\n  outer: stack {\n    titleB: text \"小惑星帯の外側\" ink=blue bold\n    distant: grid cols=2 {\n      jupiter: circle \"木星\" color=blue\n      saturn: circle \"土星\" color=blue\n      uranus: circle \"天王星\" color=blue\n      neptune: circle \"海王星\" color=blue\n    }\n  }\n}",
+    "oldGrade": "B",
+    "note": "NASA の2群の写真一覧を同じ大きさの円に置き換えました。v0.6 の見出しと色分けに加え、zone で所属範囲を明示できます。",
+    "limit": "内外の分類と順序は作者が指定します。軌道や惑星の大小は示していません。",
+    "ref": {
+      "org": "NASA Science",
+      "title": "About the Planets",
+      "url": "https://science.nasa.gov/solar-system/planets/",
+      "where": "Inner Planets と Outer Planets の写真一覧"
+    }
+  },
+  {
+    "id": "waffle-share",
+    "title": "割合を点の数で示すワッフル図",
+    "category": "データ・空間",
+    "task": "同じ大きさの点を格子状に並べ、色の違いで比率を示す。",
+    "source": "figure report \"10個の点のうち8個で80%を示す\"\nshare: stack {\n  value: text \"80%　日没後に外出しない\" bold\n  units: grid cols=5 {\n    a: pin color=mint solid\n    b: pin color=mint solid\n    c: pin color=mint solid\n    d: pin color=mint solid\n    e: pin color=mint solid\n    f: pin color=mint solid\n    g: pin color=mint solid\n    h: pin color=mint solid\n    i: pin color=gray\n    j: pin color=gray\n  }\n  key: text \"調査例　1点＝10%\"\n}",
+    "grade": "B",
+    "before": null,
+    "oldGrade": "B",
+    "note": "資料に掲載されたシリアの若者120人の調査から1項目を使用。100点中80点の表現を10点中8点に縮めました。",
+    "limit": "数値と着色は連動しません。割合を変えるときは、点の色と表示値の両方を直します。",
+    "ref": {
+      "org": "Koen Van den Eeckhout / Baryon",
+      "title": "Turning research data into powerful visuals",
+      "url": "https://baryon.be/files/workshop/dataviz-session1.pdf#page=148",
+      "where": "PDF 148ページのワッフル図、左端の80%"
+    }
+  },
+  {
+    "id": "heatmap-harvest",
+    "title": "数値付きヒートマップ",
+    "category": "データ・空間",
+    "task": "野菜と農家を縦横に並べ、収穫量が多いほど色を濃くする。",
+    "source": "figure report \"農家別の年間収穫量を色と数値で示す\"\nharvest: grid cols=4 {\n  unit: text \"トン／年\" bold\n  a: text \"農家 A\" bold\n  b: text \"農家 B\" bold\n  c: text \"農家 C\" bold\n  cucumber: text \"きゅうり\" bold\n  ca: box \"0.8\" fill=#D9F1EB flat\n  cb: box \"2.4\" fill=#5DC5B0 flat\n  cc: box \"2.5\" fill=#55BDAB flat\n  tomato: text \"トマト\" bold\n  ta: box \"2.4\" fill=#5DC5B0 flat\n  tb: box \"0.0\" fill=#F0F5F7 flat\n  tc: box \"4.0\" fill=#087E72 flat bold\n  lettuce: text \"レタス\" bold\n  la: box \"1.1\" fill=#B9E9DC flat\n  lb: box \"2.4\" fill=#5DC5B0 flat\n  lc: box \"0.8\" fill=#D9F1EB flat\n}",
+    "grade": "B",
+    "before": null,
+    "oldGrade": "B",
+    "note": "原図の左上3行×3列を抜粋し、農家名を A〜C に置き換えました。値が同じマスは同じ色にしています。",
+    "limit": "数値から色を決める尺度と凡例を自動生成できません。値だけを直すと色との対応が崩れます。",
+    "ref": {
+      "org": "Matplotlib",
+      "title": "Annotated heatmap",
+      "url": "https://matplotlib.org/stable/gallery/images_contours_and_fields/image_annotated_heatmap.html",
+      "where": "A simple categorical heatmap 節の年間収穫量の図"
+    }
+  },
+  {
+    "id": "area-treemap",
+    "title": "取引量を面積で比べるツリーマップ",
+    "category": "データ・空間",
+    "task": "四つの数値に比例する面積で、長方形を隙間なく分割する。",
+    "source": "figure report \"南北アメリカの4か国を取引量に応じた面積で表す\"\ntrade: row size=[515,306] weights=[52,51] gap=0 {\n  usa: box \"米国 52\" fill=#135A77 flat radius=0 bold\n  rest: stack weights=[24,16,11] gap=0 {\n    mx: box \"メキシコ 24\" fill=#1B8D93 flat radius=0 bold\n    ca: box \"カナダ 16\" fill=#8AD7CE flat radius=0 bold\n    br: box \"ブラジル 11\" fill=#D7F4EA flat radius=0 bold\n  }\n}",
+    "grade": "C",
+    "before": null,
+    "oldGrade": "C",
+    "note": "Google の例の米州4か国を抽出。右列の合計51を手計算し、列幅と行高の比率で4面の面積を合わせました。色は区別用です。",
+    "limit": "数値を更新するたびに縦横の比を再計算します。自動分割や階層の掘り下げは未対応です。",
+    "ref": {
+      "org": "Google Charts",
+      "title": "Treemaps",
+      "url": "https://developers.google.com/chart/interactive/docs/gallery/treemap",
+      "where": "Example の America に属する4か国の取引量"
+    }
+  },
+  {
+    "id": "radar-seven",
+    "title": "7軸レーダー図の輪郭",
+    "category": "データ・空間",
+    "task": "中心からの距離が値に比例するよう7点を結び、50と100の目盛りを重ねる。",
+    "source": "figure report \"7項目を0から100の同じ半径目盛りで比較する\"\nouter: polygon at=[250,210] size=264 outline border=gray\n  points=[[50.0,0.0],[89.09,18.83],[98.75,61.13],[71.69,95.05],[28.31,95.05],[1.25,61.13],[10.91,18.83]]\nmid: polygon at=[250,210] size=264 outline border=gray dashed\n  points=[[50.0,25.0],[69.55,34.41],[74.37,55.56],[60.85,72.52],[39.15,72.52],[25.63,55.56],[30.45,34.41]]\nscore: polygon at=[250,210] size=264 fill=#67D6BF border=mint tint=48 stroke=3\n  points=[[50.0,17.5],[73.06,31.61],[93.87,60.01],[67.57,86.49],[37.85,75.23],[23.19,56.12],[34.36,37.53]]\nkey0: text \"食事 65\" at=[250,29] bold\nkey1: text \"飲み物 59\" at=[392,97] bold\nkey2: text \"睡眠 90\" at=[426,250] bold\nkey3: text \"デザイン 81\" at=[329,373] bold\nkey4: text \"コーディング 56\" at=[171,373] bold\nkey5: text \"自転車 55\" at=[74,250] bold\nkey6: text \"ランニング 40\" at=[108,97] bold",
+    "grade": "C",
+    "before": null,
+    "oldGrade": "C",
+    "note": "Chart.js の第1系列を使い、外枠、中間線、データの輪郭を多角形の頂点で示しました。",
+    "limit": "値を半径と頂点座標に変換する計算は Orbfin の外で行いました。軸の数や数値を変えると再計算が必要です。",
+    "ref": {
+      "org": "Chart.js",
+      "title": "Radar Chart",
+      "url": "https://www.chartjs.org/docs/latest/charts/radar.html",
+      "where": "冒頭のレーダー図、setup の第1系列"
+    }
+  },
+  {
+    "id": "tcmit-plan",
+    "title": "産業技術記念館の建物配置図",
+    "category": "データ・空間",
+    "task": "四つの建物と二つのゲートの位置関係を保ち、目的の建物を強調する。",
+    "source": "figure layout \"館報掲載時の主な建物とゲートの位置関係\"\nsite: box at=[320,195] size=[596,348] fill=#F2F6FA border=gray\ntextile: box \"繊維機械館\" at=[159,102] size=[230,120] color=blue bold\nauto: box \"自動車館\" at=[443,119] size=[302,154] color=blue bold\nmain: box \"正面ゲート\" at=[101,269] size=[158,48] color=navy solid\ngroupHall: box \"トヨタグループ館\" at=[479,241] size=[226,58] color=red bold\nshop: box \"豊田商会\" at=[449,311] size=[166,48] color=gray\nsouth: box \"南ゲート\" at=[278,362] size=[120,44] color=navy solid\nrel site contains textile\nrel site contains auto\nrel site contains groupHall\nrel site contains shop",
+    "grade": "C",
+    "before": null,
+    "oldGrade": "C",
+    "note": "館報の配置図にある主な建物を矩形に単純化し、トヨタグループ館を赤で示しました。縮尺や通路は省略しています。",
+    "limit": "建物の位置・幅・高さは手動です。実際の寸法や現在の見学経路はこの図から求められません。",
+    "ref": {
+      "org": "トヨタ産業技術記念館",
+      "title": "館報 赤れんが vol.55",
+      "url": "https://www.tcmit.org/wp-content/uploads/47c302264794b21f4d5970778c751d21.pdf#page=4",
+      "where": "PDF 4ページ、誌面3ページのトヨタグループ館の施設配置図"
+    }
+  },
+  {
+    "id": "sankey-flow",
+    "title": "流量に比例する帯の分岐・合流",
+    "category": "データ・空間",
+    "task": "サンキー図で、各流量に応じた幅の帯を分岐・合流点で隙間なく積み上げる。",
+    "source": "figure report \"サンキー図の近似。6本の線幅を流量に合わせて指定\"\nflow: network {\n  a1: box \"入力 1\" color=blue\n  a2: box \"入力 2\" color=blue\n  b1: box \"中継 1\" color=mint\n  b2: box \"中継 2\" color=mint\n  c1: box \"出力 1\" color=navy solid\n  c2: box \"出力 2\" color=navy solid\n}\na1 -> b1 \"8\" color=blue stroke=8\na1 -> b2 \"2\" color=blue stroke=2\na2 -> b2 \"4\" color=blue stroke=4\nb1 -> c1 \"8\" color=mint stroke=8\nb2 -> c1 \"4\" color=mint stroke=4\nb2 -> c2 \"2\" color=mint stroke=2",
+    "grade": "D",
+    "before": null,
+    "oldGrade": "D",
+    "note": "Plotly の6地点・6経路・流量を使用。太さを個別に指定した矢印で接続と大小を示せますが、分岐点で帯が連続しません。",
+    "limit": "流量に基づく帯幅・接続位置の計算と積み上げが必要です。正確な流量図には専用のチャート機能が適しています。",
+    "ref": {
+      "org": "Plotly",
+      "title": "Sankey Diagram in Python",
+      "url": "https://plotly.com/python/sankey-diagram/",
+      "where": "Basic Sankey Diagram の最初の6地点の例"
+    }
+  },
+  {
+    "id": "chord-transition",
+    "title": "円周上の移動を帯で結ぶ弦図",
+    "category": "データ・空間",
+    "task": "4分類の間の移動量を、始点と終点で幅の違う帯と同じ分類に戻る帯で示す。",
+    "source": "figure report \"コードダイアグラムの一部。髪色が変わる組だけを直線で示す\"\nhair: orbit {\n  black: circle \"黒\" color=navy solid\n  blond: circle \"金\" color=yellow\n  brown: circle \"茶\" fill=#925C3A border=#925C3A\n  red: circle \"赤\" color=red\n}\nblack -- blond route=direct\nblack -- brown route=direct\nblack -- red route=direct\nblond -- brown route=direct\nblond -- red route=direct\nbrown -- red route=direct\n\nrel black movesTo blond \"5871\"\nrel blond movesTo black \"1951\"\nrel black movesTo brown \"8916\"\nrel brown movesTo black \"8010\"\nrel black movesTo red \"2868\"\nrel red movesTo black \"1013\"\nrel blond movesTo brown \"2060\"\nrel brown movesTo blond \"16145\"\nrel blond movesTo red \"6171\"\nrel red movesTo blond \"990\"\nrel brown movesTo red \"8045\"\nrel red movesTo brown \"940\"",
+    "grade": "D",
+    "before": null,
+    "oldGrade": "D",
+    "note": "D3 の髪色の例。4分類を円周に置き、分類をまたぐ12方向の値を rel に残しました。描画は6組の直線だけで、移動量を読み取れません。",
+    "limit": "円弧の長さと帯の両端の幅を値に対応させる機能がありません。同じ分類への自己接続も記述できません。",
+    "ref": {
+      "org": "D3 / Observable",
+      "title": "d3-chord",
+      "url": "https://d3js.org/d3-chord",
+      "where": "髪色の変化を示す4行4列の行列と弦図"
+    }
+  }
+]

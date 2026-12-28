@@ -1,0 +1,146 @@
+[
+  {
+    "id": "inspection-chevrons",
+    "title": "補足付きの工程スライド",
+    "category": "資料・図解",
+    "task": "工程名を右向きの山形に入れ、各工程の下に説明を置き、進む順番も記録する。",
+    "source": "figure slide \"リングの外観検査を四つの工程に分ける\"\nslide 16:9\nheadline: text \"リングの外観検査\" in=title bold\nsteps: row {\n  setup: stack {\n    fix: chevron \"準備\" color=navy solid bold\n    guide: text \"照明を固定する\"\n  }\n  capture: stack {\n    shoot: chevron \"撮影\" color=blue solid bold\n    face: text \"端面を写す\"\n  }\n  review: stack {\n    judge: chevron \"判定\" color=mint solid bold\n    mark: text \"線傷を探す\"\n  }\n  record: stack {\n    save: chevron \"記録\" color=navy solid bold\n    log: text \"判定を保存する\"\n  }\n}\nrel fix movesTo shoot\nrel shoot movesTo judge\nrel judge movesTo save",
+    "grade": "A",
+    "before": null,
+    "oldGrade": "A",
+    "note": "SmartArt の二段構成を外観検査に応用しました。工程ごとに説明をまとめ、進行順を rel でも記録します。",
+    "limit": "列を並べ替えたら、対応する movesTo も更新します。矢印同士のかみ合わせは調整していません。",
+    "ref": {
+      "org": "Microsoft Support",
+      "title": "All SmartArt graphics, described",
+      "url": "https://support.microsoft.com/en-au/office/graphics-visuals/all-smartart-graphics-described",
+      "where": "Process の Basic Chevron Process"
+    }
+  },
+  {
+    "id": "inspection-flag",
+    "title": "写真入りの横長カード",
+    "category": "資料・図解",
+    "task": "左の写真と右の見出し・説明・ボタンを一つの枠で囲み、内容に合わせて枠を伸縮させる。",
+    "source": "figure layout \"写真と見分け方をまとめた検査カード\"\ncard: zone \"外観検査\" layout=row color=blue {\n  photo: image src=\"parts\" alt=\"左右に金属リングが並び、右のリングだけに線傷がある\"\n  copy: stack {\n    lead: text \"線傷の見分け方\" bold\n    hint: text \"右のリングの右上に\\n細い線傷があります。\"\n    action: box \"検査記録を見る\" color=blue solid bold\n  }\n}\nrel hint labels photo",
+    "grade": "A",
+    "before": "figure layout \"写真と見分け方をまとめた検査カード\"\ncard: row {\n  photo: image src=\"parts\" alt=\"左右に金属リングが並び、右のリングだけに線傷がある\"\n  copy: stack {\n    lead: text \"線傷の見分け方\" bold\n    hint: text \"右のリングの右上に\\n細い線傷があります。\"\n    action: box \"検査記録を見る\" color=blue solid bold\n  }\n}\nrel hint labels photo",
+    "oldGrade": "B",
+    "note": "米国政府のカード見本を、同梱のリング画像と検査案内に差し替えました。v0.6 の横並びに、v0.7 では見出し付きの外枠が加わります。",
+    "limit": "ボタンは図中の表現です。実際のページ遷移や画面幅別のレイアウト切り替えは扱いません。",
+    "ref": {
+      "org": "U.S. Web Design System",
+      "title": "Card",
+      "url": "https://designsystem.digital.gov/components/card/",
+      "where": "Flag layout card の Default flag"
+    }
+  },
+  {
+    "id": "paired-tiles",
+    "title": "二つの目標と六つのタイル",
+    "category": "資料・図解",
+    "task": "六分野を上下三つずつに分け、各段の目標と対象範囲を見出しと囲みで示す。",
+    "source": "figure concept \"価値を高める三分野と環境負荷を減らす三分野\"\nareas: stack {\n  value: zone \"↑ 価値を高める\" layout=grid cols=3 color=red {\n    society: box \"社会の発展\" color=red\n    product: box \"製品の性能\" color=red\n    health: box \"人々の健康と安全\" color=red\n  }\n  impact: zone \"↓ 環境負荷を減らす\" layout=grid cols=3 color=mint {\n    energy: box \"エネルギーと気候\" color=mint\n    waste: box \"資源と廃棄物\" color=mint\n    water: box \"水と排水\" color=mint\n  }\n}",
+    "grade": "A",
+    "before": "figure concept \"価値を高める三分野と環境負荷を減らす三分野\"\nareas: stack {\n  up: text \"↑ 価値を高める\" bold\n  value: grid cols=3 {\n    society: box \"社会の発展\" color=red\n    product: box \"製品の性能\" color=red\n    health: box \"人々の健康と安全\" color=red\n  }\n  down: text \"↓ 環境負荷を減らす\" bold\n  impact: grid cols=3 {\n    energy: box \"エネルギーと気候\" color=mint\n    waste: box \"資源と廃棄物\" color=mint\n    water: box \"水と排水\" color=mint\n  }\n}",
+    "oldGrade": "B",
+    "note": "ヘンケルの発表資料を要約しました。写真を文字のタイルに、中央の上下矢印を各段の見出しに置き換えました。v0.6 は色と並びで区別します。",
+    "limit": "別々の grid の列幅は連動しません。写真の上に大きな矢印を重ねる原図の演出は評価対象外です。",
+    "ref": {
+      "org": "Henkel / Dennis Bankmann",
+      "title": "Accelerating a Circular Economy for Packaging and Consumer Goods",
+      "url": "https://cdn.bdigital.org/PDF/Tech4Good19/Henkel_accelerating_a_circular_economy.pdf#page=3",
+      "where": "3ページの Six focal areas の写真パネル"
+    }
+  },
+  {
+    "id": "oee-factors",
+    "title": "三つの係数と計算結果",
+    "category": "資料・図解",
+    "task": "三つの割合の積が設備総合効率になることを、演算子と結果を含む一行の式で表す。",
+    "source": "figure report \"時間稼働率、性能稼働率、良品率の積が設備総合効率になる\"\nformula: row {\n  availability: box \"時間稼働率\\n90%\" color=blue\n  timesA: text \"×\" bold\n  performance: box \"性能稼働率\\n80%\" color=blue\n  timesB: text \"×\" bold\n  quality: box \"良品率\\n95%\" color=blue\n  equals: text \"＝\" bold\n  oee: box \"設備総合効率\\n68.4%\" color=navy solid bold\n}",
+    "grade": "B",
+    "before": null,
+    "oldGrade": "B",
+    "note": "原図の式に架空の数値を添えました。項と記号を横に並べると、人には積と結果が読み取れます。",
+    "limit": "× と ＝ は文字で、数式の構造は残りません。数値を変えたときは外部で再計算します。",
+    "ref": {
+      "org": "Vorne / OEE.com",
+      "title": "OEE Calculation: Definitions, Formulas, and Examples",
+      "url": "https://www.oee.com/calculating-oee/",
+      "where": "Preferred OEE Calculation 節の式の図"
+    }
+  },
+  {
+    "id": "heuristics-poster",
+    "title": "十項目の早見ポスター",
+    "category": "資料・図解",
+    "task": "三列の紙面の左上に第1項、右上の二列分に題名を置き、下の九項目は三列ずつ揃える。",
+    "source": "figure layout \"操作画面を見直す十の観点\"\nposter: stack {\n  masthead: row {\n    p1: box \"01　状態を知らせる\\n保存済みと表示\" color=blue\n    title: text \"使いやすい画面をつくる十の観点\" font=28 ink=navy bold\n  }\n  rest: grid cols=3 {\n    p2: box \"02　身近な語を使う\\nかごに入れる\" color=mint\n    p3: box \"03　元に戻せる\\n削除を取り消す\" color=purple\n    p4: box \"04　表記を揃える\\n全画面で「保存」\" color=blue\n    p5: box \"05　ミスを防ぐ\\n在庫数で入力制限\" color=mint\n    p6: box \"06　候補を見せる\\n履歴から選べる\" color=purple\n    p7: box \"07　操作を省く\\nキーで一括選択\" color=blue\n    p8: box \"08　要点に絞る\\n詳細は折りたたむ\" color=mint\n    p9: box \"09　復旧を助ける\\n修正方法を表示\" color=purple\n    p10: box \"10　手順を案内する\\n記入例を添える\" color=blue\n  }\n}",
+    "grade": "B",
+    "before": null,
+    "oldGrade": "B",
+    "note": "ユーザビリティの十原則を短く言い換え、独自の操作例を添えました。最上段だけ横並びにし、残りを三列の格子にします。",
+    "limit": "列をまたぐ指定がないため、最上段と下段の列境界は連動しません。項目番号と改行も手入力です。",
+    "ref": {
+      "org": "Nielsen Norman Group",
+      "title": "Jakob’s Ten Usability Heuristics",
+      "url": "https://media.nngroup.com/media/articles/attachments/Heuristic_Summary1_A4_compressed.pdf#page=1",
+      "where": "1ページの A4 版ポスター"
+    }
+  },
+  {
+    "id": "mounting-detail",
+    "title": "取扱説明書の部品注釈",
+    "category": "資料・図解",
+    "task": "カメラのレンズ面と台座の小さなねじ二本を、周囲の部品と区別できる範囲で個別に示す。",
+    "source": "figure annotation \"カメラのレンズ面と台座のねじ二本\"\nguide: annotate {\n  camera: image src=\"camera\" alt=\"金具に固定した工業用カメラの作例\"\n  lens: detail \"レンズ面\" at=[26%,51%] size=[24%,40%]\n  bolts: detail \"台座のねじ二本\" at=[58%,74%] size=[17%,12%]\n}",
+    "grade": "C",
+    "before": null,
+    "oldGrade": "C",
+    "note": "Basler の部品指示図を参考に、別のカメラの同梱画像で二箇所を拡大しました。機種や部位は原図と異なります。",
+    "limit": "九分割だとねじ以外の部品も含むため、元画像に対する中心と範囲を手指定します。画像を替えたら再調整が必要です。",
+    "ref": {
+      "org": "Basler",
+      "title": "User’s Manual for BIP2-XXXXc and BIP2-XXXXc-dn Models",
+      "url": "https://assets-ctf.baslerweb.com/dg51pdwahxgw/78gvmoSH7TXe9i0ipSfHvm/31d7cb825c64a1e332e49fe88084f7c1/Manual_BIP2-640c.pdf#page=8",
+      "where": "PDF 8ページの図1、C マウントと CS マウントの接続部"
+    }
+  },
+  {
+    "id": "double-diamond",
+    "title": "二度の発散と収束",
+    "category": "資料・図解",
+    "task": "二つのひし形を一つの頂点で接し、発散・収束の四段階と三つの節目を対応させる。",
+    "source": "figure concept \"課題を探して絞り、解決案を広げて絞る\"\nproblem: diamond \"課題\" at=[180,120] size=[300,210] color=blue bold\nsolution: diamond \"解決案\" at=[480,120] size=[300,210] color=mint bold\nstart: pin at=problem.w size=12 color=navy\nmiddle: pin at=problem.e size=18 color=navy\nend: pin at=solution.e size=24 color=navy\ndiscover: text \"発見\" at=[105,252]\ndefine: text \"定義\" at=[255,252]\ndevelop: text \"開発\" at=[405,252]\ndeliver: text \"提供\" at=[555,252]\nrel discover partOf problem\nrel define partOf problem\nrel develop partOf solution\nrel deliver partOf solution\nrel problem movesTo solution",
+    "grade": "C",
+    "before": null,
+    "oldGrade": "C",
+    "note": "Design Council のダブルダイヤモンドを、二つのひし形と三つの印に簡略化しました。工程名は各半分の下に配置しました。",
+    "limit": "頂点の共有や各工程の範囲を宣言できません。ひし形と工程名の位置を合わせ、節目の印を頂点に固定しています。",
+    "ref": {
+      "org": "Design Council",
+      "title": "Innovation by design",
+      "url": "https://www.designcouncil.org.uk/fileadmin/uploads/dc/Documents/innovation-by-design.pdf#page=15",
+      "where": "15ページの図2 The Design Council Double Diamond"
+    }
+  },
+  {
+    "id": "contour-flow",
+    "title": "斜辺に沿う文字の回り込み",
+    "category": "資料・図解",
+    "task": "左右の三角形の斜辺に合わせて本文の各行を折り返し、文章変更時も下ほど行幅が狭くなるようにする。",
+    "source": "figure layout \"部分例。左右の図形と本文を三列に置く\"\narticle: row {\n  leftArt: triangle color=blue rotate=90 decorative\n  copy: text \"左右の余白が少しずつ広がると、読者の視線は段落の下にある短い結論へと向かいます。\"\n  rightArt: triangle color=blue rotate=-90 decorative\n}",
+    "grade": "D",
+    "before": null,
+    "oldGrade": "D",
+    "note": "W3C の左右の手の図を三角形に置き換え、中央の本文と並べた部分例です。文字の入る領域は長方形のままです。",
+    "limit": "輪郭に合わせて行ごとの幅を計算する処理がありません。Web なら CSS の shape-outside で組版できます。",
+    "ref": {
+      "org": "W3C",
+      "title": "CSS Shapes Module Level 1",
+      "url": "https://www.w3.org/TR/css-shapes-1/",
+      "where": "左右の hand.svg と shape-outside を使う作例"
+    }
+  }
+]

@@ -1,0 +1,13 @@
+/* Optional styles for host applications. */
+.orbfin-figure{margin:1em 0;overflow-x:auto}
+/* Orbfin figures use dark ink. Keep a light sheet beneath them. */
+.orbfin-figure:not([data-type=mermaid]){background:var(--orbfin-sheet,#fff);border-radius:6px}
+.orbfin-error{white-space:pre-wrap;overflow-wrap:anywhere;border:1px solid #c9473b;border-radius:6px;padding:10px 12px}
+.orbfin-error strong{color:#c9473b}
+.orbfin-problems{margin:6px 0 0;padding-left:1.4em;font-size:.85em;color:#c9473b}
+/* Annotations on Mermaid diagrams follow a dark page. */
+.dark,[data-theme=dark],.vscode-dark,.vscode-high-contrast:not(.vscode-high-contrast-light){
+  --orbfin-paper:#1b2028;--orbfin-ink-red:#ff9d92;--orbfin-ink-blue:#9dc0ff;--orbfin-ink-navy:#b9cbe4;--orbfin-ink-mint:#7fdcc8;
+  --orbfin-ink-amber:#f5bd63;--orbfin-ink-purple:#c0abff;--orbfin-ink-gray:#c3cedb;--orbfin-ink-yellow:#ffe27a;--orbfin-ink-pink:#ffa3d6;
+  --orbfin-ink-black:#e6ecf3;--orbfin-ink-white:#e6ecf3
+}

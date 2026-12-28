@@ -1,0 +1,28 @@
+figure comparison "レンズを1つ追加すると6個から7個に再配置する"
+change: compare {
+  before_col: stack {
+    before_title: text "追加前" ink=#122D43 bold
+    before_system: radial {
+      before_core: circle "画像処理\n基盤" color=navy bold solid
+      before_camera: box "カメラ" color=mint bold
+      before_light: box "照明制御" color=mint bold
+      before_plc: box "PLC" color=amber bold
+      before_robot: box "ロボット" color=amber bold
+      before_log: cylinder "検査履歴" color=blue bold
+      before_ui: box "操作画面" color=blue bold
+    }
+  }
+  after_col: stack {
+    after_title: text "レンズを追加した後" ink=#087E72 bold
+    after_system: radial {
+      after_core: circle "画像処理\n基盤" color=navy bold solid
+      after_camera: box "カメラ" color=mint bold
+      after_light: box "照明制御" color=mint bold
+      after_plc: box "PLC" color=amber bold
+      after_robot: box "ロボット" color=amber bold
+      after_log: cylinder "検査履歴" color=blue bold
+      after_ui: box "操作画面" color=blue bold
+      after_lens: box "レンズ" color=mint bold
+    }
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "name": "orbfin-electron-example",
+  "private": true,
+  "version": "0.0.0",
+  "main": "main.cjs",
+  "scripts": {"start": "electron ."},
+  "dependencies": {"markdown-it": "^15.2.2", "mermaid": "^13.0.0", "orbfin": "file:../.."},
+  "devDependencies": {"electron": "^45.8.2"}
+}

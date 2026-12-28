@@ -1,0 +1,66 @@
+[
+  {
+    "id": "rabbit-routing",
+    "title": "RabbitMQ でログを振り分ける",
+    "category": "システム構成",
+    "tip": "同じ2点を結ぶ3本の線に、それぞれの配送条件を書きます。Q2 を選ぶと関連する線が残ります。",
+    "source": "figure structure \"エラーのみ両系統へ配信\"\n\nrouting: network {\n  p: circle \"送信\" color=blue bold\n  x: box \"Direct\\nExchange\" color=navy solid bold\n  q1: box \"キュー\\nQ1\" color=red bold\n  q2: box \"キュー\\nQ2\" color=mint bold\n  c1: circle \"受信 1\" color=red\n  c2: circle \"受信 2\" color=mint\n}\n\np -> x\nx -> q1 \"error\" color=red\nx -> q2 \"info\" color=blue\nx -> q2 \"warn\" color=amber\nx -> q2 \"error\" color=red\nq1 -> c1 color=red\nq2 -> c2 color=mint\n\nrel p movesTo x \"ログ\"\nrel q1 movesTo c1 \"ログ\"\nrel q2 movesTo c2 \"ログ\"",
+    "action": "Q1 にも警告を送る",
+    "variant": "figure structure \"エラーと警告を両系統へ配信\"\n\nrouting: network {\n  p: circle \"送信\" color=blue bold\n  x: box \"Direct\\nExchange\" color=navy solid bold\n  q1: box \"キュー\\nQ1\" color=amber bold\n  q2: box \"キュー\\nQ2\" color=mint bold\n  c1: circle \"受信 1\" color=amber\n  c2: circle \"受信 2\" color=mint\n}\n\np -> x\nx -> q1 \"warning\" color=amber\nx -> q1 \"error\" color=red\nx -> q2 \"info\" color=blue\nx -> q2 \"warning\" color=amber\nx -> q2 \"error\" color=red\nq1 -> c1 color=amber\nq2 -> c2 color=mint\n\nrel p movesTo x \"ログ\"\nrel q1 movesTo c1 \"ログ\"\nrel q2 movesTo c2 \"ログ\"",
+    "ref": {
+      "org": "RabbitMQ",
+      "title": "RabbitMQ tutorial – Routing",
+      "url": "https://www.rabbitmq.com/tutorials/tutorial-four-python#putting-it-all-together",
+      "where": "「Putting it all together」直下の接続図",
+      "change": "原図の自動生成キュー名を Q1・Q2 に短縮し、7本の接続を保ちました。警告キーは原図で warn、本文の実行例で warning です。変更例では本文に合わせます。"
+    }
+  },
+  {
+    "id": "aws-manufacturing",
+    "title": "工場の設備とアプリからクラウドへ",
+    "category": "システム構成",
+    "tip": "PLC とカメラをエッジ端末にまとめ、そこから3方向へ分岐します。S3 には工場アプリからもファイルが届きます。",
+    "source": "figure structure \"工場の設備データを3サービスへ送り、工場アプリのファイルもS3に集める\"\n\nfactory: row {\n  floor: stack {\n    plc: box \"PLC\" color=blue bold\n    camera: box \"カメラ\" color=blue bold\n    app: box \"工場アプリ\" color=amber bold\n  }\n  gateways: stack {\n    edge: box \"Siemens\\nIndustrial Edge\" color=navy solid bold\n    files: box \"AWS Storage\\nGateway\" color=amber bold\n  }\n  cloud: stack {\n    metrics: box \"IoT SiteWise\" color=mint bold\n    mqtt: box \"IoT Core\" color=mint bold\n    store: cylinder \"Amazon S3\" color=mint bold\n  }\n}\n\nplc -> edge color=blue\ncamera -> edge color=blue\nedge -> metrics color=mint\nedge -> mqtt color=mint\nedge -> store color=mint\napp -> files color=amber\nfiles -> store color=amber\n\nrel plc movesTo edge \"設備データ\"\nrel camera movesTo edge \"撮影データ\"\nrel edge movesTo metrics \"設備データ\"\nrel edge movesTo mqtt \"設備データ\"\nrel edge movesTo store \"設備データ\"\nrel app movesTo files \"ファイル\"\nrel files movesTo store \"ファイル\"",
+    "action": "生産機械を追加",
+    "variant": "figure structure \"工場の設備データを3サービスへ送り、工場アプリのファイルもS3に集める\"\n\nfactory: row {\n  floor: stack {\n    plc: box \"PLC\" color=blue bold\n    camera: box \"カメラ\" color=blue bold\n    machine: box \"生産機械\" color=blue bold\n    app: box \"工場アプリ\" color=amber bold\n  }\n  gateways: stack {\n    edge: box \"Siemens\\nIndustrial Edge\" color=navy solid bold\n    files: box \"AWS Storage\\nGateway\" color=amber bold\n  }\n  cloud: stack {\n    metrics: box \"IoT SiteWise\" color=mint bold\n    mqtt: box \"IoT Core\" color=mint bold\n    store: cylinder \"Amazon S3\" color=mint bold\n  }\n}\n\nplc -> edge color=blue\ncamera -> edge color=blue\nmachine -> edge color=blue\nedge -> metrics color=mint\nedge -> mqtt color=mint\nedge -> store color=mint\napp -> files color=amber\nfiles -> store color=amber\n\nrel plc movesTo edge \"設備データ\"\nrel camera movesTo edge \"撮影データ\"\nrel machine movesTo edge \"稼働データ\"\nrel edge movesTo metrics \"設備データ\"\nrel edge movesTo mqtt \"設備データ\"\nrel edge movesTo store \"設備データ\"\nrel app movesTo files \"ファイル\"\nrel files movesTo store \"ファイル\"",
+    "ref": {
+      "org": "AWS",
+      "title": "Guidance for Manufacturing on AWS",
+      "url": "https://docs.aws.amazon.com/solutions/manufacturing-on-aws/downloads/smart-manufacturing-on-aws.pdf#page=1",
+      "where": "PDF 1ページ目、手順 1・4・6",
+      "change": "設備の例と本文の送信先から構成した一例です。PLC とカメラを Siemens に割り当て、送信可能な3経路を個別に描きました。クラウド内の分析系は省略しました。"
+    }
+  },
+  {
+    "id": "azure-cache",
+    "title": "Azure のワーカーと共有キャッシュ",
+    "category": "システム構成",
+    "tip": "2つのデータベースから Redis に集約し、破線でワーカーへの戻りを示しました。変更例ではキャッシュを外して往復を1本で表します。",
+    "source": "figure structure \"ワーカーから2種類のDBに分岐し、キャッシュを経由してワーカーに戻る\"\n\nweb: row {\n  entry: stack {\n    site: box \"App Service\\nWeb アプリ\" color=blue bold\n    queue: box \"Queue Storage\" color=blue\n    worker: box \"Azure Functions\\nワーカー\" color=navy solid bold\n  }\n  databases: stack {\n    sql: cylinder \"SQL Database\" color=mint bold\n    docs: cylinder \"Cosmos DB\" color=mint bold\n  }\n  cache: cylinder \"Azure Managed\\nRedis\" color=amber bold\n}\n\nsite -> queue color=blue\nqueue -> worker color=blue\nworker -> sql color=mint\nworker -> docs color=mint\nsql -> cache color=amber\ndocs -> cache color=amber\ncache -> worker color=amber dashed\n\nrel site movesTo queue \"処理要求\"\nrel queue movesTo worker \"処理要求\"\nrel worker movesTo sql \"書き込み\"\nrel worker movesTo docs \"書き込み\"\nrel sql movesTo cache \"キャッシュ対象\"\nrel docs movesTo cache \"キャッシュ対象\"\nrel cache movesTo worker \"読み出し\"",
+    "action": "キャッシュを外す",
+    "variant": "figure structure \"キャッシュを使わず、ワーカーが2種類のDBと直接データをやり取りする\"\n\nweb: row {\n  entry: stack {\n    site: box \"App Service\\nWeb アプリ\" color=blue bold\n    queue: box \"Queue Storage\" color=blue\n    worker: box \"Azure Functions\\nワーカー\" color=navy solid bold\n  }\n  databases: stack {\n    sql: cylinder \"SQL Database\" color=mint bold\n    docs: cylinder \"Cosmos DB\" color=mint bold\n  }\n}\n\nsite -> queue color=blue\nqueue -> worker color=blue\nworker <-> sql color=mint\nworker <-> docs color=mint\n\nrel site movesTo queue \"処理要求\"\nrel queue movesTo worker \"処理要求\"\nrel worker requires sql \"直接読み書き\"\nrel worker requires docs \"直接読み書き\"",
+    "ref": {
+      "org": "Microsoft Learn",
+      "title": "Web-Queue-Worker architecture style",
+      "url": "https://learn.microsoft.com/en-us/azure/architecture/guide/architecture-styles/web-queue-worker#web-queue-worker-on-app-service",
+      "where": "「Web-Queue-Worker on App Service」の構成図",
+      "change": "Web アプリ以降に絞り、静的コンテンツの配信系を省略しました。DB から Redis を経る読み出しを論理経路で示します。変更例は比較用の仮定です。"
+    }
+  },
+  {
+    "id": "sns-fanout",
+    "title": "同じ注文通知を2系統に配信",
+    "category": "システム構成",
+    "tip": "SNS が同じ注文通知をそれぞれのキューに配ります。テスト用のキューと受け手を追加すると、配信先が3つに増えます。",
+    "source": "figure structure \"1件の注文通知を処理用と分析用の両方に届ける\"\n\norders: network {\n  shop: box \"注文アプリ\" color=blue bold\n  topic: box \"Amazon SNS\\n受注通知\" color=navy solid bold\n  jobs: box \"SQS\\n処理用\" color=mint bold\n  stats: box \"SQS\\n分析用\" color=blue bold\n  pack: box \"EC2\\n注文処理\" color=mint\n  report: box \"EC2\\n注文分析\" color=blue\n}\n\nshop -> topic\ntopic -> jobs color=mint\ntopic -> stats color=blue\njobs -> pack color=mint\nstats -> report color=blue\n\nrel shop movesTo topic \"注文通知\"\nrel topic movesTo jobs \"同じ通知\"\nrel topic movesTo stats \"同じ通知\"\nrel jobs movesTo pack \"処理対象\"\nrel stats movesTo report \"分析対象\"",
+    "action": "テスト系を追加",
+    "variant": "figure structure \"1件の注文通知を処理・分析・テストの3系統に届ける\"\n\norders: network {\n  shop: box \"注文アプリ\" color=blue bold\n  topic: box \"Amazon SNS\\n受注通知\" color=navy solid bold\n  jobs: box \"SQS\\n処理用\" color=mint bold\n  stats: box \"SQS\\n分析用\" color=blue bold\n  qa: box \"SQS\\nテスト用\" color=amber bold\n  pack: box \"EC2\\n注文処理\" color=mint\n  report: box \"EC2\\n注文分析\" color=blue\n  test: box \"EC2\\nテスト\" color=amber\n}\n\nshop -> topic\ntopic -> jobs color=mint\ntopic -> stats color=blue\ntopic -> qa color=amber\njobs -> pack color=mint\nstats -> report color=blue\nqa -> test color=amber\n\nrel shop movesTo topic \"注文通知\"\nrel topic movesTo jobs \"同じ通知\"\nrel topic movesTo stats \"同じ通知\"\nrel jobs movesTo pack \"処理対象\"\nrel stats movesTo report \"分析対象\"\nrel topic movesTo qa \"同じ通知\"\nrel qa movesTo test \"テスト対象\"",
+    "ref": {
+      "org": "AWS",
+      "title": "What is Amazon SNS?",
+      "url": "https://docs.aws.amazon.com/sns/latest/dg/welcome.html#SNSFanoutScenario",
+      "where": "「Application integration」にある Fanout の図",
+      "change": "送信元を注文アプリとし、キューと EC2 に用途を記載しました。矢印は通知の流れです。変更例では本文にあるテスト環境の案を追加しました。"
+    }
+  }
+]

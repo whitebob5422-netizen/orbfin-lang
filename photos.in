@@ -1,0 +1,995 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Orbfin 0.10 ｜ 図形とコードのエディター</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#102d43;--muted:#556d7f;--line:#dae4e9;--accent:#007a6b;--mint:#71e4c9;--night:#0f2336;--soft:#f4f7f9;--mono:ui-monospace,"SFMono-Regular",Consolas,"Liberation Mono","Hiragino Kaku Gothic ProN","Noto Sans CJK JP",monospace;--pad:clamp(14px,2.25vw,40px)}
+html,body{margin:0;height:100%;background:var(--soft);color:var(--ink);font:14px/1.55 system-ui,"Hiragino Sans","Yu Gothic UI","Noto Sans CJK JP",sans-serif;-webkit-text-size-adjust:100%}
+body{overflow:hidden}
+button,input,select,textarea{font:inherit;color:inherit}
+button{border:0;background:none;cursor:pointer;display:inline-flex;gap:7px;align-items:center;justify-content:center;padding:0 11px;min-height:35px;font-size:13px;font-weight:600;border-radius:7px;white-space:nowrap;touch-action:manipulation}
+button:hover{background:#eaf1f4}
+button:focus-visible,select:focus-visible{outline:2px solid #209985;outline-offset:-2px}
+button:disabled{opacity:.38;cursor:default}
+button>svg,h2>svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.icon{width:34px;padding:0}
+[hidden],#paper{display:none!important}
+#app{height:100vh;height:100dvh;display:flex;flex-direction:column;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+header,nav,.brand,.tools,#heading,.caption,.bar,h2,footer,.buttons,.scope{display:flex;align-items:center}
+header{background:white;border-bottom:1px solid var(--line);min-height:66px;padding:0 var(--pad);gap:20px;flex:none}
+.brand{gap:8px;font-weight:760;font-size:24px;letter-spacing:-1.1px}
+.brand svg{width:34px;height:35px}
+.brand small{font:600 12px var(--mono);color:#357367;letter-spacing:0;background:#e3f6f1;padding:4px 6px;border-radius:5px}
+header nav{border-left:1px solid var(--line);padding-left:20px;gap:3px}
+#gallery{border:1px solid var(--line);margin-right:8px}
+#position{font:600 13px var(--mono);color:#475f74;white-space:nowrap;text-align:center;min-width:63px}
+.tools{margin-left:auto;gap:3px}
+.tools #export,.primary{background:var(--accent);color:white;padding-inline:14px}
+.tools #export{margin-left:10px}
+.tools #export:hover,.primary:hover{background:#005e51}
+#dirty{margin-left:auto;color:#995812;font-size:12px;white-space:nowrap}
+#dirty:not([hidden])+.tools{margin-left:0}
+#heading{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 18px;flex:none;padding:clamp(13px,2vh,25px) var(--pad)}
+#caption,#tip{grid-column:1}
+#experiment{grid-column:2;grid-row:1/3;min-width:10.8em;min-height:39px;border:1px solid #8acfc2;background:#dff7f0;color:#006353;gap:8px}
+#experiment:hover:not(:disabled){background:#c7f1e5;border-color:#61b5a4}
+#experiment[aria-pressed=true]{background:white;color:var(--ink);border-color:#c2d3da}
+#experiment:disabled{opacity:1;background:#ecf0f3;color:#6c8190;border-color:transparent}
+#experiment:disabled svg{display:none}
+.caption{gap:12px;max-width:100%;min-width:0}
+#category{font-size:12px;font-weight:650;color:var(--accent);letter-spacing:.035em;white-space:nowrap;display:flex;align-items:center;gap:8px}
+#category:before{content:"";width:3px;height:17px;background:#1aa48a;border-radius:2px}
+h1,h2,p{margin:0}
+h1{font-size:clamp(19px,1.8vw,27px);letter-spacing:-.015em;line-height:1.4;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#tip{color:var(--muted);font-size:13px;max-width:100%;line-height:1.7}
+main{display:grid;grid-template-columns:minmax(320px,41fr) minmax(0,59fr);gap:16px;min-height:0;flex:1;padding:0 var(--pad) clamp(14px,2.7vh,34px)}
+.pane{display:flex;min-height:0;min-width:0;flex-direction:column;border-radius:13px;overflow:hidden;box-shadow:0 2px 5px #17314e08}
+.bar{padding:0 12px;gap:3px;height:50px;flex:none}
+#panel{background:var(--night);color:#d1e0ee;--rule:#263e52;--hint:#9cb1c6;--fontsize:14px;--lh:25px;--inset:18px;--gutter:48px}
+#panel .bar{background:#142c41;border-bottom:1px solid var(--rule);justify-content:space-between;padding-left:8px}
+#panel button{color:#a9bed2;font-size:12px}
+#panel button:hover{background:#264158;color:white}
+#panel nav{gap:2px}
+#panel nav button{position:relative;min-height:49px;padding:0 12px;font-size:13px}
+#panel nav button[aria-pressed=true]{color:var(--mint)}
+#panel nav button[aria-pressed=true]:after{content:"";position:absolute;bottom:0;left:8px;right:8px;height:2px;background:var(--mint)}
+#panel nav button:hover{background:none;color:white}
+#panel .buttons{margin-left:auto}
+#panel button:focus-visible{outline-color:var(--mint)}
+#editor{flex:1;min-height:0;position:relative;display:flex;overflow:hidden}
+#editor:focus-within{box-shadow:inset 0 0 0 1px #406576}
+#numBox{position:relative;width:var(--gutter);flex:none;text-align:right;overflow:hidden;color:#7291a9;user-select:none}
+#numbers{padding-right:12px;font-size:12px!important;font-variant-numeric:tabular-nums}
+#writing{position:relative;flex:1;overflow:hidden}
+#source,#syntax,#numbers{position:absolute;top:0;left:0;width:100%;border:none;resize:none;white-space:pre;margin:0;background:none;padding:var(--inset) 0;font:400 var(--fontsize)/var(--lh) var(--mono);tab-size:2;word-spacing:0;letter-spacing:0;direction:ltr;overflow-wrap:normal;word-break:normal;font-variant-ligatures:none;font-kerning:none;text-align:left}
+#numbers{text-align:right;padding-right:13px}
+#syntax,#numbers{pointer-events:none;user-select:none}
+#syntax{color:#d7e8f8}
+#syntax .key{color:#80ccff}
+#syntax .val{color:#ffd196}
+#syntax .kw{color:#79e5ca}
+#syntax .meta{color:#c6b2ff}
+#syntax .comment{color:#93aabf}
+#source{height:100%;overflow:auto;outline:0;color:transparent;-webkit-text-fill-color:transparent;caret-color:#fff;padding-right:16px;scrollbar-color:#3a576c var(--night)}
+#source::selection{background:#6eb8e44f}
+#source:read-only{cursor:text;caret-color:transparent}
+@media(forced-colors:active){#syntax{display:none}#source{color:CanvasText;-webkit-text-fill-color:CanvasText}}
+#problem{font:12px/1.6 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere;color:#ffdfcd;background:#552f32;border-top:1px solid #784541;padding:10px 16px;max-height:27%;overflow:auto;flex:none}
+footer{flex:none;min-height:39px;color:var(--hint);border-top:1px solid var(--rule);padding:0 17px;font-size:12px;gap:12px}
+#status{display:flex;align-items:center;gap:7px}
+#status:before{content:"";background:var(--mint);width:7px;height:7px;border-radius:50%}
+#status.pause:before{background:#ffab85}
+#count{font:12px var(--mono);margin-left:auto;white-space:nowrap}
+#view{background:white;border:1px solid var(--line)}
+#view .bar{border-bottom:1px solid var(--line);height:50px}
+h2{font-size:14px;font-weight:650;gap:8px;padding-left:6px;white-space:nowrap}
+h2>svg{color:var(--accent)}
+#dimensions{margin-right:auto;margin-left:8px;font:12px var(--mono);color:var(--muted);white-space:nowrap}
+.scope{gap:0;flex:none;margin-left:auto}
+#scale{font:12px var(--mono);min-width:43px;text-align:center;font-variant-numeric:tabular-nums}
+#images{font-size:12px;color:var(--accent);background:#e9f8f4}
+#images:hover{background:#d9f0ea}
+#fit{gap:5px;font-size:12px}
+#full{border-left:1px solid var(--line);border-radius:0;padding-left:6px;margin-left:4px;min-height:24px}
+#viewport{position:relative;overflow:hidden;flex:1;min-height:0;background-color:#fff;background-image:radial-gradient(circle,#d6e0e7 0.8px,transparent 1px);background-size:20px 20px;background-position:center;touch-action:none;user-select:none;cursor:grab}
+#viewport.moving{cursor:grabbing}
+#screen{position:absolute;top:50%;left:50%;transform-origin:0 0;pointer-events:none}
+#screen>svg{display:block;width:100%;height:100%}
+#notice{position:absolute;left:50%;transform:translateX(-50%);bottom:14px;background:#fff4df;color:#905417;padding:4px 10px;font-size:12px;border-radius:5px;max-width:90%;white-space:nowrap}
+#message{position:fixed;z-index:10;left:50%;bottom:max(26px,env(safe-area-inset-bottom));padding:11px 18px;border-radius:9px;background:#143b46;color:white;box-shadow:0 5px 20px #0f233644;transform:translateX(-50%);width:max-content;max-width:90%;font-size:13px}
+dialog{width:min(92vw,540px);max-height:85vh;max-height:85dvh;border:1px solid var(--line);border-radius:14px;padding:0;color:var(--ink);box-shadow:0 24px 100px #11375140;background:white}
+dialog::backdrop{background:#091b2c66}
+dialog .bar{background:white;border-bottom:1px solid var(--line);height:58px;padding:0 18px;justify-content:space-between;position:sticky;top:0;z-index:1}
+dialog h2{font-size:17px;padding:0}
+#catalog{width:min(94vw,860px)}
+#choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:3px 8px;padding:4px 14px 15px}
+#choices h3{grid-column:1/-1}
+#choices button{text-wrap:pretty}
+#choices button .mini{flex:none;background:#fff;border:1px solid #e3ebf0;width:115px;height:68px;border-radius:5px;overflow:hidden}
+#choices button .mini svg{width:100%;height:100%;display:block;pointer-events:none}
+#choices button .entry{display:block;min-width:0;line-height:1.4}
+#choices button .entry>span{display:flex;gap:10px;align-items:center;margin-bottom:4px}
+#choices h3{font-size:12px;margin:16px 10px 6px;color:var(--accent);letter-spacing:.04em}
+#choices button{width:100%;min-height:41px;justify-content:flex-start;gap:12px;text-align:left;font-size:14px;white-space:normal;overflow-wrap:anywhere;padding-block:6px}
+#choices button[aria-current=page]{background:#e2f7f1;color:#006253}
+#choices button .entry>span{font:12px var(--mono);color:#637c90}
+#choices button i{color:#a9620c;font-size:11px;font-style:normal;white-space:nowrap}
+#defaults{margin-left:auto;color:var(--accent);margin-right:12px}
+#imagePanel{width:min(92vw,430px)}
+.inside{padding:18px 22px 22px}
+.inside p{font-size:13px;color:var(--muted);margin:15px 0}
+.inside select{display:block;width:100%;margin-top:7px;padding:8px;border:1px solid var(--line);border-radius:6px;background:white}
+.inside .buttons{justify-content:flex-end;gap:7px}
+.present #panel,.present header .brand,.present header .tools,.present #dirty,.present #heading,.present #view .bar{display:none}
+.present main{display:flex;padding:0}
+.present #view{flex:1;border:0;border-radius:0}
+.present #viewport{background:white}
+.present header{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);border-radius:10px;box-shadow:0 4px 18px #203a4b20;z-index:3;min-height:41px;gap:5px;border:1px solid var(--line);padding:3px 6px;opacity:0;transition:opacity .25s}
+.present header:focus-within,.present header:hover,.present.awake header{opacity:1}
+.present header nav{border:0;padding:0}
+#leave{display:none}.present #leave{display:flex}
+@media(min-width:1500px){#panel{--fontsize:15px;--lh:27px}}
+@media(max-width:1140px){#panel{--fontsize:13px;--lh:23px;--gutter:39px}#heading{gap:4px 16px}#view .bar{gap:1px;padding:0 9px}#dimensions{font-size:11px;margin-left:4px}#fit span{display:none}#images{padding-inline:8px}#panel nav button{padding:0 10px}#panel .bar{padding:0 7px}#fit{padding:0;width:30px}#full{margin-left:1px}}
+@media(max-width:950px){
+ :root{--pad:13px}
+ header{gap:11px;min-height:56px}header nav{padding-left:10px;gap:0}#gallery{margin-right:5px}
+ .tools{gap:0}.tools button{padding:0 9px}.tools #export{margin-left:5px;padding:0 11px}.brand{font-size:21px}.brand svg{width:29px}
+ #copy span,#images span,.tools .optional,#dimensions{display:none}#images{padding-inline:6px}
+ main{gap:10px}#panel nav button{padding-inline:9px}#heading{padding-block:12px}
+}
+@media(max-width:750px), (max-width:900px) and (orientation:portrait){
+ :root{--pad:10px}
+ header{min-height:49px;gap:6px}header nav{border-left:0;padding-left:0;margin-left:auto}#gallery{margin-right:0;border:none;padding:0 8px}#position{font-size:12px;min-width:55px}
+ .tools #export{margin:0;padding:0 9px}
+ #dirty,.tools button span,#gallery svg:last-child,#print{display:none}
+ #dirty:not([hidden])+.tools{margin-left:auto}
+ #heading{padding-block:10px;gap:3px}h1{font-size:17px}#category{font-size:11px}#tip{font-size:12px;line-height:1.5}
+ .brand{font-size:19px;gap:5px}.brand svg{width:25px}.brand small{font-size:10px}
+ main{display:flex;flex-direction:column-reverse;gap:8px;padding-bottom:var(--pad)}.pane{border-radius:9px}
+ #panel{flex:1;--fontsize:16px;--lh:24px;--inset:10px;--gutter:34px}
+ #view{flex:1.07}
+ .bar,#view .bar{height:39px;padding-inline:7px}#panel nav button{min-height:38px;font-size:12px}
+ h2{font-size:12px;padding-left:3px;gap:6px}h2>svg{width:16px}
+ footer{min-height:27px;font-size:10px;padding:0 10px}#count{font-size:10px}
+ #dimensions{display:block;font-size:10px}#images{margin-left:auto}
+ #images:not([hidden]) + .scope{margin-left:0}
+ #panel .icon{width:32px}#source{scrollbar-width:thin}
+}
+@media(max-width:750px), (max-width:900px) and (orientation:portrait){
+ #heading{gap:3px 10px}
+ #caption{grid-column:1/-1}
+ #experiment{grid-row:2;min-width:8.6em;min-height:36px;gap:5px;font-size:12px;padding-inline:10px}
+ #experiment svg{width:15px}
+}
+@media(max-width:720px){
+ #choices{grid-template-columns:minmax(0,1fr);padding:2px 8px 12px}
+ #choices button{gap:10px;font-size:13px;padding-inline:8px}
+ #choices button .mini{width:96px;height:57px}
+ #choices h3{margin-top:10px}
+}
+@media(max-width:555px){
+ .brand small,#gallery svg,#dimensions{display:none}#gallery{color:var(--accent);padding-inline:4px}
+ header{padding-inline:8px;gap:4px}
+ .tools button{padding:0;width:31px}.tools #export{padding:0;width:34px}.icon{width:30px}
+ #prev,#next{width:27px}#category{font-size:10px}#category:before{height:13px}#caption{gap:8px}
+ #tip{font-size:11.5px;line-height:1.45;overflow-wrap:anywhere}
+ #experiment{white-space:normal;max-width:10em;font-size:12px;padding:4px 8px;line-height:1.4}
+ #experiment svg{display:none}
+ #heading{gap:5px 8px}
+ #caption{grid-column:1/-1}
+ #panel nav button{padding-inline:8px}#copy{padding:0 7px}#scale{font-size:11px;min-width:35px}
+}
+@media(max-width:385px){.brand>svg{display:none}header{gap:1px;padding-inline:4px}.brand{font-size:17px}#position{min-width:44px;font-size:10px}#prev,#next{width:22px}#gallery{font-size:12px}.tools button{width:28px}#category{display:none}}
+@media(max-height:530px) and (orientation:landscape){#heading{padding-block:4px}#tip,#dimensions,#copy span,#dirty,#print,.tools button span{display:none}h1{font-size:16px}header{min-height:42px}.bar,#view .bar{height:38px;padding-inline:6px}#panel nav button{min-height:37px}footer{min-height:23px;font-size:10px}main{display:grid;grid-template-columns:minmax(0,44fr) minmax(0,56fr);gap:7px;padding-bottom:7px}#panel{--fontsize:12px;--lh:19px;--inset:8px;--gutter:31px}#panel nav button{padding:0 6px;font-size:11px}#panel .icon,#copy{width:25px;padding:0}#heading{gap:10px}}
+@media(max-height:530px) and (orientation:landscape){
+ #caption{grid-column:1}
+ #experiment{grid-row:1;min-height:31px;font-size:11px;padding:2px 8px}
+}
+#choices{padding-top:14px}#gallery{color:#006656;background:#ebf9f6;border-color:#b5e1da}
+#gallery:hover{background:#d6f3ed}
+#experiment{grid-column:2;grid-row:1 / 3;min-width:auto;padding:0 13px;border-color:#b3ded5;max-width:none;white-space:nowrap;background:#fff;color:#0b665b}
+#experiment[data-active=false]{color:#9b4609;border-color:#eac393}
+#experiment:hover{background:#edf8f6}
+#experiment:before{content:"";display:inline-block;width:8px;height:8px;background:#07937d;border-radius:50%;flex:none}
+#experiment[data-active=false]:before{background:#d37527}
+#experimentLabel{text-overflow:ellipsis;overflow:hidden;max-width:min(18vw,17em)}
+#view .bar{background:#fff}
+#images{margin-left:auto;color:var(--accent);background:#e8f7f3;max-height:33px;min-height:32px}
+#images~.scope{margin-left:0}
+#images span{display:inline}
+#tray{display:flex;align-items:center;gap:11px;min-height:80px;border-top:1px solid var(--line);padding:12px 16px;background:#fcfdfd}
+#tray>strong{font-size:12px;font-weight:650;color:#486479;white-space:nowrap}
+#cards{display:flex;align-self:stretch;min-width:0;overflow:auto;gap:9px;flex:1;scrollbar-width:thin;scrollbar-color:#b9cfd4 transparent}
+#cards button{flex:none;background:white;color:#173952;border:1px solid #d5e2e8;min-width:120px;max-width:clamp(180px,23vw,238px);padding:6px 10px 6px 6px;gap:10px;text-align:left;justify-content:flex-start}
+#cards button:hover{border-color:#1e9c88;background:#f2fbf9}
+#cards button.missing{background:#fffbef;border:1px dashed #cd923e}
+#cards img,#cards .blank{width:58px;height:41px;border-radius:4px;object-fit:contain;background:#f0f3f6;flex:none}
+#cards .blank{display:grid;place-items:center;color:#bb6919;font-size:19px}
+#cards button span{overflow:hidden;text-overflow:ellipsis;font:600 13px var(--mono);display:block}
+#cards button small{display:block;margin-top:4px;font:500 11px/1.25 system-ui,sans-serif;color:#00685e}
+#cards button.missing small{color:#93551d}
+#cards .empty{font-size:12px;color:var(--muted);align-self:center}
+#tray>button{padding:4px 9px;font-size:12px;color:#527283}
+.present #tray{display:none}
+#images svg{width:16px}
+#pluginDialog{width:min(96vw,670px)}
+#pluginDialog .inside{padding-top:8px}
+#pluginDialog .buttons{flex-wrap:wrap}
+#pluginDialog label{font-weight:600}
+#definition{display:block;border-radius:9px;background:var(--night);color:#cff0ee;width:100%;height:36vh;margin:10px auto 0;padding:13px 15px;border:none;resize:vertical;font:13px/1.6 var(--mono)}
+#pluginError{color:#9c3d1b;overflow-wrap:anywhere}
+#saveDialog .inside{display:grid;gap:10px}
+#saveDialog .inside button{display:block;padding:14px 15px;text-align:left;white-space:normal;border:1px solid var(--line);font-size:14px}
+#saveDialog .inside button small{display:block;font-size:12px;font-weight:400;margin-top:3px}
+#saveDialog code{font:13px var(--mono);white-space:nowrap}
+#saveDialog p,.inside .fine{font-size:12px;margin:0;line-height:1.75}
+#saveDialog{width:min(92vw,470px)}
+#imagePanel{width:min(92vw,470px)}
+#imagePanel .inside select{margin-bottom:12px}
+#photoPreview{margin:12px auto;max-width:100%;height:142px;display:block;object-fit:contain}
+.inside .buttons{margin-top:13px}
+#imagePanel .buttons{flex-wrap:wrap}
+#photoHelp{margin:8px 0 0;font-size:12px}
+#photoHelp code{background:#ecf2f5;color:#1b4153;display:block;font:12px/1.6 var(--mono);padding:7px 12px;margin-top:8px;border-radius:5px;overflow-wrap:anywhere}
+#message{z-index:200}
+#pluginDefault{margin-right:auto}
+#pluginFlag{display:flex;align-items:center;gap:8px}
+#pluginFlag input{width:17px;height:17px;accent-color:var(--accent)}
+#pluginInfo{margin:0 0 10px;font-size:12px}
+#pluginTitle{line-height:1.5}
+#notice{width:max-content;text-align:center;white-space:normal;overflow-wrap:anywhere}
+#saveDialog button:disabled{cursor:not-allowed}
+#category{max-width:35%;overflow:hidden;text-overflow:ellipsis;flex:none}
+@media(min-width:950px){main{grid-template-columns:minmax(350px,40fr) minmax(0,60fr)}}
+@media(max-width:1070px){#dimensions{display:none}#cards button{min-width:110px;gap:7px}#cards img,#cards .blank{width:45px;height:34px}#tray{padding:9px 10px;gap:9px;min-height:66px}}
+@media(max-width:940px){#tray>strong{display:none}#cards{gap:7px}#images{padding-inline:8px;font-size:12px}#images svg{display:none}#tray>button{padding:0 4px}#tray{min-height:62px}}
+@media(max-width:750px), (max-width:900px) and (orientation:portrait){
+ #heading{gap:4px 7px}#caption{grid-column:1}#tip{grid-column:1/-1}#experiment{grid-column:2;grid-row:1;padding:2px 8px;font-size:11px;min-height:28px;line-height:1.3}#experimentLabel{max-width:105px}
+ #tray{min-height:54px;padding:5px 8px;gap:6px}
+ #view{flex:1.25}
+ #cards button{padding:4px 6px;gap:7px;min-width:97px}
+ #cards button span{font-size:12px}#cards button small{font-size:10px;margin-top:2px}#cards img,#cards .blank{width:39px;height:31px}
+ #images{min-height:28px;font-size:11px}#category{display:none}
+ #definition{font-size:16px}
+}
+@media(max-width:510px){#experimentLabel{max-width:80px}#experiment svg{display:none}#tray>button{font-size:11px}#pluginDialog .buttons button{font-size:12px;padding-inline:7px}.inside{padding:12px 14px 18px}#position{min-width:51px}}
+@media(max-height:610px){#tip,#category,.present #tray{display:none}#heading{padding-block:5px}#tray{min-height:45px;padding-block:3px}#cards button{padding-block:3px}#cards img,#cards .blank{max-height:30px}}
+@media(max-height:415px){#tray{display:none}}
+@media(max-width:385px){#images{padding-inline:6px}#fit,#full{width:26px;padding:0}h2>svg{display:none}.scope .icon{width:27px}#scale{min-width:32px}}
+
+/*@GUI_STYLE@*/
+#masterDialog{width:min(96vw,850px)}
+#masterDialog .inside{padding-top:0}
+#masterDialog .buttons{flex-wrap:wrap;margin-top:12px}
+#masterDialog #masterError{color:#9c3d1b;overflow-wrap:anywhere;white-space:pre-wrap}
+#masterCode{display:block;width:100%;height:43vh;min-height:110px;border-radius:8px;background:var(--night);color:#cff0ee;padding:12px 14px;resize:vertical;font:13px/1.65 var(--mono)}
+#panel #masterOpen{color:#a0d5cd}
+#panel #masterOpen:hover{color:white}
+@media(max-width:1200px){
+ #panel nav button{padding-inline:6px}
+ #copy span{display:none}
+ #panel #copy,#panel #restore{width:28px;padding:0}
+}
+@media(max-width:370px),(min-width:741px) and (max-width:925px){
+ #panel nav button{font-size:11px;padding-inline:5px}
+ #codeTab svg{display:none}
+}
+@page{size:landscape;margin:8mm}
+@media print{
+ html,body{height:auto;overflow:visible;background:#fff;color:#102d43;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+ #app,#message,dialog{display:none!important}#paper{display:block!important}
+ #paper section{height:92vh;display:flex;flex-direction:column;justify-content:center;break-after:page;page-break-after:always}
+ #paper section:last-child{break-after:auto;page-break-after:auto}
+ #paper h2{margin-bottom:18px}#paper svg{width:100%;height:80vh;display:block}
+}
+</style>
+</head>
+<body>
+<noscript>
+<style>
+#app{display:none!important}
+body{overflow:auto;background:white}
+.readonly{max-width:1000px;margin:auto;padding:24px}
+.readonly article{border-top:1px solid #cddce5;margin-top:28px;padding-top:16px}
+.readonly svg{display:block;max-width:100%;height:auto;margin:16px auto}
+.readonly pre{overflow-x:auto;background:#11273a;color:#e8fcfa;padding:16px;font:14px/1.65 var(--mono)}
+</style>
+<div class="readonly"><h1>Orbfin 0.10　画像付きの構図</h1><p>閲覧用の表示です。編集するにはこのファイルを JavaScript が動くブラウザーで開いてください。</p>
+<!--@STATIC@--></div>
+</noscript>
+<div id="app">
+<header>
+ <div class="brand"><svg viewBox="0 0 36 36" aria-hidden="true"><path fill="#193D65" d="m1 24 17-9 17 9-17 10Z"/><path fill="#0FB298" d="m1 17 17-9 17 9-17 10Z"/><path fill="#79E6C6" fill-rule="evenodd" d="m1 10 17-9 17 9-17 10Zm12 0 5 3 5-3-5-3Z"/></svg>Orbfin<small>v0.10</small></div>
+ <nav aria-label="作例の切り替え">
+  <button id="gallery" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.2"/><rect x="14" y="3" width="7" height="7" rx="1.2"/><rect x="3" y="14" width="7" height="7" rx="1.2"/><rect x="14" y="14" width="7" height="7" rx="1.2"/></svg>作例一覧<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></button>
+  <button id="prev" class="icon" title="前の作例（←）" aria-label="前の作例"><svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg></button>
+  <output id="position" aria-live="polite"></output>
+  <button id="next" class="icon" title="次の作例（→）" aria-label="次の作例"><svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button>
+ </nav>
+ <button id="leave" aria-label="全画面を終了" class="icon"><svg viewBox="0 0 24 24"><path d="M4 9h5V4m6 0v5h5M4 15h5v5m6 0v-5h5"/></svg></button>
+ <span id="dirty" hidden>未保存</span>
+ <div class="tools">
+  <button id="guiNew" title="新しい図を作成" aria-label="新規"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H5v18h14V8l-5-5v5h5m-7 3v7m-3.5-3.5h7"/></svg><span class="optional">新規</span></button>
+  <button id="open" title=".orbfin ／ .orbfinpack.json を開く" aria-label="ファイルを開く"><svg viewBox="0 0 24 24"><path d="M3 17V5h7l2 3h8v3M3 20l3-8h16l-3 8z"/></svg><span class="optional">開く</span></button>
+  <button id="save" title="コードと画像を保存" aria-label="保存"><svg viewBox="0 0 24 24"><path d="M3 4h14l4 4v12H3zM8 4v6h8V4m-9 16v-6h10v6"/></svg><span class="optional">保存</span></button>
+  <button id="print" class="icon" title="全ページを印刷・PDF保存" aria-label="全ページを印刷"><svg viewBox="0 0 24 24"><path d="M6 8V3h12v5M6 17H2V8h20v9h-4M6 14h12v7H6zM18 11h.1"/></svg></button>
+  <button id="export" title="表示中の図を SVG 形式で保存" aria-label="SVG を書き出す"><svg viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg><span>SVG 書き出し</span></button>
+ </div>
+</header>
+<div id="heading">
+ <div class="caption" id="caption"><span id="category"></span><h1 id="title"></h1></div>
+ <p id="tip"></p>
+ <button id="experiment" aria-haspopup="dialog" aria-label="構図の定義" data-active="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 3h6v4a3 3 0 1 0 6 0V3h4v7h-4a3 3 0 1 0 0 6h4v5h-6v-3a3 3 0 1 0-6 0v3H4v-7h3a3 3 0 1 0 0-6H4Z"/></svg><span id="experimentLabel">構図の定義</span></button>
+</div>
+<main>
+ <section class="pane" id="panel" aria-label="エディター">
+  <div class="bar">
+   <nav aria-label="コードの表示形式">
+    <button id="codeTab" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 6-6 6 6 6m10-12 6 6-6 6M14 3l-4 18"/></svg>コード</button>
+    <button id="treeTab" aria-pressed="false" title="図の構造を JSON で確認">構造</button>
+    <button id="masterOpen" aria-haspopup="dialog" title="共通のヘッダー・フッターを編集">マスター</button>
+    <button id="flatTab" aria-pressed="false" title="自動配置した座標とサイズを確認">展開</button>
+   </nav>
+   <div class="buttons"><button id="restore" class="icon" title="このページのコードを元に戻す" aria-label="初期化"><svg viewBox="0 0 24 24"><path d="M4 4v6h6M4 10a8 8 0 1 1 2 8"/></svg></button>
+   <button id="copy" title="表示中のコードをコピー" aria-label="コピー"><svg viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M5 16H3V3h12v2"/></svg><span>コピー</span></button></div>
+  </div>
+  <div id="editor">
+   <div id="numBox" aria-hidden="true"><pre id="numbers"></pre></div>
+   <div id="writing"><div id="guiLine" hidden></div><pre id="syntax" aria-hidden="true"></pre><textarea id="source" aria-label="Orbfin ソース" wrap="off" spellcheck="false" autocapitalize="off" autocorrect="off" autocomplete="off" maxlength="500000"></textarea></div>
+  </div>
+  <div id="problem" role="alert" hidden></div>
+  <footer><span id="status"></span><span id="count"></span></footer>
+  <aside id="guiPanel" aria-label="プロパティ" hidden>
+   <div class="guiHead">
+    <strong id="guiId"></strong>
+    <button id="guiJump" title="コードの行へ移動"></button>
+    <span class="spacer"></span>
+    <button id="guiBack" class="icon" aria-label="一つ前へ移動" title="一つ前へ移動"><svg viewBox="0 0 24 24"><path d="M5 5v14M20 12H9m6-6-6 6 6 6"/></svg></button>
+    <button id="guiNext" class="icon" aria-label="一つ後ろへ移動" title="一つ後ろへ移動"><svg viewBox="0 0 24 24"><path d="M19 5v14M4 12h11m-6-6 6 6-6 6"/></svg></button>
+    <button id="guiDelete" class="icon" title="選択を削除" aria-label="選択を削除"><svg viewBox="0 0 24 24"><path d="M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7"/></svg></button>
+    <button id="guiDone" class="icon" title="選択解除（Esc）" aria-label="選択解除"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M6 18 18 6"/></svg></button>
+   </div>
+   <div class="guiFields">
+    <div id="guiTextRow"><label id="guiTextTitle" for="guiLabel">ラベル</label>
+     <textarea id="guiLabel" maxlength="500" rows="1" placeholder="文字を入力" title="Enter で確定、Shift + Enter で改行"></textarea>
+     <button id="guiApply" class="icon" title="ラベルを確定" aria-label="ラベルを確定"><svg viewBox="0 0 24 24"><path d="m4 12 5 5 11-11"/></svg></button>
+    </div>
+    /*@GUI_DOCUMENT@*/
+    <div id="guiEdgeRow"><label>始点<select id="guiFrom"></select></label><select id="guiKind" aria-label="線の種類"><option value="->">→</option><option value="--">―</option><option value="<->">↔</option></select><label>終点<select id="guiTo"></select></label></div>
+    <div id="guiShapeRow">
+     <label for="guiShape">形状</label><select id="guiShape"></select>
+     <button id="guiBold" title="太字" aria-label="太字" aria-pressed="false">B</button>
+     <button id="guiSolid" aria-pressed="false">塗り</button>
+     <button id="guiDashed" aria-pressed="false">破線</button>
+    </div>
+    <div id="guiColorRow"><span id="guiColorTitle">色</span><div id="guiSwatches"></div>
+     <input id="guiCustom" type="color" title="色を選択" aria-label="カスタム色">
+     <button id="guiResetColor">自動</button>
+    </div>
+    <div id="guiSizeRow"><span>サイズ</span>
+     <label>幅<input id="guiW" inputmode="numeric" type="number" min="1" max="10000"></label>
+     <label>高さ<input id="guiH" inputmode="numeric" type="number" min="1" max="10000"></label>
+     <button id="guiAutoSize" title="サイズ指定を取り消す">自動</button>
+    </div>
+    <p id="guiHelp"></p>
+   </div>
+  </aside>
+ </section>
+ <section class="pane" id="view" aria-label="描画結果">
+  <div class="bar">
+   <h2><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12Q12 -2 22 12 12 26 2 12Z"/><circle cx="12" cy="12" r="3.3"/></svg>プレビュー</h2><span id="dimensions"></span>
+   <button id="images" title="画像を管理・追加する" aria-label="画像を管理・追加する"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="9" r="1.6"/><path d="m4 18 5-5 3 3 4-5 5 6"/></svg><span>画像の管理</span></button>
+   <div class="scope">
+    <button id="zoomOut" class="icon" aria-label="縮小" title="縮小"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button><output id="scale"></output>
+    <button id="zoomIn" class="icon" aria-label="拡大" title="拡大"><svg viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></svg></button>
+    <button id="fit" title="図全体を表示" aria-label="図全体を表示"><svg viewBox="0 0 24 24"><path d="M3 8V3h5m8 0h5v5m0 8v5h-5M3 16v5h5"/><rect x="7" y="8" width="10" height="8" rx="1"/></svg><span>全体表示</span></button>
+    <button id="full" class="icon" title="全画面表示（F）" aria-label="全画面"><svg viewBox="0 0 24 24"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5"/></svg></button>
+   </div>
+  </div>
+  <div id="guiTools" role="group" aria-label="図形の操作">
+   <button id="guiAdd" aria-haspopup="dialog" title="図形を追加"><svg viewBox="0 0 24 24"><path d="M12 4v16M4 12h16"/></svg>図形を追加</button>
+   <button id="guiConnect" aria-pressed="false" title="始点と終点を選んで接続"><svg viewBox="0 0 24 24"><circle cx="5" cy="17" r="2.5"/><path d="M7.5 17H12V6h9m-4-4 4 4-4 4"/></svg>接続</button>
+   <span class="guiRule"></span>
+   <button id="guiUndo" class="icon" aria-label="元に戻す" title="元に戻す（Ctrl + Z）"><svg viewBox="0 0 24 24"><path d="M9 5 3 11l6 6M3 11h11a6 6 0 0 1 6 6v2"/></svg></button>
+   <button id="guiRedo" class="icon" aria-label="やり直す" title="やり直す（Ctrl + Shift + Z）"><svg viewBox="0 0 24 24"><path d="m15 5 6 6-6 6M21 11H10a6 6 0 0 0-6 6v2"/></svg></button>
+   <span class="spacer"></span>
+   <button id="guiPan" class="icon" aria-pressed="false" title="表示範囲を移動" aria-label="手のひらツール"><svg viewBox="0 0 24 24"><path d="M7 12V6a1.6 1.6 0 0 1 3.2 0v5-7.5a1.6 1.6 0 0 1 3.2 0V11 5a1.6 1.6 0 0 1 3.2 0v7-4a1.6 1.6 0 0 1 3.2 0v6c0 5-2 8-7 8-4 0-5-2-7-5l-3-5a1.7 1.7 0 0 1 2.7-2L7 12Z"/></svg></button>
+  </div>
+  <div id="viewport" title="余白をドラッグで移動、ホイールで拡大・縮小">
+   <div id="screen"></div>
+   <div id="guiBounds" hidden><div id="guiHandle" title="サイズを変更"></div></div>
+   <div id="guiDrop" hidden></div><div id="guiGhost" hidden></div>
+   <div id="notice" hidden></div>
+  </div>
+  <div id="guiHint" role="status"></div>
+  <div id="tray" hidden><strong>参照画像</strong><div id="cards"></div></div>
+ </section>
+</main>
+</div>
+<input id="file" type="file" accept=".orbfin,.draw,.txt,.json,text/plain,application/json" hidden>
+<input id="photo" type="file" accept="image/jpeg,image/png,image/webp" hidden>
+<dialog id="guiPicker" aria-labelledby="guiPickerTitle">
+ <div class="bar"><h2 id="guiPickerTitle">図形を追加</h2><button class="icon" aria-label="閉じる" data-dismiss>✕</button></div>
+ <div id="guiChoices"></div>
+ <div id="guiInsertAt"><label for="guiPlace">追加先</label><select id="guiPlace"></select></div>
+</dialog>
+<dialog id="catalog" aria-labelledby="catalogTitle">
+ <div class="bar"><h2 id="catalogTitle">作例一覧</h2><button id="defaults" hidden>標準の作例へ</button><button id="close" aria-label="閉じる" class="icon"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></svg></button></div>
+ <div id="choices"></div>
+</dialog>
+<dialog id="imagePanel" aria-labelledby="imageTitle">
+ <div class="bar"><h2 id="imageTitle">画像を差し替える</h2><button id="closeImage" aria-label="閉じる" class="icon"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></svg></button></div>
+ <div class="inside"><label>参照する素材<select id="assetKey"></select></label>
+ <img id="photoPreview" alt="選択中の画像" hidden>
+ <p id="photoHelp">同じ素材名を参照する全ページに反映されます。画像は PNG・JPEG・WebP に対応します。標準のカメラとリングは説明用の生成画像です。<code>cam: box "カメラ" src="camera" alt="撮像装置"</code></p>
+ <div class="buttons"><button id="resetImage">元の画像に戻す</button><button id="addPhoto">末尾に画像を追加</button><button id="bind" class="primary">画像を選択</button></div></div>
+</dialog>
+<dialog id="masterDialog" aria-labelledby="masterTitle">
+ <div class="bar"><h2 id="masterTitle">共通マスター</h2><button class="icon" aria-label="閉じる" data-dismiss>✕</button></div>
+ <div class="inside">
+  <p>各ページの冒頭で <code>use common</code> のように指定します。<code>{{page}}</code> はページ番号、<code>{{pages}}</code> は総ページ数、<code>{{title}}</code> は figure の見出しです。</p>
+  <textarea id="masterCode" aria-label="マスターのコード" maxlength="500000" spellcheck="false" wrap="off" autocapitalize="off" autocomplete="off"></textarea>
+  <p id="masterError" role="alert" hidden></p>
+  <div class="buttons">
+   <button id="masterRestore">開いたときの定義に戻す</button>
+   <button data-dismiss>キャンセル</button>
+   <button class="primary" id="masterApply">全ページに適用</button>
+  </div>
+ </div>
+</dialog>
+<dialog id="saveDialog" aria-labelledby="saveTitle">
+ <div class="bar"><h2 id="saveTitle">作業内容を保存</h2><button class="icon" aria-label="閉じる" data-dismiss>✕</button></div>
+ <div class="inside">
+  <button id="saveDeck" class="primary">全ページを画像ごと保存　<code>.orbfinpack.json</code><small>共通マスター・各ページのコード・参照画像・有効な拡張をまとめます。</small></button>
+  <button id="savePack">この図を画像ごと保存　<code>.orbfinpack.json</code><small>マスターを展開し、表示中のページと画像・有効な拡張をまとめます。</small></button>
+  <button id="savePage">この図のコードを保存　<code>.orbfin</code><small>共通部分を展開します。画像と拡張定義は含みません。</small></button>
+  <button id="saveAll">全ページのコードを保存　<code>.orbfin</code><small>画像と拡張定義は含みません。</small></button>
+  <p>どちらの形式も「開く」から読み込めます。画像を含むファイルを共有する際は写真の内容にご注意ください。</p>
+ </div>
+</dialog>
+<dialog id="pluginDialog" aria-labelledby="pluginTitle">
+ <div class="bar"><h2 id="pluginTitle">構図の定義</h2><button class="icon" aria-label="閉じる" data-dismiss>✕</button></div>
+ <div class="inside">
+  <p>基本の図形・配置と標準の構図はいつでも使えます。追加した構図を使うには下の拡張を有効にします。変更は開いている全ページに反映されます。</p>
+  <p id="pluginInfo"></p>
+  <label id="pluginFlag"><input id="enable" type="checkbox">拡張を有効にする</label>
+  <textarea id="definition" aria-label="拡張定義 JSON" spellcheck="false" wrap="off" maxlength="64000" autocapitalize="off" autocomplete="off"></textarea>
+  <p id="pluginError" role="alert" hidden></p>
+  <div class="buttons">
+   <button id="pluginDefault">初期の定義に戻す</button>
+   <button id="savePlugin">JSON 保存</button>
+   <button class="primary" id="applyPlugin">適用</button>
+  </div>
+ </div>
+</dialog>
+
+<div id="message" role="status" hidden></div>
+<div id="paper"></div>
+<script>
+/*@RUNTIME@*/
+</script>
+<script>
+(()=>{
+'use strict';
+/*@DATA@*/
+/*@GUI_SOURCE@*/
+/*@GUI_DECK@*/
+const Base=globalThis.Orbfin;
+let gui;
+let plugin=PLUGIN,enabled=true,Orbfin=Base.use(PLUGIN),savedDefinition=JSON.stringify(PLUGIN);
+let initialAssets=ASSETS;const unsavedImages=new Set();
+const $=id=>document.getElementById(id),root=document.documentElement,area=$('viewport'),screen=$('screen'),source=$('source');
+const tabs=['codeTab','treeTab','flatTab'],modes=['入力すると図に反映します','図の構造 · JSON（読み取り専用）','配置計算後のコード（読み取り専用）'];
+const sourceName='Orbfin-Images.orbfin';
+let examples=EXAMPLES,assets=Object.assign(Object.create(null),ASSETS),pages=examples.map(e=>e.source),saved=pages.slice(),pos=0,mode=0;
+let filename=sourceName,feedback,paintTimer,awakeTimer,svg='',problem='',imageKeys=[];
+const firstMaster=typeof INITIAL_MASTER==='string'?INITIAL_MASTER:'';
+let preamble=firstMaster,savedMaster=preamble,initialMaster=preamble;
+const resolvedPage=(raw,i=pos)=>GuiDeck.compose(Orbfin,preamble,raw,i,pages.length);
+const guiPageEngine=()=>preamble?GuiDeck.editable(Orbfin,resolvedPage):Orbfin;
+const edited=()=>preamble!==savedMaster||pages.some((s,i)=>s!==saved[i])||unsavedImages.size>0||JSON.stringify(plugin)!==savedDefinition;
+const pad=n=>String(n).padStart(2,'0');
+function notice(s){
+ clearTimeout(feedback);
+ $('message').textContent=s;$('message').hidden=false;
+ feedback=setTimeout(()=>$('message').hidden=true,3600);
+}
+function status(){
+ $('experimentLabel').textContent=enabled?'構図の定義':'拡張オフ';
+ $('dirty').hidden=!edited();
+ $('restore').disabled=pages[pos]===examples[pos].source;
+ $('position').textContent=pad(pos+1)+' / '+pad(pages.length);
+ $('prev').disabled=!pos;$('next').disabled=pos===pages.length-1;
+ $('title').textContent=examples[pos].title;
+ $('tip').textContent=examples[pos].tip;
+ $('tip').hidden=!examples[pos].tip;
+ $('category').textContent=examples[pos].category;
+ $('category').hidden=!examples[pos].category;
+ $('status').textContent=problem?'コードを確認してください':modes[mode];
+ $('status').classList.toggle('pause',!!problem);
+}
+// Gallery thumbnails are generated only from the bundled examples and assets.
+// Imported documents and edited text never provide markup for the gallery.
+function gallery(){
+ const choices=$('choices');choices.replaceChildren();
+ $('defaults').hidden=examples===EXAMPLES;
+ let current;
+ const galleryEngine=Base.use(PLUGIN);
+ for(const [i,ex] of examples.entries()){
+  const b=document.createElement('button'),num=document.createElement('span');
+  const entry=document.createElement('div');
+  b.setAttribute('data-index',i);num.textContent=pad(i+1)+(ex.category?'  ·  '+ex.category:'');
+  if(examples===EXAMPLES){
+   const mini=document.createElement('span');
+   mini.className='mini';mini.setAttribute('aria-hidden','true');
+   try{mini.innerHTML=galleryEngine.render(resolvedPage(pages[i],i),assets)}catch{}
+   b.append(mini);
+  }
+  if(i===pos){b.setAttribute('aria-current','page');current=b}
+  if(pages[i]!==saved[i]){const dot=document.createElement('i');dot.textContent='未保存';num.append(dot)}
+  entry.className='entry';entry.append(num,ex.title);b.append(entry);
+  b.onclick=()=>{$('catalog').close();go(i)};
+  choices.append(b);
+ }
+ $('catalog').showModal();
+ current?.scrollIntoView?.({block:'center'});
+}
+$('gallery').onclick=gallery;
+$('close').onclick=()=>$('catalog').close();
+$('catalog').onclick=e=>{if(e.target===$('catalog'))$('catalog').close()};
+$('defaults').onclick=()=>{if(replaceExamples(EXAMPLES,sourceName,ASSETS,PLUGIN,true,Base.use(PLUGIN),firstMaster))$('catalog').close()};
+
+// The source and visual controls share one history for each page.
+// Escaped source is coloured on a separate layer with identical text metrics.
+function syncScroll(){
+ gui?.linePosition();
+ $('syntax').style.transform='translate('+(-source.scrollLeft)+'px,'+(-source.scrollTop)+'px)';
+ $('numbers').style.transform='translateY('+(-source.scrollTop)+'px)';
+}
+const escapeText=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+const keywords=['master','use','figure','group','slide','rel','tier','cell','set','intersection','layer','detail','stage'];let types=new Set([...Orbfin.types,...keywords]);
+function highlight(){
+ const s=source.value, count=s.split('\n').length;
+ $('numbers').textContent=Array.from({length:count},(_,i)=>i+1).join('\n');
+ $('count').textContent=count+' 行';
+ const token=/\/\/[^\n]*|"(?:\\[^\n]|[^"\\\n])*"?|#[A-Fa-f0-9]{6}|[A-Za-z_]\w*|-?\d+(?:\.\d+)?%?|<->|->|--|[{}[\]:=]/g;
+ let html='',i=0;
+ if(s.length<=120000)for(const m of s.matchAll(token)){
+  html+=escapeText(s.slice(i,m.index));const t=m[0];
+  i=m.index+t.length;
+  const cls=t.startsWith('//')?'comment':t.startsWith('"')?(s[i]===':'?'key':'val'):types.has(t)?'kw':s[i]==='='?'key':/^[#\d\-<]/.test(t)?'meta':'';
+  html+=cls?'<span class="'+cls+'">'+escapeText(t)+'</span>':escapeText(t);
+ }
+ $('syntax').innerHTML=html+escapeText(s.slice(i));syncScroll();
+}
+source.addEventListener('scroll',syncScroll);
+
+let width=1,height=1,zoom=1,dx=0,dy=0,auto=true;
+const clamp=(v,limit)=>Math.min(limit,Math.max(-limit,v));
+function reposition(){
+ const w=area.clientWidth||800,h=area.clientHeight||600;
+ if(auto){
+  zoom=Math.min(w/width,h/height,root.classList.contains('present')?5:2.2);
+  dx=dy=0;
+ }else{
+  dx=clamp(dx,(w+width*zoom)*.5-24);
+  dy=clamp(dy,(h+height*zoom)*.5-24);
+ }
+ screen.style.transform='translate('+dx+'px,'+dy+'px) scale('+zoom+') translate(-50%,-50%)';
+ $('scale').textContent=Math.round(zoom*100)+'%';
+ $('zoomOut').disabled=zoom<=.01;
+ $('zoomIn').disabled=zoom>=12;gui?.position();
+}
+function fit(){auto=true;reposition()}
+function scale(factor,x=0,y=0){
+ auto=false;
+ const next=Math.min(12,Math.max(.01,zoom*factor));
+ dx=x-(x-dx)*next/zoom;dy=y-(y-dy)*next/zoom;zoom=next;reposition();
+}
+$('zoomIn').onclick=()=>scale(1.22);$('zoomOut').onclick=()=>scale(1/1.22);
+$('fit').onclick=fit;
+window.addEventListener('resize',reposition);
+if(typeof ResizeObserver!=='undefined')new ResizeObserver(reposition).observe(area);
+function point(e){
+ const r=area.getBoundingClientRect();
+ return [e.clientX-r.left-r.width/2,e.clientY-r.top-r.height/2];
+}
+area.addEventListener('wheel',e=>{
+ e.preventDefault();scale(Math.exp(-clamp(e.deltaY*(e.deltaMode===1?15:1)*.0023,.32)),...point(e));
+},{passive:false});
+const fingers=new Map();
+area.onpointerdown=e=>{
+ if(e.button!==0)return;
+ area.setPointerCapture(e.pointerId);fingers.set(e.pointerId,point(e));awaken();
+ if(gui.start(e,fingers.size))return;
+ area.classList.add('moving');
+};
+function gesture(){
+ const [p,q]=fingers.values();
+ return q?[(p[0]+q[0])/2,(p[1]+q[1])/2,Math.hypot(p[0]-q[0],p[1]-q[1])]:[...p,0];
+}
+area.onpointermove=e=>{
+ if(!fingers.has(e.pointerId))return;
+ if(gui.move(e))return;
+ const [x,y,d]=gesture();
+ fingers.set(e.pointerId,point(e));const [a,b,c]=gesture();
+ if(d>1&&c>1)scale(c/d,x,y);
+ dx+=a-x;dy+=b-y;auto=false;reposition();
+};
+area.onpointerup=area.onpointercancel=area.onlostpointercapture=e=>{
+ if(!fingers.has(e.pointerId))return;
+ fingers.delete(e.pointerId);if(!fingers.size)area.classList.remove('moving');
+ gui.end(e);
+};
+
+function findImages(s,engine=Orbfin){
+ const keys=new Set();
+ const visit=n=>{
+  if(n.type==='image'||n.src)keys.add(n.src||n.id);
+  if(n.children)n.children.forEach(visit);
+ };
+ engine.toJSON(s).nodes.forEach(visit);
+ return Array.from(keys);
+}
+function paint(load=false){
+ clearTimeout(paintTimer);
+ const s=pages[pos];
+ if(load){source.value=mode===0?s:'';source.scrollTop=source.scrollLeft=0}
+ problem=''; imageKeys=[];
+ try{
+  if(/^[ \t]*---[ \t]*$/m.test(s))throw Error('区切り行はファイル内だけで使えます。');
+  const renderedPage=resolvedPage(s);
+  const result=Orbfin.render(renderedPage,assets);
+  if(mode===1)source.value=JSON.stringify(Orbfin.describe(renderedPage,assets),null,2);
+  if(mode===2)source.value=Orbfin.expand(renderedPage,assets);
+  imageKeys=findImages(renderedPage);
+  const dims=result.match(/viewBox="[^ ]+ [^ ]+ ([\d.eE+-]+) ([\d.eE+-]+)"/);
+  width=Number(dims[1]);height=Number(dims[2]);
+  $('dimensions').textContent=Math.round(width)+' × '+Math.round(height);
+  screen.style.width=width+'px';screen.style.height=height+'px';
+  svg=result;screen.innerHTML=svg;reposition();
+ }catch(e){
+  problem=e.message||String(e);
+  if(mode!==0)source.value='';
+  if(!enabled&&examples[pos]?.extension)problem='「構図の定義」で拡張を有効にしてください。\n'+problem;
+ }
+ $('problem').hidden=!problem;$('problem').textContent=problem;
+ $('notice').hidden=!problem;
+ $('notice').textContent=svg?'直前の描画結果を表示中':'コードを修正すると図を表示します';
+ imageStrip();
+ $('copy').disabled=mode!==0&&!!problem;
+ $('export').disabled=!!problem||!s.trim();
+ if(!s.trim()){$('dimensions').textContent='';svg='';screen.replaceChildren()}
+ if(load||mode!==0)highlight();
+ status();gui.refresh();
+}
+function setMode(m){
+ gui.clear();mode=m;
+ tabs.forEach((id,i)=>$(id).setAttribute('aria-pressed',String(i===m)));
+ source.readOnly=m!==0;source.setAttribute('aria-label',['Orbfin ソース','図の構造','展開したコード'][m]);
+ $('restore').hidden=m!==0;paint(true);
+}
+function go(i,force=false){
+ if(i<0||i>=pages.length||(!force&&i===pos))return;
+ gui.clear();pos=i;auto=true;svg='';screen.replaceChildren();$('dimensions').textContent='';
+ paint(true);awaken();
+}
+tabs.forEach((id,i)=>$(id).onclick=()=>{if(i!==mode)setMode(i)});
+$('prev').onclick=()=>go(pos-1);$('next').onclick=()=>go(pos+1);
+source.addEventListener('input',e=>{
+ if(mode!==0)return;
+ gui.typed(e);pages[pos]=source.value;highlight();status();clearTimeout(paintTimer);$('export').disabled=true;
+ if(!e.isComposing)paintTimer=setTimeout(()=>paint(),100);
+});
+source.addEventListener('compositionend',()=>{if(mode===0){gui.typed();pages[pos]=source.value;highlight();paint()}});
+$('restore').onclick=()=>{
+ if(pages[pos]===examples[pos].source||!confirm('このページのコードを開いたときの内容に戻しますか？'))return;
+ gui.remember();gui.clear();pages[pos]=examples[pos].source;auto=true;paint(true);
+};
+$('copy').onclick=async()=>{
+ try{await navigator.clipboard.writeText(source.value);notice('コピーしました。')}
+ catch{
+  source.focus();source.select();
+  notice(document.execCommand?.('copy')?'コピーしました。':'選択したテキストをコピーしてください。');
+ }
+};
+function download(text,name,type){
+ const a=document.createElement('a'),url=URL.createObjectURL(new Blob([text],{type:type+';charset=utf-8'}));
+ a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),20000);
+}
+function imageStrip(){
+ const cards=$('cards');cards.replaceChildren();
+ $('tray').hidden=!imageKeys.length;
+ for(const key of imageKeys){
+  const btn=document.createElement('button'),asset=assets[key],label=document.createElement('span'),action=document.createElement('small');
+  btn.type='button';btn.title='画像を選択・初期化　'+key;
+  btn.setAttribute('aria-label',key+' の画像を選択');
+  if(asset){
+    const img=document.createElement('img');img.src=asset.url;img.alt='';btn.append(img);
+    action.textContent='差し替え';
+  }else{
+    btn.className='missing';const blank=document.createElement('span');blank.className='blank';blank.textContent='＋';btn.append(blank);
+    action.textContent='画像を選ぶ';
+  }
+  label.textContent=key;label.append(action);btn.append(label);btn.onclick=()=>photoPanel(key);
+  cards.append(btn);
+ }
+}
+function photoPanel(key){
+ const select=$('assetKey');select.replaceChildren();
+ for(const k of imageKeys)select.append(new Option(k,k));
+ select.value=key||imageKeys.find(k=>!assets[k])||imageKeys[0];
+ select.parentElement.hidden=!imageKeys.length;
+ $('bind').hidden=$('resetImage').hidden=!imageKeys.length;
+ $('addPhoto').disabled=mode!==0;
+ $('addPhoto').title=mode!==0?'コードタブに切り替えてください':'このページの末尾に画像付きの箱を追加します';
+ select.onchange();$('imagePanel').showModal();
+}
+$('assetKey').onchange=()=>{
+ const key=$('assetKey').value,img=$('photoPreview');
+ img.hidden=!assets[key];
+ if(assets[key])img.src=assets[key].url;else img.removeAttribute('src');
+ $('resetImage').disabled=assets[key]===ASSETS[key];
+ $('resetImage').textContent=Object.hasOwn(ASSETS,key)?'元の画像に戻す':'登録を解除';
+};
+$('images').onclick=()=>photoPanel();
+$('closeImage').onclick=()=>$('imagePanel').close();
+$('resetImage').onclick=()=>{
+ const k=$('assetKey').value;
+ if(Object.hasOwn(ASSETS,k))assets[k]=ASSETS[k];else delete assets[k];
+ markImage(k);
+ $('imagePanel').close();auto=true;paint();
+};
+let adding=false;
+function choosePhoto(add){adding=add;$('photo').value='';$('photo').click()}
+$('bind').onclick=()=>choosePhoto(false);
+$('addPhoto').onclick=()=>choosePhoto(true);
+function markImage(k){
+ if(assets[k]===initialAssets[k])unsavedImages.delete(k);else unsavedImages.add(k);
+}
+async function decode(url){
+ const img=new Image();img.src=url;await img.decode();
+ const w=img.naturalWidth,h=img.naturalHeight;
+ if(!w||!h||w*h>48000000)throw Error('画像は4,800万画素以内にしてください。');
+ return {url,w,h};
+}
+$('photo').onchange=async()=>{
+ const f=$('photo').files[0];if(!f)return;
+ const target=assets,inserting=adding;
+ let key=$('assetKey').value;
+ try{
+  if(!['image/png','image/jpeg','image/webp'].includes(f.type)||f.size>13000000)throw Error('13 MB 以内の PNG、JPEG または WebP を選択してください。');
+  const url=await new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=no;r.readAsDataURL(f)});
+  if(!Base.assetOK({url,w:1,h:1}))throw Error('画像ファイルをご確認ください。');
+  const asset=await decode(url);
+  if(target!==assets||!$('imagePanel').open)return;
+  if(inserting){
+    let seq=1;
+    while(Object.hasOwn(assets,'photo'+seq)||pages[pos].includes('photo'+seq))seq++;
+    key='photo'+seq;
+  }
+  const total=Object.keys(assets).reduce((sum,k)=>sum+(k===key?0:assets[k].url.length),asset.url.length);
+  if(total>50000000)throw Error('この画面に保持できる画像の合計サイズを超えました。小さい画像をお試しください。');
+  if(inserting){
+   const line=key+': box "写真" src="'+key+'" alt="写真の説明"';
+   gui.remember();pages[pos]=pages[pos].trimEnd()+(pages[pos].trim()?'\n\n':'')+line;
+  }
+  assets[key]=asset;markImage(key);
+  $('imagePanel').close();auto=true;paint(inserting);
+  if(inserting){
+    source.focus();const i=source.value.lastIndexOf('写真の説明');
+    source.setSelectionRange(i,i+5);source.scrollTop=source.scrollHeight;
+  }
+  notice(inserting?'末尾に画像付きの箱を追加しました。説明を書き換えてください。':'画像を差し替えました。説明や拡大位置も確認してください。');
+ }catch(e){$('imagePanel').close();notice(e.message||'画像を開けませんでした。')}
+};
+function commitDefinition(p,on,engine){
+ plugin=p;enabled=on;Orbfin=engine;types=new Set([...Orbfin.types,...keywords]);
+ $('experiment').dataset.active=String(enabled);
+ $('experiment').title='構図の定義を確認・編集する';
+}
+function extensionState(){
+ const p=JSON.parse($('definition').value),engine=Base.use(p);
+ return {p,engine};
+}
+function definitionError(e){
+ $('pluginError').hidden=false;$('pluginError').textContent=e.message||String(e);
+}
+$('experiment').onclick=()=>{
+ $('pluginError').hidden=true;
+ $('enable').checked=enabled;
+ $('definition').value=JSON.stringify(plugin,null,2);
+ $('pluginInfo').textContent='登録先　'+plugin.name+'　／　'+Object.keys(plugin.concepts).join(' ・ ');
+ $('pluginDialog').showModal();
+};
+$('pluginDefault').onclick=()=>{
+ $('definition').value=JSON.stringify(PLUGIN,null,2);
+ $('enable').checked=true;$('pluginError').hidden=true;
+};
+$('applyPlugin').onclick=()=>{
+ try{
+  const {p,engine}=extensionState(),on=$('enable').checked;
+  commitDefinition(p,on,on?engine:Base);
+  $('pluginDialog').close();svg='';screen.replaceChildren();$('dimensions').textContent='';auto=true;paint(true);
+  notice(enabled?'拡張を適用しました。':'拡張をオフにしました。標準の構図は利用できます。');
+ }catch(e){definitionError(e)}
+};
+$('savePlugin').onclick=()=>{
+ try{
+  const {p}=extensionState();
+  download(JSON.stringify(p,null,2)+'\n',p.name+'.json','application/json');
+  if(JSON.stringify(plugin)===JSON.stringify(p)){savedDefinition=JSON.stringify(p);status()}
+  $('pluginError').hidden=true;
+ }catch(e){definitionError(e)}
+};
+document.querySelectorAll('[data-dismiss]').forEach(b=>b.onclick=()=>b.closest('dialog').close());
+function save(){
+ paint();
+ $('saveDeck').hidden=pages.length===1&&!preamble;
+ $('savePack').disabled=!!problem||!pages[pos].trim();
+ $('savePack').title=problem?'先にコードを修正してください。':'';
+ $('saveDialog').showModal();
+}
+$('save').onclick=save;
+const currentName=()=>examples[pos].id;
+$('masterOpen').onclick=()=>{
+ $('masterCode').value=preamble||'master common {\n  folio: text "{{page}} / {{pages}}" at=[80,40] font=16 ink=#486479\n}';
+ $('masterError').hidden=true;$('masterDialog').showModal();
+};
+$('masterRestore').onclick=()=>{$('masterCode').value=initialMaster;$('masterError').hidden=true};
+$('masterApply').onclick=()=>{
+ const next=$('masterCode').value.trim();
+ try{
+  GuiDeck.validate(Orbfin,next,pages,assets);
+  gui.clear();preamble=next;$('masterDialog').close();paint(true);
+  notice('マスターを更新しました。use で指定したページに反映されます。');
+ }catch(e){$('masterError').textContent=e.message;$('masterError').hidden=false}
+};
+$('saveDeck').onclick=()=>{
+ try{
+  const deck=GuiDeck.validate(Orbfin,preamble,pages,assets);
+  const refs=new Set(deck.resolved.flatMap(s=>findImages(s)));
+  const missing=[...refs].filter(k=>!assets[k]);
+  if(missing.length&&!confirm('未設定の画像「'+missing.join('、')+'」があります。このまま保存しますか？'))return;
+  const used=Object.fromEntries([...refs].filter(k=>assets[k]).map(k=>[k,assets[k]]));
+  const bundle={format:'orbfinpack',version:2,source:GuiDeck.join(preamble,pages),assets:used,extension:enabled?plugin:null};
+  const data=JSON.stringify(bundle);
+  if(new Blob([data]).size>56000000)throw Error('画像入りのファイルが56 MBを超えています。');
+  download(data,filename.replace(/\.orbfin$/i,'')+'.orbfinpack.json','application/json');
+  saved=pages.slice();savedMaster=preamble;if(enabled)savedDefinition=JSON.stringify(plugin);
+  refs.forEach(k=>unsavedImages.delete(k));
+  initialAssets=Object.assign(Object.create(null),initialAssets,used);
+  $('saveDialog').close();status();notice('共通マスター・全ページと参照画像を保存しました。');
+ }catch(e){$('saveDialog').close();notice(e.message)}
+};
+$('savePack').onclick=()=>{
+ if(problem)return;
+ const missing=imageKeys.filter(k=>!assets[k]);
+ if(missing.length&&!confirm('未設定の画像「'+missing.join('、')+'」があります。このまま保存しますか？'))return;
+ const bundle={format:'orbfinpack',version:1,source:resolvedPage(pages[pos]),assets:Object.fromEntries(imageKeys.filter(k=>assets[k]).map(k=>[k,assets[k]])),extension:enabled?plugin:null};
+ const data=JSON.stringify(bundle,null,2);
+ if(new Blob([data]).size>56000000){$('saveDialog').close();notice('画像入りのファイルが56 MBを超えています。');return}
+ download(data,currentName()+'.orbfinpack.json','application/json');
+ saved[pos]=pages[pos];if(enabled)savedDefinition=JSON.stringify(plugin);
+ imageKeys.forEach(k=>unsavedImages.delete(k));
+ initialAssets=Object.assign(Object.create(null),initialAssets,bundle.assets);
+ $('saveDialog').close();status();notice('この図のコード・参照画像・有効な拡張を保存しました。');
+};
+function saveCode(all){
+ const pageList=all?pages:[pages[pos]];
+ const bad=pageList.findIndex(s=>!s.trim()||/^[ \t]*---[ \t]*$/m.test(s));
+ $('saveDialog').close();
+ if(bad>=0){if(all)go(bad);setMode(0);notice('空のページや余分な区切りを修正してください。');return}
+ let data;
+ try{data=all?GuiDeck.join(preamble,pages):resolvedPage(pages[pos]).trimEnd()+'\n'}
+ catch(e){notice(e.message);return}
+ if(new Blob([data]).size>16000000){notice('コードの合計が16 MBを超えました。ページごとに保存してください。');return}
+ download(data,all?filename:currentName()+'.orbfin','text/plain');
+ if(all){saved=pages.slice();savedMaster=preamble}else saved[pos]=pages[pos];
+ status();notice('コードを保存しました。画像と拡張定義は含まれません。');
+}
+$('saveAll').onclick=()=>saveCode(true);
+$('savePage').onclick=()=>saveCode(false);
+$('export').onclick=()=>{
+ if(!problem&&svg)download(svg,currentName()+'.svg','image/svg+xml');
+};
+function replaceExamples(list,name,images=ASSETS,p=PLUGIN,on=true,engine=Base.use(p),shared=''){
+ if(edited()&&!confirm('未保存の編集を破棄して別のファイルを開きますか？'))return false;
+ gui.reset();initialMaster=preamble=savedMaster=shared;examples=list;filename=name;pages=examples.map(e=>e.source);saved=pages.slice();
+ assets=Object.assign(Object.create(null),images);
+ initialAssets=Object.assign(Object.create(null),images);unsavedImages.clear();
+ commitDefinition(p,on,engine);savedDefinition=JSON.stringify(plugin);
+ pos=0;svg='';auto=true;screen.replaceChildren();$('dimensions').textContent='';
+ setMode(0);return true;
+}
+function pageInfo(engine,s,i){
+ const sample=EXAMPLES.find(e=>e.source.trim()===s.trim());
+ let title='';
+ try{title=engine.toJSON(s).figure?.summary||''}catch{}
+ return {id:'page-'+pad(i+1),source:s,title:sample?.title||title||'図 '+(i+1),tip:'',category:'読み込み'};
+}
+async function openPack(text,name){
+ const a=JSON.parse(text),record=o=>o&&typeof o==='object'&&!Array.isArray(o);
+ if(!record(a)||!['orbfinpack','drawpack'].includes(a.format)||!(a.version===1||a.version===2&&a.format==='orbfinpack')||typeof a.source!=='string'||a.source.length>(a.version===1?500000:16000000)||!record(a.assets)||!('extension' in a))throw Error('対応する .orbfinpack.json を選んでください。');
+ const p=a.extension===null?PLUGIN:a.extension;
+ if(!record(p)||JSON.stringify(p).length>64000)throw Error('拡張定義をご確認ください。');
+ const on=a.extension!==null,engine=on?Base.use(p):Base;
+ const deck=GuiDeck.read(engine,a.source);
+ if(a.version===1&&deck.pages.length!==1)throw Error('この形式は1ページ専用です。');
+ const refs=new Set(deck.resolved.flatMap(s=>findImages(s,engine))),images=Object.create(null);
+ if(Object.keys(a.assets).length>500)throw Error('画像の数が多すぎます。');
+ for(const [key,item] of Object.entries(a.assets)){
+   if(!refs.has(key)||!record(item)||!Base.assetOK(item))throw Error('埋め込み画像の形式が正しくありません。');
+   const image=await decode(item.url);
+   if(image.w!==item.w||image.h!==item.h)throw Error('画像の寸法が保存時と一致しません。');
+   images[key]=image;
+ }
+ replaceExamples(deck.pages.map((source,i)=>({...pageInfo(engine,deck.resolved[i],i),source})),name+'.orbfin',images,p,on,engine,deck.preamble);
+}
+$('open').onclick=()=>{$('file').value='';$('file').click()};
+$('file').onchange=async()=>{
+ const f=$('file').files[0];if(!f)return;
+ try{
+  const pack=/\.json$/i.test(f.name);
+  if(f.size>(pack?56000000:16000000))throw Error('16 MB 以内の .orbfin または 56 MB 以内の .orbfinpack.json を選んでください。');
+  const base=f.name.replace(/\.(?:orbfin|draw|txt|(?:(?:orbfinpack|drawpack)\.)?json)$/i,'');
+  const text=await f.text();
+  if(pack||/^\s*\{\s*"format"\s*:\s*"(?:orbfin|draw)pack"/.test(text)){await openPack(text,base);return}
+  const deck=GuiDeck.read(Base,text);
+  replaceExamples(deck.pages.map((source,i)=>({...pageInfo(Orbfin,deck.resolved[i],i),source})),base+'.orbfin',ASSETS,plugin,enabled,Orbfin,deck.preamble);
+ }catch(e){notice(e.message)}
+};
+
+function printPages(){
+ const all=document.createDocumentFragment();
+ for(const [i,s] of pages.entries()){
+  const page=document.createElement('section'),title=document.createElement('h2'),pic=document.createElement('div');
+  title.textContent=examples[i].title;
+  try{if(!s.trim())throw Error('空のページです。');pic.innerHTML=Orbfin.render(resolvedPage(s,i),assets)}
+  catch(e){pic.textContent='図 '+(i+1)+'　'+e.message}
+  page.append(title,pic);all.append(page);
+ }
+ $('paper').replaceChildren(all);
+}
+window.addEventListener('beforeprint',printPages);
+window.addEventListener('afterprint',()=>$('paper').replaceChildren());
+$('print').onclick=()=>window.print();
+function awaken(){
+ if(!root.classList.contains('present'))return;
+ root.classList.add('awake');clearTimeout(awakeTimer);awakeTimer=setTimeout(()=>root.classList.remove('awake'),2300);
+}
+async function presentation(on){
+ gui.clear();root.classList.toggle('present',on);fit();awaken();
+ if(on){try{await root.requestFullscreen?.()}catch{}}
+ else if(document.fullscreenElement){try{await document.exitFullscreen()}catch{}}
+}
+$('full').onclick=()=>presentation(true);$('leave').onclick=()=>presentation(false);
+document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement){root.classList.remove('present');fit()}});
+document.addEventListener('pointermove',awaken);
+document.addEventListener('keydown',e=>{
+ if(e.isComposing||e.defaultPrevented||document.querySelector('dialog[open]'))return;
+ if(gui.key(e))return;
+ if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='s'){e.preventDefault();save();return}
+ if(e.altKey||e.ctrlKey||e.metaKey)return;
+ if(e.key==='Escape'){
+  if(root.classList.contains('present'))presentation(false);
+  else if(mode)setMode(0);
+  return;
+ }
+ if(e.target?.tagName==='TEXTAREA'||e.target?.tagName==='INPUT'||e.target?.tagName==='SELECT')return;
+ if(e.key===' '&&e.target?.tagName==='BUTTON'&&!root.classList.contains('present'))return;
+ const target={ArrowLeft:pos-1,ArrowRight:pos+1,PageUp:pos-1,PageDown:pos+1,Home:0,End:pages.length-1,' ':pos+1}[e.key];
+ if(Number.isInteger(target)){e.preventDefault();go(target)}
+ if(e.key==='f'||e.key==='F'){e.preventDefault();presentation(!root.classList.contains('present'))}
+});
+window.addEventListener('beforeunload',e=>{if(edited()){e.preventDefault();e.returnValue=''}});
+/*@GUI@*/
+commitDefinition(PLUGIN,true,Orbfin);
+setMode(0);
+})();
+</script>
+</body>
+</html>

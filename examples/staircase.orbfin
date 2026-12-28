@@ -1,0 +1,7 @@
+figure concept "Orbfin を使い始める手順"
+learning: staircase {
+  one: step "箱を置く"
+  two: step "画像を入れる"
+  three: step "構図を選ぶ"
+  four: step "構図を定義する"
+}

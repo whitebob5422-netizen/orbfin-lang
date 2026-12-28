@@ -1,0 +1,845 @@
+figure structure "複数カメラを1台の検査PCに接続"
+
+system: row {
+  rig: stack "撮像ユニット" {
+    a: box "カメラ 01" color=mint bold
+    b: box "カメラ 02" color=mint bold
+    c: box "カメラ 03" color=mint bold
+    d: box "カメラ 04" color=mint bold
+  }
+  sw: box "GigE スイッチ\n5 ポート" color=navy solid bold
+  host: stack "検査 PC" {
+    nic: box "GigE アダプター" color=blue bold
+    grab: box "画像取得" color=blue
+  }
+}
+a -> sw color=mint
+b -> sw color=mint
+c -> sw color=mint
+d -> sw color=mint
+sw -> nic "1 回線" color=navy
+nic -> grab color=blue
+
+rel a movesTo sw "画像"
+rel b movesTo sw "画像"
+rel c movesTo sw "画像"
+rel d movesTo sw "画像"
+rel nic movesTo grab "画像"
+
+---
+
+figure structure "設備の通知をまとめて配信"
+
+flow: row {
+  field: stack "発行側" {
+    line: box "生産実績" color=blue bold
+    quality: box "検査結果" color=blue bold
+  }
+  broker: box "メッセージ\nブローカー" color=navy solid bold
+  apps: stack "購読側" {
+    data: box "履歴保存" color=mint
+    view: box "稼働モニター" color=mint
+    stats: box "日報集計" color=mint
+  }
+}
+line -> broker color=blue
+quality -> broker color=blue
+broker -> data color=mint
+broker -> view color=mint
+broker -> stats color=mint
+
+rel line movesTo broker "実績"
+rel quality movesTo broker "結果"
+rel broker movesTo data "記録"
+rel broker movesTo view "表示"
+rel broker movesTo stats "集計"
+
+---
+
+figure structure "2ゾーンのサブネット構成"
+
+vpc: stack "VPC" {
+  azA: row "ゾーン A" {
+    pubA: stack "公開" {
+      lbA: box "LB ノード A" color=mint
+      natA: box "NAT A" color=mint
+    }
+    privateA: stack "非公開" {
+      appA: box "サーバー A" color=amber bold
+    }
+  }
+  azB: row "ゾーン B" {
+    pubB: stack "公開" {
+      lbB: box "LB ノード B" color=mint
+      natB: box "NAT B" color=mint
+    }
+    privateB: stack "非公開" {
+      appB: box "サーバー B" color=amber bold
+    }
+  }
+}
+lbA -> appA "受信" color=mint
+appA -> natA "送信" color=amber
+lbB -> appB "受信" color=mint
+appB -> natB "送信" color=amber
+
+---
+
+figure structure "3サービスの応答を集約"
+
+access: network {
+  caller: box "アプリ" color=blue bold
+  gateway: box "ゲートウェイ" color=navy solid bold
+  s1: box "サービス 1" color=mint
+  s2: box "サービス 2" color=mint
+  s3: box "サービス 3" color=mint
+}
+caller -> gateway "要求" color=blue
+gateway -> caller "集約結果" color=amber
+gateway -> s1 color=blue
+gateway -> s2 color=blue
+gateway -> s3 color=blue
+s1 -> gateway color=amber dashed
+s2 -> gateway color=amber dashed
+s3 -> gateway color=amber dashed
+
+rel gateway movesTo s1 "要求"
+rel gateway movesTo s2 "要求"
+rel gateway movesTo s3 "要求"
+rel s1 movesTo gateway "応答"
+rel s2 movesTo gateway "応答"
+rel s3 movesTo gateway "応答"
+
+---
+
+figure structure "制御プレーンとワーカーノード"
+
+cluster: row {
+  control: network "制御プレーン" {
+    db: cylinder "etcd" color=blue
+    scheduler: box "Scheduler" color=blue
+    ctrl: box "Controller" color=blue
+    api: box "API Server" color=navy solid bold
+  }
+  workers: stack {
+    first: row "ワーカー A" {
+      ka: box "kubelet" color=mint bold
+      ra: box "Runtime" color=mint
+    }
+    second: row "ワーカー B" {
+      kb: box "kubelet" color=mint bold
+      rb: box "Runtime" color=mint
+    }
+  }
+}
+db -- api "状態" color=blue
+scheduler -- api color=blue
+ctrl -- api color=blue
+ka -- api color=mint
+kb -- api color=mint
+ka -- ra color=mint
+kb -- rb color=mint
+
+rel api requires db
+rel scheduler requires api
+rel ctrl requires api
+rel ka requires api
+rel kb requires api
+rel ka requires ra
+rel kb requires rb
+
+---
+
+figure structure "テレメトリーの分岐と合流"
+
+pipeline: network {
+  rx: box "OTLP 受信" color=navy solid bold
+  limit: box "メモリー制限" color=mint bold
+  transform: box "データ変換" color=blue bold
+  tx: box "OTLP 送信" color=navy solid bold
+}
+rx -> limit "traces" color=mint
+rx -> transform "traces/2" color=blue
+limit -> tx color=mint
+transform -> tx color=blue
+rel limit movesTo tx "トレース"
+rel transform movesTo tx "トレース"
+
+---
+
+figure structure "ハブと複数の仮想ネットワーク"
+
+topology: row {
+  hub: stack "ハブ" {
+    vpn: box "VPN" color=navy
+    net: box "ハブ VNet" color=navy solid bold
+    fw: box "Firewall" color=navy
+  }
+  spokes: stack {
+    prod: row "本番" {
+      app1: box "VNet 1" color=mint bold
+      vm1: box "VM 群" color=mint
+    }
+    test: row "検証" {
+      app2: box "VNet 2" color=blue bold
+      vm2: box "VM 群" color=blue
+    }
+  }
+}
+net <-> app1 "対等接続" color=mint
+net <-> app2 "対等接続" color=blue
+
+---
+
+figure structure "計測・通知・可視化を分ける"
+
+monitor: row {
+  input: stack "計測対象" {
+    jobs: box "常駐ジョブ" color=blue
+    push: box "Pushgateway" color=blue
+  }
+  middle: stack "監視と通知" {
+    server: box "Prometheus" color=navy solid bold
+    alert: box "Alertmanager" color=mint
+  }
+  output: stack "利用側" {
+    dashboard: box "Grafana" color=amber
+    user: box "通知先" color=amber
+  }
+}
+jobs -> server color=blue
+push -> server color=blue
+server -> alert "警報" color=mint
+server -> dashboard color=amber
+alert -> user color=amber
+jobs -> dashboard "独自の直通経路" color=purple dashed
+
+rel jobs movesTo server "計測値"
+rel push movesTo server "計測値"
+rel server movesTo dashboard "表示データ"
+rel alert movesTo user "通知"
+
+---
+
+figure layout "検査設備の準備作業を進み具合で分類する"
+
+board: row {
+  open: stack {
+    plan: box "未着手" color=blue solid bold
+    test: box "照明の比較" color=blue
+    spec: box "仕様書の更新" color=blue
+  }
+  doing: stack {
+    now: box "進行中" color=amber solid bold
+    data: box "画像の収集" color=amber
+  }
+  done: stack {
+    finished: box "完了" color=mint solid bold
+    setup: box "カメラの固定" color=mint
+    cable: box "配線の確認" color=mint
+  }
+}
+
+---
+
+figure concept "画像検査を内製化する場合の仮説を四つに分ける"
+
+options: matrix xLabel="有利　←　影響　→　不利" yLabel="外部　←　要因　→　内部" {
+  strength: cell "強み\n工程を熟知" fill=#087E72
+  weakness: cell "弱み\n保守要員が不足" fill=#FDE6CD
+  chance: cell "機会\n低価格カメラの普及" fill=#D7F3EF
+  threat: cell "脅威\n部品の供給終了" fill=#FFE7E9
+}
+
+---
+
+figure concept "業界内の競争と、その周囲から働く四つの力"
+
+forces: radial {
+  rivalry: box "既存企業間の競争" color=navy solid bold
+  substitute: box "代替品の脅威" color=amber
+  buyer: box "買い手の交渉力" color=mint
+  entrant: box "新規参入の脅威" color=amber
+  supplier: box "売り手の交渉力" color=mint
+}
+substitute -> rivalry route=direct color=amber
+buyer -> rivalry route=direct color=mint
+entrant -> rivalry route=direct color=amber
+supplier -> rivalry route=direct color=mint
+
+rel substitute pointsTo rivalry
+rel buyer pointsTo rivalry
+rel entrant pointsTo rivalry
+rel supplier pointsTo rivalry
+
+---
+
+figure concept "計画、実行、確認、改善を繰り返す"
+
+cycle: orbit {
+  plan: circle "P\n計画" color=navy solid bold
+  run: circle "D\n実行" color=blue bold
+  check: circle "C\n確認" color=amber bold
+  act: circle "A\n改善" color=mint bold
+}
+plan -> run color=blue route=direct
+run -> check color=amber route=direct
+check -> act color=mint route=direct
+act -> plan color=navy route=direct
+
+rel plan movesTo run
+rel run movesTo check
+rel check movesTo act
+rel act movesTo plan
+
+---
+
+figure layout "画像検査サービスの事業モデルを9区画に分ける"
+
+canvas: stack {
+  model: row {
+    partner: box "提携先\n設備会社" color=blue
+    work: stack {
+      key: box "活動\n検査開発" color=blue
+      resource: box "資源\n検査画像" color=blue
+    }
+    offer: box "提供価値\n見逃し低減" color=navy solid bold
+    contact: stack {
+      relation: box "顧客対応\n定期支援" color=mint
+      channel: box "販路\n直販" color=mint
+    }
+    market: box "顧客\n部品工場" color=mint
+  }
+  finance: compare {
+    cost: box "費用　機器の仕入れと開発・保守の人件費" color=gray
+    income: box "収入　導入費と毎年の保守契約料" color=amber
+  }
+}
+
+---
+
+figure concept "支援活動と主活動が利益を生む"
+
+value: row {
+  activities: stack {
+    top: text "支援活動" ink=blue bold
+    admin: box "全社管理" color=blue
+    hr: box "人材育成" color=blue
+    tech: box "技術開発" color=blue
+    supply: box "調達" color=blue
+    bottom: text "主活動" ink=mint bold
+    primary: row {
+      arrival: box "購買物流" color=mint
+      make: box "製造" color=mint
+      ship: box "出荷物流" color=mint
+      sell: box "販売" color=mint
+      service: box "サービス" color=mint
+    }
+  }
+  margin: chevron "利益" color=navy solid bold
+}
+
+---
+
+figure concept "鉄分混入の原因候補。直線の接続位置は手動で決める"
+
+issue: box "鉄分の混入" at=[625,170] color=navy solid bold
+root: pin at=[25,170] size=10 color=navy
+j1: pin at=[195,170] size=10 color=navy
+j2: pin at=[440,170] size=10 color=navy
+
+machine: box "機械" at=[125,40] color=blue bold
+method: box "方法" at=[370,40] color=blue bold
+people: box "人" at=[125,300] color=mint bold
+measure: box "測定" at=[370,300] color=mint bold
+fork: pin at=[160,105] size=9 color=blue
+part: text "ポンプの材質" at=[65,105] ink=blue
+
+root -- j1 route=direct color=navy
+j1 -- j2 route=direct color=navy
+j2 -> issue route=direct color=navy
+machine -- fork route=direct color=blue
+fork -- j1 route=direct color=blue
+part -- fork route=direct color=blue
+method -- j2 route=direct color=blue
+people -- j1 route=direct color=mint
+measure -- j2 route=direct color=mint
+
+rel root pointsTo j1
+rel j1 pointsTo j2
+rel j2 pointsTo issue
+rel machine pointsTo fork
+rel fork pointsTo j1
+rel part pointsTo fork
+rel method pointsTo j2
+rel people pointsTo j1
+rel measure pointsTo j2
+rel part partOf machine
+
+---
+
+figure concept "部分図。検査装置を選ぶ担当者の行動と感情を各列に置く"
+
+steps: stack {
+  persona: box "生産技術担当 ｜ 新しい外観検査を導入したい" color=navy solid bold
+  phases: grid cols=3 {
+    search: box "調査" color=blue bold
+    tryout: box "検証" color=blue bold
+    order: box "採用" color=blue bold
+    first: box "候補を探す"
+    second: box "試料で比較"
+    third: box "設備を発注"
+    hope: box "期待" color=mint
+    worry: box "見逃しが不安" color=amber
+    relief: box "合格して安心" color=mint
+    sales: text "営業が案内"
+    lab: text "技術が調整"
+    care: text "保守が研修"
+  }
+}
+
+---
+
+figure structure "宇宙飛行事業の一部を3階層に分解する"
+wbs: network direction=down {
+  flight: box "宇宙飛行事業" color=navy solid bold
+  research: box "科学・技術" color=blue bold
+  payload: box "搭載機器" color=mint solid bold
+  craft: box "宇宙機" color=blue bold
+  a: box "サブシステム 1" color=mint
+  b: box "サブシステム 2" color=mint
+  c: box "サブシステム 3" color=mint
+}
+flight -> research color=navy
+flight -> payload color=navy
+flight -> craft color=navy
+payload -> a color=mint
+payload -> b color=mint
+payload -> c color=mint
+
+rel flight contains research
+rel flight contains payload
+rel flight contains craft
+rel payload contains a
+rel payload contains b
+rel payload contains c
+
+---
+
+figure structure "顧客から販売、倉庫へ渡った注文が顧客に戻る"
+order: row {
+  customer: stack {
+    customerTitle: text "顧客" ink=blue bold
+    call: box "1　電話する" color=blue
+    receive: box "6　受け取る" color=blue
+  }
+  shop: stack {
+    shopTitle: text "販売" ink=mint bold
+    answer: box "2　応対する" color=mint
+    book: box "3　手配する" color=mint
+  }
+  stock: stack {
+    stockTitle: text "倉庫" ink=amber bold
+    pick: box "4　取り出す" color=amber
+    ship: box "5　発送する" color=amber
+  }
+}
+call -> answer color=navy
+answer -> book color=navy
+book -> pick color=navy
+pick -> ship color=navy
+ship -> receive color=navy
+
+rel call movesTo answer
+rel answer movesTo book
+rel book movesTo pick
+rel pick movesTo ship
+rel ship movesTo receive
+
+---
+
+figure structure "目標とセンサーの測定結果の差を制御器へ戻す"
+loop: row {
+  goal: box "目標値" color=blue bold
+  error: circle "偏差" color=navy solid bold
+  control: box "制御器" color=mint bold
+  plant: box "制御対象" color=blue bold
+  output: box "出力" color=navy bold
+}
+sensor: box "センサー" color=amber bold
+
+goal -> error "＋" color=navy
+error -> control "E" color=mint
+control -> plant "C" color=mint
+plant -> output "Y" color=navy
+output -> sensor color=amber
+sensor -> error "−" color=amber
+rel output movesTo sensor "出力を測定"
+
+---
+
+figure structure "顧客・注文・明細・配送先の関連と件数"
+orders: network {
+  customer: box "顧客" color=navy solid bold
+  order: box "注文" color=blue bold
+  detail: box "注文明細" color=blue bold
+  address: box "配送先" color=mint bold
+}
+customer -- order "1 対 0以上" color=blue
+order -- detail "1 対 1以上" color=blue
+customer -- address "1以上 対 1以上" color=mint dashed
+
+---
+
+figure report "1日を同じ幅で示し、前後関係と並行期間を比べる"
+first: text "1月1日" at=[165,30] bold
+middle: text "1月31日" at=[465,30] bold
+last: text "2月20日" at=[665,30] bold
+axis: box at=[415,56] size=[500,2] color=navy solid flat
+a: box "A　30日" at=[315,95] size=[300,48] color=blue solid bold
+b: box "B　20日" at=[565,155] size=[200,48] color=blue bold
+c: box "C　12日" at=[335,215] size=[120,48] color=mint solid bold
+d: box "D　24日" at=[515,275] size=[240,48] color=mint bold
+rel b requires a
+rel d requires c
+
+---
+
+figure structure "2回の認証要求とその応答を上から時間順に示す"
+sender: box "要求元" at=[95,36] size=[138,52] color=blue bold
+server: box "認証先" at=[420,36] size=[138,52] color=mint bold
+lineA: box at=[95,190] size=[2,255] color=blue solid flat
+lineB: box at=[420,190] size=[2,255] color=mint solid flat
+a1: pin at=[95,125] size=8 color=blue solid
+b1: pin at=[420,125] size=8 color=mint solid
+a2: pin at=[95,185] size=8 color=blue solid
+b2: pin at=[420,185] size=8 color=mint solid
+a3: pin at=[95,245] size=8 color=blue solid
+b3: pin at=[420,245] size=8 color=mint solid
+a4: pin at=[95,305] size=8 color=blue solid
+b4: pin at=[420,305] size=8 color=mint solid
+
+a1 -> b1 "認証要求 1" color=blue route=direct
+b2 -> a2 "応答 1" color=mint dashed route=direct
+a3 -> b3 "認証要求 2" color=blue route=direct
+b4 -> a4 "応答 2" color=mint dashed route=direct
+
+---
+
+figure structure "2本の母線の間に接点と表示灯を置く"
+l1: text "L1" at=[42,22] bold
+l2: text "L2" at=[480,22] bold
+left: box at=[42,137] size=[5,180] color=navy flat solid
+right: box at=[480,137] size=[5,180] color=navy flat solid
+before: box at=[159,137] size=[4,52] color=blue flat solid
+after: box at=[177,137] size=[4,52] color=blue flat solid
+lamp: circle "×" at=[358,137] size=46 color=amber bold
+mark: text "接点" at=[168,77] ink=blue bold
+label: text "表示灯" at=[358,77] ink=amber bold
+wireA: box at=[100,137] size=[116,3] color=navy flat solid
+wireB: box at=[256,137] size=[158,3] color=navy flat solid
+wireC: box at=[431,137] size=[98,3] color=navy flat solid
+rel left movesTo before "左側の配線"
+rel after movesTo lamp "接点から表示灯への配線"
+rel lamp movesTo right "右側の配線"
+
+---
+
+figure structure "後輪ハブの部品表からギアユニットの内訳を抜粋する"
+parts: network direction=down {
+  gear: box "3　ギアユニット" color=navy solid bold
+  carrier: box "4　キャリア" color=mint
+  ring: box "5　リングギア" color=mint
+  stop: box "6　止め輪" color=mint
+}
+gear -> carrier color=blue
+gear -> ring color=blue
+gear -> stop color=blue
+rel gear contains carrier
+rel gear contains ring
+rel gear contains stop
+
+---
+
+figure slide "リングの外観検査を四つの工程に分ける"
+slide 16:9
+headline: text "リングの外観検査" in=title bold
+steps: row {
+  setup: stack {
+    fix: chevron "準備" color=navy solid bold
+    guide: text "照明を固定する"
+  }
+  capture: stack {
+    shoot: chevron "撮影" color=blue solid bold
+    face: text "端面を写す"
+  }
+  review: stack {
+    judge: chevron "判定" color=mint solid bold
+    mark: text "線傷を探す"
+  }
+  record: stack {
+    save: chevron "記録" color=navy solid bold
+    log: text "判定を保存する"
+  }
+}
+rel fix movesTo shoot
+rel shoot movesTo judge
+rel judge movesTo save
+
+---
+
+figure layout "写真と見分け方をまとめた検査カード"
+card: row {
+  photo: image src="parts" alt="左右に金属リングが並び、右のリングだけに線傷がある"
+  copy: stack {
+    lead: text "線傷の見分け方" bold
+    hint: text "右のリングの右上に\n細い線傷があります。"
+    action: box "検査記録を見る" color=blue solid bold
+  }
+}
+rel hint labels photo
+
+---
+
+figure concept "価値を高める三分野と環境負荷を減らす三分野"
+areas: stack {
+  up: text "↑ 価値を高める" bold
+  value: grid cols=3 {
+    society: box "社会の発展" color=red
+    product: box "製品の性能" color=red
+    health: box "人々の健康と安全" color=red
+  }
+  down: text "↓ 環境負荷を減らす" bold
+  impact: grid cols=3 {
+    energy: box "エネルギーと気候" color=mint
+    waste: box "資源と廃棄物" color=mint
+    water: box "水と排水" color=mint
+  }
+}
+
+---
+
+figure report "時間稼働率、性能稼働率、良品率の積が設備総合効率になる"
+formula: row {
+  availability: box "時間稼働率\n90%" color=blue
+  timesA: text "×" bold
+  performance: box "性能稼働率\n80%" color=blue
+  timesB: text "×" bold
+  quality: box "良品率\n95%" color=blue
+  equals: text "＝" bold
+  oee: box "設備総合効率\n68.4%" color=navy solid bold
+}
+
+---
+
+figure layout "操作画面を見直す十の観点"
+poster: stack {
+  masthead: row {
+    p1: box "01　状態を知らせる\n保存済みと表示" color=blue
+    title: text "使いやすい画面をつくる十の観点" font=28 ink=navy bold
+  }
+  rest: grid cols=3 {
+    p2: box "02　身近な語を使う\nかごに入れる" color=mint
+    p3: box "03　元に戻せる\n削除を取り消す" color=purple
+    p4: box "04　表記を揃える\n全画面で「保存」" color=blue
+    p5: box "05　ミスを防ぐ\n在庫数で入力制限" color=mint
+    p6: box "06　候補を見せる\n履歴から選べる" color=purple
+    p7: box "07　操作を省く\nキーで一括選択" color=blue
+    p8: box "08　要点に絞る\n詳細は折りたたむ" color=mint
+    p9: box "09　復旧を助ける\n修正方法を表示" color=purple
+    p10: box "10　手順を案内する\n記入例を添える" color=blue
+  }
+}
+
+---
+
+figure annotation "カメラのレンズ面と台座のねじ二本"
+guide: annotate {
+  camera: image src="camera" alt="金具に固定した工業用カメラの作例"
+  lens: detail "レンズ面" at=[26%,51%] size=[24%,40%]
+  bolts: detail "台座のねじ二本" at=[58%,74%] size=[17%,12%]
+}
+
+---
+
+figure concept "課題を探して絞り、解決案を広げて絞る"
+problem: diamond "課題" at=[180,120] size=[300,210] color=blue bold
+solution: diamond "解決案" at=[480,120] size=[300,210] color=mint bold
+start: pin at=problem.w size=12 color=navy
+middle: pin at=problem.e size=18 color=navy
+end: pin at=solution.e size=24 color=navy
+discover: text "発見" at=[105,252]
+define: text "定義" at=[255,252]
+develop: text "開発" at=[405,252]
+deliver: text "提供" at=[555,252]
+rel discover partOf problem
+rel define partOf problem
+rel develop partOf solution
+rel deliver partOf solution
+rel problem movesTo solution
+
+---
+
+figure layout "部分例。左右の図形と本文を三列に置く"
+article: row {
+  leftArt: triangle color=blue rotate=90 decorative
+  copy: text "左右の余白が少しずつ広がると、読者の視線は段落の下にある短い結論へと向かいます。"
+  rightArt: triangle color=blue rotate=-90 decorative
+}
+
+---
+
+figure structure "太陽に近い4惑星と遠い4惑星"
+system: row {
+  inner: stack {
+    titleA: text "小惑星帯の内側" ink=mint bold
+    nearby: grid cols=2 {
+      mercury: circle "水星" color=mint
+      venus: circle "金星" color=mint
+      earth: circle "地球" color=mint
+      mars: circle "火星" color=mint
+    }
+  }
+  outer: stack {
+    titleB: text "小惑星帯の外側" ink=blue bold
+    distant: grid cols=2 {
+      jupiter: circle "木星" color=blue
+      saturn: circle "土星" color=blue
+      uranus: circle "天王星" color=blue
+      neptune: circle "海王星" color=blue
+    }
+  }
+}
+
+---
+
+figure report "10個の点のうち8個で80%を示す"
+share: stack {
+  value: text "80%　日没後に外出しない" bold
+  units: grid cols=5 {
+    a: pin color=mint solid
+    b: pin color=mint solid
+    c: pin color=mint solid
+    d: pin color=mint solid
+    e: pin color=mint solid
+    f: pin color=mint solid
+    g: pin color=mint solid
+    h: pin color=mint solid
+    i: pin color=gray
+    j: pin color=gray
+  }
+  key: text "調査例　1点＝10%"
+}
+
+---
+
+figure report "農家別の年間収穫量を色と数値で示す"
+harvest: grid cols=4 {
+  unit: text "トン／年" bold
+  a: text "農家 A" bold
+  b: text "農家 B" bold
+  c: text "農家 C" bold
+  cucumber: text "きゅうり" bold
+  ca: box "0.8" fill=#D9F1EB flat
+  cb: box "2.4" fill=#5DC5B0 flat
+  cc: box "2.5" fill=#55BDAB flat
+  tomato: text "トマト" bold
+  ta: box "2.4" fill=#5DC5B0 flat
+  tb: box "0.0" fill=#F0F5F7 flat
+  tc: box "4.0" fill=#087E72 flat bold
+  lettuce: text "レタス" bold
+  la: box "1.1" fill=#B9E9DC flat
+  lb: box "2.4" fill=#5DC5B0 flat
+  lc: box "0.8" fill=#D9F1EB flat
+}
+
+---
+
+figure report "南北アメリカの4か国を取引量に応じた面積で表す"
+trade: row size=[515,306] weights=[52,51] gap=0 {
+  usa: box "米国 52" fill=#135A77 flat radius=0 bold
+  rest: stack weights=[24,16,11] gap=0 {
+    mx: box "メキシコ 24" fill=#1B8D93 flat radius=0 bold
+    ca: box "カナダ 16" fill=#8AD7CE flat radius=0 bold
+    br: box "ブラジル 11" fill=#D7F4EA flat radius=0 bold
+  }
+}
+
+---
+
+figure report "7項目を0から100の同じ半径目盛りで比較する"
+outer: polygon at=[250,210] size=264 outline border=gray
+  points=[[50.0,0.0],[89.09,18.83],[98.75,61.13],[71.69,95.05],[28.31,95.05],[1.25,61.13],[10.91,18.83]]
+mid: polygon at=[250,210] size=264 outline border=gray dashed
+  points=[[50.0,25.0],[69.55,34.41],[74.37,55.56],[60.85,72.52],[39.15,72.52],[25.63,55.56],[30.45,34.41]]
+score: polygon at=[250,210] size=264 fill=#67D6BF border=mint tint=48 stroke=3
+  points=[[50.0,17.5],[73.06,31.61],[93.87,60.01],[67.57,86.49],[37.85,75.23],[23.19,56.12],[34.36,37.53]]
+key0: text "食事 65" at=[250,29] bold
+key1: text "飲み物 59" at=[392,97] bold
+key2: text "睡眠 90" at=[426,250] bold
+key3: text "デザイン 81" at=[329,373] bold
+key4: text "コーディング 56" at=[171,373] bold
+key5: text "自転車 55" at=[74,250] bold
+key6: text "ランニング 40" at=[108,97] bold
+
+---
+
+figure layout "館報掲載時の主な建物とゲートの位置関係"
+site: box at=[320,195] size=[596,348] fill=#F2F6FA border=gray
+textile: box "繊維機械館" at=[159,102] size=[230,120] color=blue bold
+auto: box "自動車館" at=[443,119] size=[302,154] color=blue bold
+main: box "正面ゲート" at=[101,269] size=[158,48] color=navy solid
+groupHall: box "トヨタグループ館" at=[479,241] size=[226,58] color=red bold
+shop: box "豊田商会" at=[449,311] size=[166,48] color=gray
+south: box "南ゲート" at=[278,362] size=[120,44] color=navy solid
+rel site contains textile
+rel site contains auto
+rel site contains groupHall
+rel site contains shop
+
+---
+
+figure report "サンキー図の近似。6本の線幅を流量に合わせて指定"
+flow: network {
+  a1: box "入力 1" color=blue
+  a2: box "入力 2" color=blue
+  b1: box "中継 1" color=mint
+  b2: box "中継 2" color=mint
+  c1: box "出力 1" color=navy solid
+  c2: box "出力 2" color=navy solid
+}
+a1 -> b1 "8" color=blue stroke=8
+a1 -> b2 "2" color=blue stroke=2
+a2 -> b2 "4" color=blue stroke=4
+b1 -> c1 "8" color=mint stroke=8
+b2 -> c1 "4" color=mint stroke=4
+b2 -> c2 "2" color=mint stroke=2
+
+---
+
+figure report "コードダイアグラムの一部。髪色が変わる組だけを直線で示す"
+hair: orbit {
+  black: circle "黒" color=navy solid
+  blond: circle "金" color=yellow
+  brown: circle "茶" fill=#925C3A border=#925C3A
+  red: circle "赤" color=red
+}
+black -- blond route=direct
+black -- brown route=direct
+black -- red route=direct
+blond -- brown route=direct
+blond -- red route=direct
+brown -- red route=direct
+
+rel black movesTo blond "5871"
+rel blond movesTo black "1951"
+rel black movesTo brown "8916"
+rel brown movesTo black "8010"
+rel black movesTo red "2868"
+rel red movesTo black "1013"
+rel blond movesTo brown "2060"
+rel brown movesTo blond "16145"
+rel blond movesTo red "6171"
+rel red movesTo blond "990"
+rel brown movesTo red "8045"
+rel red movesTo brown "940"

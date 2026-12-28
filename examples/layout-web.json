@@ -1,0 +1,114 @@
+[
+  {
+    "id": "csf-functions",
+    "title": "統治を中心に置いた6つの機能",
+    "category": "配置と構成",
+    "tip": "radial の先頭が中心です。英語を併記すると、周りの箱と線もラベルに合わせて広がります。",
+    "source": "figure structure \"NIST CSF 2.0 では統治がほかの5機能に関わる\"\n\nfunctions: radial {\n  govern: circle \"統治\" color=navy bold solid\n  identify: box \"識別\" color=blue bold\n  protect: box \"防御\" color=purple bold\n  detect: box \"検知\" color=amber bold\n  respond: box \"対応\" color=red bold\n  recover: box \"復旧\" color=mint bold\n}",
+    "action": "英語も表示",
+    "variant": "figure structure \"NIST CSF 2.0 では統治がほかの5機能に関わる\"\n\nfunctions: radial {\n  govern: circle \"統治\\nGOVERN\" color=navy bold solid\n  identify: box \"識別\\nIDENTIFY\" color=blue bold\n  protect: box \"防御\\nPROTECT\" color=purple bold\n  detect: box \"検知\\nDETECT\" color=amber bold\n  respond: box \"対応\\nRESPOND\" color=red bold\n  recover: box \"復旧\\nRECOVER\" color=mint bold\n}",
+    "ref": {
+      "org": "NIST",
+      "title": "サイバーセキュリティフレームワーク 2.0",
+      "url": "https://tsapps.nist.gov/publication/get_pdf.cfm?pub_id=959118#page=10",
+      "where": "PDF 10ページ・図2「CSF の機能」",
+      "change": "内周の統治を中心に移し、外周の5機能を線で結びました。線は機能間の関わりを表し、実行順は示しません。"
+    }
+  },
+  {
+    "id": "lunar-phases",
+    "title": "新月から始まる月の満ち欠け",
+    "category": "配置と構成",
+    "tip": "orbit は先頭を上に置き、時計回りに並べます。主要な4つに絞ると隣り合う月の間隔が変わります。",
+    "source": "figure concept \"新月を上にして時計回りに読む8つの月相\"\n\ncycle: orbit {\n  newMoon: circle \"新月\" fill=#132D49 flat bold\n  crescent: circle \"満ちる\\n細い月\" fill=#365578 flat bold\n  first: circle \"上弦\" fill=#5783AC flat bold\n  waxing: circle \"満月前\" fill=#B0D7E7 flat bold\n  full: circle \"満月\" fill=#FFE990 flat bold\n  waning: circle \"満月後\" fill=#B0D7E7 flat bold\n  last: circle \"下弦\" fill=#5783AC flat bold\n  waningCrescent: circle \"欠ける\\n細い月\" fill=#365578 flat bold\n}",
+    "action": "主な4つに絞る",
+    "variant": "figure concept \"新月を上にして時計回りに読む4つの月相\"\n\ncycle: orbit {\n  newMoon: circle \"新月\" fill=#132D49 flat bold\n  first: circle \"上弦\" fill=#5783AC flat bold\n  full: circle \"満月\" fill=#FFE990 flat bold\n  last: circle \"下弦\" fill=#5783AC flat bold\n}",
+    "ref": {
+      "org": "NASA Science / JPL-Caltech",
+      "title": "Moon Phases",
+      "url": "https://science.nasa.gov/moon/moon-phases/",
+      "where": "冒頭・太陽と月の位置と地球からの見え方を示す図",
+      "change": "地球や太陽の位置を省き、8つの月相を時間順に再配置しました。明暗の変化を色の濃さで示しています。"
+    }
+  },
+  {
+    "id": "carbon-isotopes",
+    "title": "3種類の炭素の原子核",
+    "category": "配置と構成",
+    "tip": "cluster で粒子をまとめ、row で原子核を並べます。各グループに赤い陽子が6個ずつあります。",
+    "source": "figure comparison \"炭素の同位体は陽子がいずれも6個で、中性子の数が違う\"\n\nisotopes: row {\n  carbon12: stack {\n    name12: text \"炭素12\" bold\n    nucleus12: cluster {\n      p12_1: pin \"p\" color=red bold\n      n12_2: pin \"n\" color=blue bold\n      p12_3: pin \"p\" color=red bold\n      n12_4: pin \"n\" color=blue bold\n      n12_5: pin \"n\" color=blue bold\n      p12_6: pin \"p\" color=red bold\n      n12_7: pin \"n\" color=blue bold\n      p12_8: pin \"p\" color=red bold\n      p12_9: pin \"p\" color=red bold\n      n12_10: pin \"n\" color=blue bold\n      p12_11: pin \"p\" color=red bold\n      n12_12: pin \"n\" color=blue bold\n    }\n    count12: text \"陽子 6個　＋　中性子 6個\" ink=navy\n  }\n  carbon13: stack {\n    name13: text \"炭素13\" bold\n    nucleus13: cluster {\n      p13_1: pin \"p\" color=red bold\n      n13_2: pin \"n\" color=blue bold\n      p13_3: pin \"p\" color=red bold\n      n13_4: pin \"n\" color=blue bold\n      n13_5: pin \"n\" color=blue bold\n      p13_6: pin \"p\" color=red bold\n      n13_7: pin \"n\" color=blue bold\n      p13_8: pin \"p\" color=red bold\n      p13_9: pin \"p\" color=red bold\n      n13_10: pin \"n\" color=blue bold\n      p13_11: pin \"p\" color=red bold\n      n13_12: pin \"n\" color=blue bold\n      n13_13: pin \"n\" color=blue bold\n    }\n    count13: text \"陽子 6個　＋　中性子 7個\" ink=navy\n  }\n  carbon14: stack {\n    name14: text \"炭素14\" bold\n    nucleus14: cluster {\n      p14_1: pin \"p\" color=red bold\n      n14_2: pin \"n\" color=blue bold\n      p14_3: pin \"p\" color=red bold\n      n14_4: pin \"n\" color=blue bold\n      n14_5: pin \"n\" color=blue bold\n      p14_6: pin \"p\" color=red bold\n      n14_7: pin \"n\" color=blue bold\n      p14_8: pin \"p\" color=red bold\n      p14_9: pin \"p\" color=red bold\n      n14_10: pin \"n\" color=blue bold\n      p14_11: pin \"p\" color=red bold\n      n14_12: pin \"n\" color=blue bold\n      n14_13: pin \"n\" color=blue bold\n      n14_14: pin \"n\" color=blue bold\n    }\n    count14: text \"陽子 6個　＋　中性子 8個\" ink=navy\n  }\n}\n\nlegend: row {\n  proton: text \"p  陽子\" ink=red bold\n  neutron: text \"n  中性子\" ink=blue bold\n}",
+    "action": "炭素12と14を比較",
+    "variant": "figure comparison \"炭素の同位体は陽子がいずれも6個で、中性子の数が違う\"\n\nisotopes: row {\n  carbon12: stack {\n    name12: text \"炭素12\" bold\n    nucleus12: cluster {\n      p12_1: pin \"p\" color=red bold\n      n12_2: pin \"n\" color=blue bold\n      p12_3: pin \"p\" color=red bold\n      n12_4: pin \"n\" color=blue bold\n      n12_5: pin \"n\" color=blue bold\n      p12_6: pin \"p\" color=red bold\n      n12_7: pin \"n\" color=blue bold\n      p12_8: pin \"p\" color=red bold\n      p12_9: pin \"p\" color=red bold\n      n12_10: pin \"n\" color=blue bold\n      p12_11: pin \"p\" color=red bold\n      n12_12: pin \"n\" color=blue bold\n    }\n    count12: text \"陽子 6個　＋　中性子 6個\" ink=navy\n  }\n  carbon14: stack {\n    name14: text \"炭素14\" bold\n    nucleus14: cluster {\n      p14_1: pin \"p\" color=red bold\n      n14_2: pin \"n\" color=blue bold\n      p14_3: pin \"p\" color=red bold\n      n14_4: pin \"n\" color=blue bold\n      n14_5: pin \"n\" color=blue bold\n      p14_6: pin \"p\" color=red bold\n      n14_7: pin \"n\" color=blue bold\n      p14_8: pin \"p\" color=red bold\n      p14_9: pin \"p\" color=red bold\n      n14_10: pin \"n\" color=blue bold\n      p14_11: pin \"p\" color=red bold\n      n14_12: pin \"n\" color=blue bold\n      n14_13: pin \"n\" color=blue bold\n      n14_14: pin \"n\" color=blue bold\n    }\n    count14: text \"陽子 6個　＋　中性子 8個\" ink=navy\n  }\n}\n\nlegend: row {\n  proton: text \"p  陽子\" ink=red bold\n  neutron: text \"n  中性子\" ink=blue bold\n}",
+    "ref": {
+      "org": "College of Charleston / George Chartas",
+      "title": "Light and Matter",
+      "url": "https://chartasg.people.charleston.edu/chartas/Teaching_files/ch5_spring2025_v1.pdf#page=53",
+      "where": "PDF 53ページ・「Atomic Terminology」の炭素同位体の図",
+      "change": "3種の原子核を平面の粒子群にしました。陽子と中性子の個数を保ち、粒子の位置と大きさは模式的に示します。"
+    }
+  },
+  {
+    "id": "wavebands",
+    "title": "電磁波を波長の長い順に並べる",
+    "category": "配置と構成",
+    "tip": "row は左から右へ記述順に配置します。可視光とその両隣だけを抜き出してみましょう。",
+    "source": "figure concept \"電磁波の区分を波長の長い順に並べる\"\n\ncaption: text \"左から右へ、波長が短くなる\" bold\nspectrum: row {\n  radio: box \"ラジオ波\" fill=#173E6E flat bold\n  micro: box \"マイクロ波\" fill=#2D659B flat bold\n  infrared: box \"赤外線\" fill=#B84351 flat bold\n  visible: box \"可視光\" fill=#FFE392 flat bold\n  uv: box \"紫外線\" fill=#684586 flat bold\n  xRay: box \"X線\" fill=#30385E flat bold\n  gamma: box \"ガンマ線\" fill=#182342 flat bold\n}",
+    "action": "可視光の周辺に絞る",
+    "variant": "figure concept \"波長の長い側から赤外線、可視光、紫外線の順に並ぶ\"\n\ncaption: text \"左から右へ、波長が短くなる\" bold\nspectrum: row {\n  infrared: box \"赤外線\" fill=#B84351 flat bold\n  visible: box \"可視光\" fill=#FFE392 flat bold\n  uv: box \"紫外線\" fill=#684586 flat bold\n}",
+    "ref": {
+      "org": "NASA Glenn Research Center",
+      "title": "Powered and Pumped Up",
+      "url": "https://www.nasa.gov/wp-content/uploads/2024/01/edc-03-powered-and-pumped-up-facilitators-presentation-glenn-edc-508.pdf#page=32",
+      "where": "PDF 32ページ・「Electromagnetic Radiation and Waves」",
+      "change": "7区分の順を保ち、周波数の目盛りと用途のイラストを省略しました。各箱の幅は波長帯の広さを表しません。"
+    }
+  },
+  {
+    "id": "osi-stack",
+    "title": "OSI参照モデルの7階層",
+    "category": "配置と構成",
+    "tip": "stack で各層を縦に積み、役割を示す別の stack を横に並べます。構造では各層と説明の対応を確認できます。",
+    "source": "figure structure \"OSI参照モデルの7層を上位層から並べる\"\n\nosi: stack {\n  application: box \"7　アプリケーション層\" color=navy solid bold\n  presentation: box \"6　プレゼンテーション層\" color=blue bold\n  session: box \"5　セッション層\" color=blue bold\n  transport: box \"4　トランスポート層\" color=mint solid bold\n  network: box \"3　ネットワーク層\" color=mint bold\n  link: box \"2　データリンク層\" color=mint bold\n  physical: box \"1　物理層\" color=navy solid bold\n}",
+    "action": "各層の役割を追加",
+    "variant": "figure structure \"OSI参照モデルの7層を上位層から並べる\"\n\nlayers: row {\n  osi: stack {\n    application: box \"7　アプリケーション層\" color=navy solid bold\n    presentation: box \"6　プレゼンテーション層\" color=blue bold\n    session: box \"5　セッション層\" color=blue bold\n    transport: box \"4　トランスポート層\" color=mint solid bold\n    network: box \"3　ネットワーク層\" color=mint bold\n    link: box \"2　データリンク層\" color=mint bold\n    physical: box \"1　物理層\" color=navy solid bold\n  }\n  roles: stack {\n    applicationJob: box \"アプリに通信機能を提供\" color=gray flat\n    presentationJob: box \"データ形式を変換\" color=gray flat\n    sessionJob: box \"対話の開始と終了を管理\" color=gray flat\n    transportJob: box \"端末間のデータ転送を管理\" color=gray flat\n    networkJob: box \"宛先までの経路を選択\" color=gray flat\n    linkJob: box \"隣接する機器にフレームを渡す\" color=gray flat\n    physicalJob: box \"信号でビットを伝える\" color=gray flat\n  }\n}\nrel applicationJob labels application\nrel presentationJob labels presentation\nrel sessionJob labels session\nrel transportJob labels transport\nrel networkJob labels network\nrel linkJob labels link\nrel physicalJob labels physical",
+    "ref": {
+      "org": "Cloudflare",
+      "title": "OSI参照モデルとは？",
+      "url": "https://www.cloudflare.com/ja-jp/learning/ddos/glossary/open-systems-interconnection-model-osi/",
+      "where": "「OSI参照モデルとは？」の直下にある階層図",
+      "change": "第7層から第1層までを帯で表しました。配色と役割の短い説明は作例用に付けています。"
+    }
+  },
+  {
+    "id": "goals-grid",
+    "title": "SDGsの17テーマを一覧にする",
+    "category": "配置と構成",
+    "tip": "grid の cols を6から3に変えるだけで、同じ順番のまま縦長の図に組み替えられます。",
+    "source": "figure concept \"持続可能な開発目標の17のテーマを番号順に一覧にする\"\n\ngoals: grid cols=6 {\n  g1: box \"01\\n貧困\" fill=#AB4354 flat bold\n  g2: box \"02\\n飢餓\" fill=#9D5C17 flat bold\n  g3: box \"03\\n健康・福祉\" fill=#117460 flat bold\n  g4: box \"04\\n教育\" fill=#8E3251 flat bold\n  g5: box \"05\\n男女平等\" fill=#BA522F flat bold\n  g6: box \"06\\n水と衛生\" fill=#1B7496 flat bold\n  g7: box \"07\\nエネルギー\" fill=#A86A19 flat bold\n  g8: box \"08\\n雇用と成長\" fill=#6D3559 flat bold\n  g9: box \"09\\n産業と革新\" fill=#A44929 flat bold\n  g10: box \"10\\n格差\" fill=#A13167 flat bold\n  g11: box \"11\\nまちづくり\" fill=#955727 flat bold\n  g12: box \"12\\n生産と消費\" fill=#675928 flat bold\n  g13: box \"13\\n気候変動\" fill=#256040 flat bold\n  g14: box \"14\\n海の生態系\" fill=#156696 flat bold\n  g15: box \"15\\n陸の生態系\" fill=#427637 flat bold\n  g16: box \"16\\n平和と公正\" fill=#27486B flat bold\n  g17: box \"17\\n国際協力\" fill=#273356 flat bold\n}",
+    "action": "3列で表示",
+    "variant": "figure concept \"持続可能な開発目標の17のテーマを番号順に一覧にする\"\n\ngoals: grid cols=3 {\n  g1: box \"01\\n貧困\" fill=#AB4354 flat bold\n  g2: box \"02\\n飢餓\" fill=#9D5C17 flat bold\n  g3: box \"03\\n健康・福祉\" fill=#117460 flat bold\n  g4: box \"04\\n教育\" fill=#8E3251 flat bold\n  g5: box \"05\\n男女平等\" fill=#BA522F flat bold\n  g6: box \"06\\n水と衛生\" fill=#1B7496 flat bold\n  g7: box \"07\\nエネルギー\" fill=#A86A19 flat bold\n  g8: box \"08\\n雇用と成長\" fill=#6D3559 flat bold\n  g9: box \"09\\n産業と革新\" fill=#A44929 flat bold\n  g10: box \"10\\n格差\" fill=#A13167 flat bold\n  g11: box \"11\\nまちづくり\" fill=#955727 flat bold\n  g12: box \"12\\n生産と消費\" fill=#675928 flat bold\n  g13: box \"13\\n気候変動\" fill=#256040 flat bold\n  g14: box \"14\\n海の生態系\" fill=#156696 flat bold\n  g15: box \"15\\n陸の生態系\" fill=#427637 flat bold\n  g16: box \"16\\n平和と公正\" fill=#27486B flat bold\n  g17: box \"17\\n国際協力\" fill=#273356 flat bold\n}",
+    "ref": {
+      "org": "VITO / 国連地域開発センター掲載",
+      "title": "Clean Technology as Enabler for Circular Economy in Europe",
+      "url": "https://uncrd.un.org/sites/default/files/8th-3r_ms-5-p3.pdf#page=2",
+      "where": "PDF 2ページ・17目標を6列に配置した図",
+      "change": "番号と並びは原図通りです。公式のアイコンとロゴは使わず、各目標を独自の短い見出しと配色で示しました。"
+    }
+  },
+  {
+    "id": "waste-cards",
+    "title": "製造と管理の現場にある7つのムダ",
+    "category": "配置と構成",
+    "tip": "wrap は各項目の幅から改行場所を決めます。製造側だけを具体例に変えると、管理側も下へ移動します。",
+    "source": "figure comparison \"製造現場と管理現場で異なる7つのムダ\"\n\nshop: text \"製造現場　モノのムダ\" ink=navy bold\nproduction: wrap {\n  excess: box \"造りすぎ\" color=navy bold\n  idle: box \"手待ち\" color=navy bold\n  move: box \"運搬\" color=navy bold\n  extra: box \"過剰な加工\" color=navy bold\n  stock: box \"在庫\" color=navy bold\n  motion: box \"余分な動作\" color=navy bold\n  rework: box \"不良と手直し\" color=navy bold\n}\n\ndesk: text \"管理現場　情報のムダ\" ink=mint bold\noffice: wrap {\n  search: box \"情報探し\" color=mint bold\n  delay: box \"連絡待ち\" color=mint bold\n  create: box \"不要な資料の作成\" color=mint bold\n  fix: box \"誤った情報の訂正\" color=mint bold\n  save: box \"不要な記録の保管\" color=mint bold\n  forward: box \"不要な転送\" color=mint bold\n  check: box \"情報の意味や精度の確認\" color=mint bold\n}\nrel production compares office",
+    "action": "製造側を具体例に",
+    "variant": "figure comparison \"製造現場と管理現場で異なる7つのムダ\"\n\nshop: text \"製造現場　モノのムダ\" ink=navy bold\nproduction: wrap {\n  excess: box \"必要な数を超えて造る\" color=navy bold\n  idle: box \"前工程を待って手が止まる\" color=navy bold\n  move: box \"不要な移動で部品を運ぶ\" color=navy bold\n  extra: box \"必要以上に表面を仕上げる\" color=navy bold\n  stock: box \"使わない材料を抱える\" color=navy bold\n  motion: box \"離れた棚へ工具を取りに行く\" color=navy bold\n  rework: box \"組み付け直しが発生する\" color=navy bold\n}\n\ndesk: text \"管理現場　情報のムダ\" ink=mint bold\noffice: wrap {\n  search: box \"情報探し\" color=mint bold\n  delay: box \"連絡待ち\" color=mint bold\n  create: box \"不要な資料の作成\" color=mint bold\n  fix: box \"誤った情報の訂正\" color=mint bold\n  save: box \"不要な記録の保管\" color=mint bold\n  forward: box \"不要な転送\" color=mint bold\n  check: box \"情報の意味や精度の確認\" color=mint bold\n}\nrel production compares office",
+    "ref": {
+      "org": "厚生労働省委託事業 / 西岡靖之",
+      "title": "IoTによるシステム開発入門",
+      "url": "https://www.mhlw.go.jp/content/11800000/000701096.pdf#page=9",
+      "where": "PDF 9ページ・「現場がかかえる7つのムダ（モノと情報）」",
+      "change": "左右のリストを上下2組に再配置し、人物の絵と矢印を省きました。切り替え後の製造現場の具体例は独自の例です。"
+    }
+  }
+]

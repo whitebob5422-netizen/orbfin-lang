@@ -1,0 +1,18 @@
+master report {
+  slide 16:9
+  title: text "{{title}}" at=[60,72] align=left font=36 bold
+  number: text "検査日誌　{{page}} / {{pages}}" at=[900,490] align=right
+  summary: text "{{note}}" at=[60,172] align=left font=24 wrap=780 leading=1.6 rich
+}
+figure report "出荷前の検査結果"
+use report note="本日検査した100台のうち、[2台](#B34926,bold)の画像に傷のような線が写りました。再撮影が終わるまで、この2台の出荷を保留します。"
+results: table at=[60,250] widths=[180,140,520] align=[left,right,left] font=22 {
+  labels: head cells=["判定","台数","対応"]
+  pass: tr cells=["合格","98","出荷する"]
+  hold: tr cells=["保留","2","再撮影する"]
+}
+---
+figure report "次の担当者への引き継ぎ"
+use report note="カメラのレンズを清掃し、保留した2台をもう一度撮影してください。元の画像と見比べて、同じ位置に線が写るか確認します。"
+next: text "線が残る場合は、[品質担当者](#087E72,bold)に画像を送ります。"
+  at=[60,320] align=left font=26 wrap=840 leading=1.6 rich

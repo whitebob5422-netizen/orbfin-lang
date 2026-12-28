@@ -1,0 +1,186 @@
+// Orbfin figures: shapes, photographs, magnified details and annotations.
+// Statements keep their tokens and comments. Only the edited ones are rewritten.
+const quotedText='"(?:[^"\\\\]|\\\\.)*"';
+const annotationTypes={note:'labels',badge:'labels',frame:'labels',image:'shows'};
+const near=(a,b,air=0)=>Math.abs(a[0]-b[0])<(a[2]+b[2])/2+air&&Math.abs(a[1]-b[1])<(a[3]+b[3])/2+air;
+const numbers=s=>(String(s??'').match(/-?[\d.]+/g)??[]).map(Number);
+const list=v=>'['+v.join(',')+']';
+const figure={
+  // Tokens after the text: key=value, flags, and "labels target".
+  tokens(s) {
+    const out=[];
+    for(const m of s.matchAll(/(?:labels|shows)\s+\S+|[^\s=]+\s*=\s*(?:"(?:[^"\\]|\\.)*"|\[(?:[^[\]]|\[[^\]]*\])*\]|[^\s{]+)|[^\s{]+/g))out.push(m[0]);
+    return out;
+  },
+  cut(s) {
+    // Split off a trailing comment, which may not start inside quotes.
+    const m=s.match(/^((?:"(?:[^"\\]|\\.)*"|(?!\/\/)[^"])*)(\/\/.*)$/);
+    return m?[m[1],m[2]]:[s,''];
+  },
+  parse(source,engine,assets) {
+    const M={items:new Map(),order:[],edges:[],relations:[],lines:source.split('\n'),slide:null,width:900,height:560,bounds:{},area:{},engine,assets};
+    const open=[];
+    const read=(x,rest)=>{
+      const [body,comment]=this.cut(rest),brace=/\{\s*$/.test(body);
+      x.comment=comment;x.block=brace;x.tokens=this.tokens(brace?body.replace(/\{\s*$/,''):body);
+    };
+    for(let i=0;i<M.lines.length;i++){
+      const at=i;let text=M.lines[i];
+      // A long statement may go on with key=value lines.
+      while(/^\s*[A-Za-z_]\w*\s*(:|<->|->|--)/.test(text)&&!this.cut(text)[1]&&/^\s+[A-Za-z_]\w*\s*=/.test(M.lines[i+1]??''))text+=' '+M.lines[++i].trim();
+      const s=text.trim();let m;
+      if(/^slide\b/.test(s)){M.slide=at;continue}
+      if(/^\}/.test(s)){const b=open.pop();if(b)b.end=i;continue}
+      if(m=s.match(new RegExp('^([A-Za-z_]\\w*)\\s*:\\s*([A-Za-z_]\\w*)\\s*('+quotedText+')?\\s*(.*)$'))){
+        const x={id:m[1],type:m[2],text:m[3]===undefined?undefined:JSON.parse(m[3]),line:at,last:i,end:i,parent:open.at(-1)??null};
+        read(x,m[4]);M.items.set(x.id,x);M.order.push(x.id);
+        if(x.block)open.push(x);
+        continue;
+      }
+      if(m=s.match(/^rel\s+(\S+)\s+(\w+)\s+(\S+)/)){M.relations.push({line:at,from:m[1],kind:m[2],to:m[3]});continue}
+      if(m=s.match(new RegExp('^([A-Za-z_]\\w*)\\s*(<->|->|--)\\s*([A-Za-z_]\\w*)\\s*('+quotedText+')?\\s*(.*)$'))){
+        const e={i:M.edges.length,line:at,last:i,from:m[1],arrow:m[2],to:m[3],text:m[4]===undefined?undefined:JSON.parse(m[4])};
+        read(e,m[5]);M.edges.push(e);
+      }
+    }
+    for(const x of M.items.values())x.note=annotationTypes[x.type]&&x.tokens.some(t=>/^(labels|shows)\s/.test(t))?x.tokens.find(t=>/^(labels|shows)\s/.test(t)).replace(/^\w+\s+/,''):null;
+    try{
+      const d=engine.describe(source,assets);
+      for(const n of d.nodes)M.bounds[n.id]=n.bounds;
+      // Percentages count from the picture itself, which may not fill its box.
+      M.area={...M.bounds};
+      for(const x of M.items.values()){
+        const b=M.bounds[x.id],a=x.type==='image'&&!x.note&&assets?.[JSON.parse(this.get(x,'src')??'null')??x.id];
+        if(b&&a?.w){const k=Math[/cover/.test(this.get(x,'fit')??'')?'max':'min'](b[2]/a.w,b[3]/a.h);M.area[x.id]=[b[0],b[1],a.w*k,a.h*k]}
+      }
+      if(d.slide){M.width=d.slide.w;M.height=d.slide.h}
+      M.placed=d.annotations??[];M.drawn=d.edges;
+    }catch{M.placed=[]}
+    M.photo=M.order.find(id=>M.items.get(id).type==='image'&&!M.items.get(id).note)??null;
+    return M;
+  },
+  get(x,key) {
+    const t=x.tokens.find(t=>t===key||t.startsWith(key+'=')||t.startsWith(key+' '));
+    return t===undefined?undefined:t===key?true:t.slice(key.length).replace(/^\s*=?\s*/,'');
+  },
+  set(x,key,value) {
+    const tokens=[...x.tokens],i=tokens.findIndex(t=>t===key||t.startsWith(key+'=')||t.startsWith(key+' '));
+    const text=value===true?key:/^(labels|shows)$/.test(key)?key+' '+value:key+'='+value;
+    if(value===null||value===undefined||value===false){if(i>=0)tokens.splice(i,1)}
+    else if(i>=0)tokens[i]=text;else tokens.push(text);
+    return {...x,tokens};
+  },
+  write(x) {
+    const text=x.text===undefined?'':' '+JSON.stringify(x.text),rest=x.tokens.length?' '+x.tokens.join(' '):'';
+    return (x.arrow?x.from+' '+x.arrow+' '+x.to:x.id+': '+x.type)+text+rest+(x.block?' {':'')+(x.comment?' '+x.comment:'');
+  },
+  look:(M,key)=>key.k==='edge'?M.edges[key.i]:M.items.get(key.id),
+  read(source,M){return this.parse(source,M.engine,M.assets)},
+  // Rewrite one statement. M supplies the engine and the pictures.
+  put(source,M,key,change) {
+    const N=this.read(source,M),x=this.look(N,key);
+    return splice(source,x.line,x.last-x.line+1,indentOf(N.lines[x.line])+this.write(change(x)));
+  },
+  append:(source,...lines)=>{
+    const rows=source.split('\n');let i=rows.length;
+    while(i>1&&!rows[i-1].trim())i--;
+    return splice(source,i,0,...lines);
+  },
+  hue(x) {
+    const v=this.get(x,'color')??this.get(x,'border')??this.get(x,'ink');
+    return colorNames.includes(v)?v:colorNames.find(c=>palette[c][1]===v?.toLowerCase?.());
+  },
+
+  // ---- A magnified detail is one thing: region, line, enlargement and text ----
+  detail(M,id) {
+    const x=M.items.get(id);
+    if(!x||!['focus','zoom'].includes(x.type))return null;
+    const region=x.type==='zoom'?this.get(x,'from'):id,zooms=[...M.items.values()].filter(q=>q.type==='zoom'&&this.get(q,'from')===region).map(q=>q.id);
+    const all=new Set([region,...zooms]),notes=[...[...M.items.values()].filter(q=>all.has(q.note)).map(q=>q.id),...M.relations.filter(r=>all.has(r.to)&&M.items.get(r.from)&&!all.has(r.from)).map(r=>r.from)];
+    return {region,zooms,notes,edges:M.edges.filter(e=>all.has(e.from)&&all.has(e.to)),caption:notes.find(n=>M.items.get(n).text!==undefined)??null};
+  },
+  paint(source,M,key,color) {
+    const N=this.read(source,M);let out=source;
+    const dye=(k,name)=>{out=this.put(out,M,k,x=>this.set(x,name,color))};
+    if(key.k==='edge'){
+      const e=N.edges[key.i],d=this.detail(N,e.from);
+      if(!d)return this.put(source,M,key,x=>this.set(x,'color',color));
+      key={k:'item',id:e.from};
+    }
+    const d=this.detail(N,key.id);
+    for(const id of d?[d.region,...d.zooms,...d.notes]:[key.id]){
+      const x=N.items.get(id);
+      dye({k:'item',id},x.type==='text'?'ink':['focus','zoom'].includes(x.type)||this.get(x,'border')!==undefined&&!x.note?'border':'color');
+    }
+    for(const e of d?.edges??[])dye({k:'edge',i:e.i},'color');
+    return out;
+  },
+  // Give the enlargement the proportions and the outline of its region.
+  match(source,M,region) {
+    const N=this.read(source,M),b=N.bounds[region],x=N.items.get(region);
+    if(!b)return source;
+    for(const id of this.detail(N,region).zooms){
+      const z=N.bounds[id],side=Math.sqrt(z[2]*z[3]),k=Math.sqrt(b[2]/b[3]),radius=+this.get(x,'radius');
+      source=this.put(source,M,{k:'item',id},q=>this.set(this.set(this.set(q,'size',list([side*k,side/k].map(Math.round))),'round',!!this.get(x,'round')),'radius',radius?Math.round(radius*side*k/b[2]):null));
+    }
+    return source;
+  },
+
+  // ---- Positions ----
+  place(M,x,cx,cy) {
+    const p=M.area[this.get(x,'ref')],r=n=>Math.round(n*100)/100;
+    return p?list([r((cx-p[0]+p[2]/2)/p[2]*100)+'%',r((cy-p[1]+p[3]/2)/p[3]*100)+'%']):list([cx,cy].map(v=>Math.round(v*2)/2));
+  },
+  measure(M,x,w,h) {
+    const p=M.area[this.get(x,'ref')];
+    return p&&/%/.test(this.get(x,'size')??'')?list([+(w/p[2]*100).toFixed(2)+'%',+(h/p[3]*100).toFixed(2)+'%']):list([Math.round(w),Math.round(h)]);
+  },
+  // Write down where the automatic layout has put everything, before the first
+  // manual move. Otherwise the rest would rearrange around the moved shape.
+  settle(source,M) {
+    const N=this.read(source,M);
+    for(const x of N.items.values()){
+      if(x.parent||x.block||x.note||['at','in','left','right','above','below','ref'].some(k=>this.get(x,k)!==undefined&&(k!=='ref'||this.get(x,'at')!==undefined)))continue;
+      const b=N.bounds[x.id];
+      if(b)source=this.put(source,M,{k:'item',id:x.id},q=>this.set(this.get(q,'size')===undefined?this.set(q,'size',list(b.slice(2).map(Math.round))):q,'at',list(b.slice(0,2).map(v=>Math.round(v*2)/2))));
+    }
+    return source;
+  },
+  free:(M,x)=>!x.parent&&!x.block,
+  move(source,M,id,cx,cy) {
+    const b=M.bounds[id],x=M.items.get(id);
+    if(x.note)return this.moveNote(source,M,id,cx-b[0],cy-b[1]);
+    if(M.slide!==null&&id!==M.photo){cx=Math.max(0,Math.min(M.width,cx));cy=Math.max(0,Math.min(M.height,cy))}
+    source=this.settle(source,M);
+    source=this.put(source,M,{k:'item',id},q=>this.set(['in','left','right','above','below','gap'].reduce((o,k)=>this.set(o,k,null),q),'at',this.place(M,q,cx,cy)));
+    // An older caption is a box of its own. It travels with the enlargement.
+    const c=x.type==='zoom'?this.detail(M,id).caption:null;
+    if(c&&!M.items.get(c).note){const q=M.bounds[c];source=this.put(source,M,{k:'item',id:c},o=>this.set(o,'at',this.place(M,o,q[0]+cx-b[0],q[1]+cy-b[1])))}
+    return id===M.photo?this.grow(source,M):source;
+  },
+  moveNote(source,M,id,dx,dy) {
+    const x=M.items.get(id),parent=M.bounds[x.note],now=M.placed.find(q=>q.id===id),b=M.bounds[id];
+    if(x.type==='frame'||x.type==='badge'&&this.get(x,'at')!==undefined&&M.items.get(x.note)?.type==='image'){
+      const o=numbers(this.get(x,'offset'));
+      return this.put(source,M,{k:'item',id},q=>this.set(q,'at',list([percent((b[0]+dx-(o[0]??0)-parent[0])/parent[2]*100+50),percent((b[1]+dy-(o[1]??0)-parent[1])/parent[3]*100+50)])));
+    }
+    return this.put(source,M,{k:'item',id},q=>this.set(q,'offset',list([(now?.offset?.[0]??0)+dx,(now?.offset?.[1]??0)+dy].map(Math.round))));
+  },
+  // Widen the page to the right and downwards when something sticks out.
+  grow(source,M,tight=false) {
+    const N=this.read(source,M);
+    if(N.slide===null)return source;
+    const list_=N.order.map(id=>N.bounds[id]).filter(Boolean);
+    if(!list_.length)return source;
+    const w=Math.ceil(Math.max(tight?40:N.width,...list_.map(b=>b[0]+b[2]/2))),h=Math.ceil(Math.max(tight?40:N.height,...list_.map(b=>b[1]+b[3]/2)));
+    return w===N.width&&h===N.height?source:source.replace(/^(\s*slide\b[^\n]*?\bsize\s*=\s*)\[[^\]]*\]/m,'$1'+list([w,h]));
+  },
+  widen:(source,M,dx,dy)=>source.replace(/^(\s*slide\b[^\n]*?\bsize\s*=\s*)\[[^\]]*\]/m,'$1'+list([M.width+dx,M.height+dy])),
+  // Swap places in an automatic layout.
+  reorder(source,M,id,other) {
+    const a=M.items.get(id),b=M.items.get(other);
+    if(!a||!b||a.parent!==b.parent||a===b)return null;
+    const rows=source.split('\n'),[p,q]=a.line<b.line?[a,b]:[b,a],cut=x=>rows.slice(x.line,x.end+1);
+    return [...rows.slice(0,p.line),...cut(q),...rows.slice(p.end+1,q.line),...cut(p),...rows.slice(q.end+1)].join('\n');
+  }
+};

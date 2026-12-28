@@ -1,0 +1,21 @@
+{
+  "api": 1,
+  "name": "factory",
+  "version": "1.0.0",
+  "concepts": {
+    "inspectionLine": {
+      "layout": "row",
+      "min": 2,
+      "max": 8,
+      "relation": "movesTo",
+      "connect": "->"
+    },
+    "beforeAfter": {
+      "layout": "row",
+      "min": 2,
+      "max": 2,
+      "relation": "changesTo",
+      "connect": "->"
+    }
+  }
+}

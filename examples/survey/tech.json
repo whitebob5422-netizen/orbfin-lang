@@ -1,0 +1,146 @@
+[
+  {
+    "id": "wbs-branch",
+    "title": "作業分解図の枝を束ねる",
+    "category": "工程・設計",
+    "task": "3階層の親子関係を保ち、同じ親から出る線を途中まで1本にまとめる。",
+    "source": "figure structure \"宇宙飛行事業の一部を3階層に分解する\"\nwbs: network direction=down {\n  flight: box \"宇宙飛行事業\" color=navy solid bold\n  research: box \"科学・技術\" color=blue bold\n  payload: box \"搭載機器\" color=mint solid bold\n  craft: box \"宇宙機\" color=blue bold\n  a: box \"サブシステム 1\" color=mint\n  b: box \"サブシステム 2\" color=mint\n  c: box \"サブシステム 3\" color=mint\n}\nflight -> research color=navy bundle=levelTwo\nflight -> payload color=navy bundle=levelTwo\nflight -> craft color=navy bundle=levelTwo\npayload -> a color=mint bundle=levelThree\npayload -> b color=mint bundle=levelThree\npayload -> c color=mint bundle=levelThree\n\nrel flight contains research\nrel flight contains payload\nrel flight contains craft\nrel payload contains a\nrel payload contains b\nrel payload contains c",
+    "grade": "A",
+    "before": "figure structure \"宇宙飛行事業の一部を3階層に分解する\"\nwbs: network direction=down {\n  flight: box \"宇宙飛行事業\" color=navy solid bold\n  research: box \"科学・技術\" color=blue bold\n  payload: box \"搭載機器\" color=mint solid bold\n  craft: box \"宇宙機\" color=blue bold\n  a: box \"サブシステム 1\" color=mint\n  b: box \"サブシステム 2\" color=mint\n  c: box \"サブシステム 3\" color=mint\n}\nflight -> research color=navy\nflight -> payload color=navy\nflight -> craft color=navy\npayload -> a color=mint\npayload -> b color=mint\npayload -> c color=mint\n\nrel flight contains research\nrel flight contains payload\nrel flight contains craft\nrel payload contains a\nrel payload contains b\nrel payload contains c",
+    "oldGrade": "B",
+    "note": "原図の第2階層から3項目を抜き出し、搭載機器の内訳を展開。v0.6の個別配線を、v0.7では親ごとに束ねた。",
+    "limit": "親子の意味は contains で明記する。工数の集計や項目番号の自動採番は対象外。",
+    "ref": {
+      "org": "NASA",
+      "title": "Work Breakdown Structure (WBS) Handbook",
+      "url": "https://www.nasa.gov/wp-content/uploads/2025/06/nasa-wbs-handbook.pdf#page=11",
+      "where": "PDF 11ページ、図2-2「WBS Levels Illustration」"
+    }
+  },
+  {
+    "id": "order-swimlanes",
+    "title": "受注から出荷までの担当レーン",
+    "category": "工程・設計",
+    "task": "顧客・販売・倉庫の3列を枠で区切り、注文の受け渡しと顧客への戻りを矢印でたどれるようにする。",
+    "source": "figure structure \"顧客から販売、倉庫へ渡った注文が顧客に戻る\"\norder: row {\n  customer: zone \"顧客\" color=blue {\n    call: box \"1　電話する\" color=blue\n    receive: box \"6　受け取る\" color=blue\n  }\n  shop: zone \"販売\" color=mint {\n    answer: box \"2　応対する\" color=mint\n    book: box \"3　手配する\" color=mint\n  }\n  stock: zone \"倉庫\" color=amber {\n    pick: box \"4　取り出す\" color=amber\n    ship: box \"5　発送する\" color=amber\n  }\n}\ncall -> answer color=navy route=ortho\nanswer -> book color=navy route=ortho\nbook -> pick color=navy route=ortho\npick -> ship color=navy route=ortho\nship -> receive color=navy route=ortho\n\nrel call movesTo answer\nrel answer movesTo book\nrel book movesTo pick\nrel pick movesTo ship\nrel ship movesTo receive",
+    "grade": "A",
+    "before": "figure structure \"顧客から販売、倉庫へ渡った注文が顧客に戻る\"\norder: row {\n  customer: stack {\n    customerTitle: text \"顧客\" ink=blue bold\n    call: box \"1　電話する\" color=blue\n    receive: box \"6　受け取る\" color=blue\n  }\n  shop: stack {\n    shopTitle: text \"販売\" ink=mint bold\n    answer: box \"2　応対する\" color=mint\n    book: box \"3　手配する\" color=mint\n  }\n  stock: stack {\n    stockTitle: text \"倉庫\" ink=amber bold\n    pick: box \"4　取り出す\" color=amber\n    ship: box \"5　発送する\" color=amber\n  }\n}\ncall -> answer color=navy\nanswer -> book color=navy\nbook -> pick color=navy\npick -> ship color=navy\nship -> receive color=navy\n\nrel call movesTo answer\nrel answer movesTo book\nrel book movesTo pick\nrel pick movesTo ship\nrel ship movesTo receive",
+    "oldGrade": "B",
+    "note": "原図の開始・終了記号を省き、最後の受け取りを作業として明示。v0.6の見出しと色分けに、v0.7では担当の境界が加わる。",
+    "limit": "同じ高さの箱が同時刻を示すわけではない。縦軸を時間に合わせる機能やUMLの同期規則は含まない。",
+    "ref": {
+      "org": "Sofia University / ICT-TEX",
+      "title": "7.4. UML Diagrams",
+      "url": "https://platform.ict-tex.eu/pluginfile.php/508/mod_resource/content/8/ICT_7.4%20-UMLDiagrams_ress.pdf#page=11",
+      "where": "PDF 11ページ「Swimlanes (partitions)」の受注例"
+    }
+  },
+  {
+    "id": "feedback-control",
+    "title": "センサーを介した負帰還",
+    "category": "工程・設計",
+    "task": "目標値と測定値の比較位置を示し、制御対象の出力から偏差に戻る経路を閉じる。",
+    "source": "figure structure \"目標とセンサーの測定結果の差を制御器へ戻す\"\nloop: row {\n  goal: box \"目標値\" color=blue bold\n  error: circle \"偏差\" color=navy solid bold\n  control: box \"制御器\" color=mint bold\n  plant: box \"制御対象\" color=blue bold\n  output: box \"出力\" color=navy bold\n}\nsensor: box \"センサー\" color=amber bold\n\ngoal -> error \"＋\" color=navy\nerror -> control \"E\" color=mint\ncontrol -> plant \"C\" color=mint\nplant -> output \"Y\" color=navy\noutput -> sensor color=amber\nsensor -> error \"−\" color=amber\nrel output movesTo sensor \"出力を測定\"",
+    "grade": "A",
+    "before": null,
+    "oldGrade": "A",
+    "note": "MITの制御ブロック図をもとに、加算点を「偏差」、出力の取り出し点を「出力」と明記した。どちらの版でも矢印で閉路を作れる。",
+    "limit": "正負の記号はラベルで、数式として評価しない。伝達関数や応答の計算は制御系の解析ツールで行う。",
+    "ref": {
+      "org": "MIT OpenCourseWare",
+      "title": "Lecture 12: Continuous-time feedback and control, part 1",
+      "url": "https://ocw.mit.edu/courses/6-003-signals-and-systems-fall-2011/34a432915f7bc013d5d4436f1e7195d9_MIT6_003F11_lec12.pdf#page=3",
+      "where": "PDF 3ページ「Feedback and Control」の閉ループ図"
+    }
+  },
+  {
+    "id": "entity-order",
+    "title": "注文管理のER図",
+    "category": "工程・設計",
+    "task": "顧客・注文・明細・配送先の関連を結び、両端の最小件数と最大件数を識別できるようにする。",
+    "source": "figure structure \"顧客・注文・明細・配送先の関連と件数\"\norders: network {\n  customer: box \"顧客\" color=navy solid bold\n  order: box \"注文\" color=blue bold\n  detail: box \"注文明細\" color=blue bold\n  address: box \"配送先\" color=mint bold\n}\ncustomer -- order \"1 対 0以上\" color=blue\norder -- detail \"1 対 1以上\" color=blue\ncustomer -- address \"1以上 対 1以上\" color=mint dashed",
+    "grade": "B",
+    "before": null,
+    "oldGrade": "B",
+    "note": "原図の4エンティティと3つの関連を残した。線上の数字は左端と右端に対応し、「以上」は上限なしを示す。",
+    "limit": "多重度は線上の文字に限られる。端点記号や属性、主キーを構造として扱う場合は Mermaid の erDiagram が適する。",
+    "ref": {
+      "org": "Mermaid",
+      "title": "Entity Relationship Diagrams",
+      "url": "https://mermaid.js.org/syntax/entityRelationshipDiagram.html",
+      "where": "冒頭の「Order example」"
+    }
+  },
+  {
+    "id": "gantt-durations",
+    "title": "工期の重なりを表すガント図",
+    "category": "工程・設計",
+    "task": "2系列の4作業を同じ日付軸に置き、開始時点と日数を棒の位置と長さで表す。",
+    "source": "figure report \"1日を同じ幅で示し、前後関係と並行期間を比べる\"\nfirst: text \"1月1日\" at=[165,30] bold\nmiddle: text \"1月31日\" at=[465,30] bold\nlast: text \"2月20日\" at=[665,30] bold\naxis: box at=[415,56] size=[500,2] color=navy solid flat\na: box \"A　30日\" at=[315,95] size=[300,48] color=blue solid bold\nb: box \"B　20日\" at=[565,155] size=[200,48] color=blue bold\nc: box \"C　12日\" at=[335,215] size=[120,48] color=mint solid bold\nd: box \"D　24日\" at=[515,275] size=[240,48] color=mint bold\nrel b requires a\nrel d requires c",
+    "grade": "C",
+    "before": null,
+    "oldGrade": "C",
+    "note": "原図の開始日と期間を、1日あたり幅10に換算した。AとB、CとDを前後関係のある作業としてまとめ、工程名を記号に置き換えた。",
+    "limit": "日数を変えると棒の位置も手計算が必要。休日の除外や依存先の自動移動には Mermaid の gantt を使う。",
+    "ref": {
+      "org": "Mermaid",
+      "title": "Gantt diagrams",
+      "url": "https://mermaid.js.org/syntax/gantt.html",
+      "where": "冒頭の「A Gantt Diagram」の4作業"
+    }
+  },
+  {
+    "id": "request-sequence",
+    "title": "認証処理のシーケンス図",
+    "category": "工程・設計",
+    "task": "2本のライフラインを立て、2往復の要求と応答を時間順にずらして描く。",
+    "source": "figure structure \"2回の認証要求とその応答を上から時間順に示す\"\nsender: box \"要求元\" at=[95,36] size=[138,52] color=blue bold\nserver: box \"認証先\" at=[420,36] size=[138,52] color=mint bold\nlineA: box at=[95,190] size=[2,255] color=blue solid flat\nlineB: box at=[420,190] size=[2,255] color=mint solid flat\na1: pin at=[95,125] size=8 color=blue solid\nb1: pin at=[420,125] size=8 color=mint solid\na2: pin at=[95,185] size=8 color=blue solid\nb2: pin at=[420,185] size=8 color=mint solid\na3: pin at=[95,245] size=8 color=blue solid\nb3: pin at=[420,245] size=8 color=mint solid\na4: pin at=[95,305] size=8 color=blue solid\nb4: pin at=[420,305] size=8 color=mint solid\n\na1 -> b1 \"認証要求 1\" color=blue route=direct\nb2 -> a2 \"応答 1\" color=mint dashed route=direct\na3 -> b3 \"認証要求 2\" color=blue route=direct\nb4 -> a4 \"応答 2\" color=mint dashed route=direct",
+    "grade": "C",
+    "before": null,
+    "oldGrade": "C",
+    "note": "参加者を役割名に置き換えた。縦の細い長方形に時点ごとのピンを重ね、応答の矢印だけを破線にした。",
+    "limit": "時点が増えるとピンと線の再配置が必要。メッセージの順序や実行区間を保持する用途では Mermaid の sequenceDiagram が適する。",
+    "ref": {
+      "org": "PlantUML",
+      "title": "Sequence Diagram syntax and features",
+      "url": "https://plantuml.com/sequence-diagram",
+      "where": "Basic Examples の認証要求と応答の図"
+    }
+  },
+  {
+    "id": "ladder-symbols",
+    "title": "ラダー図の接点と表示灯",
+    "category": "工程・設計",
+    "task": "2本の母線、接点、表示灯を1段に配置し、配線の切れ目を識別できるようにする。",
+    "source": "figure structure \"2本の母線の間に接点と表示灯を置く\"\nl1: text \"L1\" at=[42,22] bold\nl2: text \"L2\" at=[480,22] bold\nleft: box at=[42,137] size=[5,180] color=navy flat solid\nright: box at=[480,137] size=[5,180] color=navy flat solid\nbefore: box at=[159,137] size=[4,52] color=blue flat solid\nafter: box at=[177,137] size=[4,52] color=blue flat solid\nlamp: circle \"×\" at=[358,137] size=46 color=amber bold\nmark: text \"接点\" at=[168,77] ink=blue bold\nlabel: text \"表示灯\" at=[358,77] ink=amber bold\nwireA: box at=[100,137] size=[116,3] color=navy flat solid\nwireB: box at=[256,137] size=[158,3] color=navy flat solid\nwireC: box at=[431,137] size=[98,3] color=navy flat solid\nrel left movesTo before \"左側の配線\"\nrel after movesTo lamp \"接点から表示灯への配線\"\nrel lamp movesTo right \"右側の配線\"",
+    "grade": "C",
+    "before": null,
+    "oldGrade": "C",
+    "note": "冒頭のスイッチとランプの図を抜粋。母線、接点、配線を細い矩形で描き、表示灯は丸に×を入れた。",
+    "limit": "記号には専用の接続点も論理属性もない。電気的な接続やPLCの動作検証には専用エディターを使う。",
+    "ref": {
+      "org": "All About Circuits",
+      "title": "“Ladder” Diagrams",
+      "url": "https://www.allaboutcircuits.com/textbook/digital/chpt-6/ladder-diagrams/",
+      "where": "冒頭の手動スイッチと表示灯の図"
+    }
+  },
+  {
+    "id": "wheel-exploded",
+    "title": "機械部品の分解図",
+    "category": "工程・設計",
+    "task": "後輪ハブを分解し、各部品の立体形状、軸上の位置、部品番号の対応を示す。",
+    "source": "figure structure \"後輪ハブの部品表からギアユニットの内訳を抜粋する\"\nparts: network direction=down {\n  gear: box \"3　ギアユニット\" color=navy solid bold\n  carrier: box \"4　キャリア\" color=mint\n  ring: box \"5　リングギア\" color=mint\n  stop: box \"6　止め輪\" color=mint\n}\ngear -> carrier color=blue\ngear -> ring color=blue\ngear -> stop color=blue\nrel gear contains carrier\nrel gear contains ring\nrel gear contains stop",
+    "grade": "D",
+    "before": null,
+    "oldGrade": "D",
+    "note": "品番3〜6の構成関係だけを抜き出した。見えている親子図では、軸の向きや部品の形状を読み取れない。",
+    "limit": "CADで分解図を作り、書き出した画像にOrbfinで注釈を重ねる方法が適する。",
+    "ref": {
+      "org": "SHIMANO",
+      "title": "Rear Wheel WH-S501-8D",
+      "url": "https://si.shimano.com/ja/pdfs/ev/WH-S501-8D-2836/EV-WH-S501-8D-2836B.pdf#page=1",
+      "where": "PDF 1ページのハブ分解図と部品表、項目3〜6"
+    }
+  }
+]

@@ -1,0 +1,50 @@
+'use strict';
+const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
+const assert=require('node:assert/strict');
+const D=require('orbfin'),G=require('../src/gui-deck.js');
+const read=name=>fs.readFileSync(path.join(__dirname,'..',name),'utf8');
+const Editor=vm.runInNewContext(read('src/gui-source.js')+'\nGuiSource');
+const input=read('examples/document.orbfin');
+const {pages,preamble,resolved}=G.read(D,input);
+assert.equal(pages.length,2);
+assert.deepEqual(D.pages(D.format(input)),resolved);
+assert.deepEqual(D.pages(G.join(preamble,pages)),resolved);
+assert.equal(G.validate(D,preamble,pages,{}).masters.length,1);
+assert.throws(()=>G.validate(D,preamble+'\nextra: box',pages,{}));
+assert.throws(()=>G.validate(D,preamble.replace('{{page}}','{{undefined}}'),pages,{}));
+assert.throws(()=>G.validate(D,'',pages,{}));
+assert.throws(()=>G.read(D,Array(129).fill('a: box').join('\n---\n')));
+const single=G.join(preamble,[pages[0]]);
+assert.equal(D.toJSON(single).nodes[1].text.includes('01 / 01'),true);
+assert.equal(D.toJSON(G.compose(D,preamble,pages[1],1,2)).nodes[1].text.includes('02 / 02'),true);
+assert.throws(()=>D.render(input),/pages\(\)/);
+for(const [i,raw] of pages.entries()){
+ const resolve=s=>G.compose(D,preamble,s,i,pages.length);
+ assert.equal(resolve(raw),resolved[i]);
+ const engine=G.editable(D,resolve), model=Editor.read(engine,raw);
+ assert(!model.nodes.has('title'));
+ assert.throws(()=>model.patch('title',{text:'oops'}));
+ assert(G.compose(D,preamble.replace('検査日誌','現場記録'),raw,i,2).includes('現場記録'));
+ const round=D.toJSON(D.format(resolve(raw)));
+ assert.deepEqual(round,D.toJSON(resolve(raw)));
+ assert.deepEqual(D.describe(resolve(raw)).warnings,[]);
+ if(i===0){
+  const more=model.addRow('hold');
+  const edit=Editor.read(engine,more.source).patchCell(more.id,1,'12');
+  const after=D.describe(resolve(edit.source)).hierarchy.find(n=>n.type==='table');
+  assert.equal(after.rows.at(-1).cells[1],'12');
+  assert.equal(after.rows.length,4);
+  assert(edit.source.startsWith('figure report'));
+  assert(!edit.source.includes('master report'));
+  assert.equal(D.readDeck(G.join(preamble,[edit.source,pages[1]])).pages[1],pages[1]);
+ }
+}
+const bundle=JSON.parse(JSON.stringify({format:'orbfinpack',version:2,source:G.join(preamble,pages),assets:{},extension:null}));
+assert.deepEqual(G.read(D,bundle.source).resolved,resolved);
+const html=read('dist/Orbfin-Images.html');
+for(const m of html.matchAll(/<script>([\s\S]*?)<\/script>/g))new Function(m[1]);
+assert(!html.includes('/*@GUI'));
+assert.match(html,/id="masterApply"/);
+assert.match(html,/id="guiAddRow"/);
+assert.match(html,/id="saveDeck"/);
+console.log('Document integration passed: shared master, page editing, table insertion, reloading and numbering.');

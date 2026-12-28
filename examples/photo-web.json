@@ -1,0 +1,34 @@
+[
+  {
+    "id": "mars-aerial",
+    "title": "空撮写真から走行跡を拡大する",
+    "category": "写真と注釈",
+    "tip": "region=ne は写真の右上、s は下中央です。写真の枠と拡大図、引き出し線がまとめて配置されます。",
+    "source": "figure annotation \"火星の地表に残る探査車の走行跡\"\nview: annotate {\n  scene: image src=\"aerial\"\n    alt=\"火星の上空から見た地表と探査車の走行跡。NASA/JPL-Caltech\"\n  trail: detail \"探査車の走行跡\" region=ne\n}",
+    "action": "影も拡大",
+    "variant": "figure annotation \"火星の地表に残る走行跡と画面下の影\"\nview: annotate {\n  scene: image src=\"aerial\"\n    alt=\"火星の上空から見た地表と探査車の走行跡。NASA/JPL-Caltech\"\n  trail: detail \"探査車の走行跡\" region=ne\n  shadow: detail \"ヘリの影\" region=s\n}",
+    "ref": {
+      "org": "NASA/JPL-Caltech",
+      "title": "First Aerial Color Image of Mars",
+      "url": "https://science.nasa.gov/resource/first-aerial-color-image-of-mars/",
+      "where": "原写真と走行跡の拡大を含む Figure A（PIA24593）",
+      "change": "NASA/JPL-Caltech の原写真を縮小・JPEG化して使用。拡大対象を右上の区画に広げ、接続線と日本語の説明を追加しました。撮影日は2021年4月22日です。"
+    }
+  },
+  {
+    "id": "mars-heli",
+    "title": "岩場の小さな機体を丸で囲む",
+    "category": "写真と注釈",
+    "tip": "同じ写真を使って overlay の丸印から annotate の拡大図へ切り替えられます。",
+    "source": "figure annotation \"火星ヘリの位置を写真の中央に示す\"\nphoto: overlay {\n  ground: image src=\"airfield\"\n    alt=\"火星の岩場の中央の小さなヘリ。NASA/JPL-Caltech/ASU/MSSS\"\n  target: circle anchor=c outline border=yellow\n  tag: box \"Ingenuity ｜ Airfield J\" anchor=sw\n    color=navy solid bold\n}\nrel target pointsTo ground \"中央の機体\"\nrel tag labels target",
+    "action": "中央を拡大",
+    "variant": "figure annotation \"中央に写る火星ヘリの周囲を拡大する\"\nphoto: annotate {\n  ground: image src=\"airfield\"\n    alt=\"火星の岩場の中央の小さなヘリ。NASA/JPL-Caltech/ASU/MSSS\"\n  target: detail \"中央の機体\" region=c\n}",
+    "ref": {
+      "org": "NASA/JPL-Caltech/ASU/MSSS",
+      "title": "Ingenuity at ‘Airfield J’",
+      "url": "https://science.nasa.gov/resource/ingenuity-at-airfield-j/",
+      "where": "1枚目の写真と位置を示す Figure 2（PIA25021）",
+      "change": "撮影画像の中央に機体があるという解説に合わせ、Orbfin で円とラベルを重ねました。機体を自動検出したものではありません。画像提供 NASA/JPL-Caltech/ASU/MSSS。"
+    }
+  }
+]

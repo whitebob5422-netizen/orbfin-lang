@@ -1,0 +1,135 @@
+// A fictional pilot study. Each page also renders on its own.
+figure concept "リングの外観検査で、出荷前に見つけたい傷のうち、画像で見分けられる長い線傷を試験対象とする。"
+slide 16:9 background=#F7F9F8
+
+section: text "外観検査の試験計画    /    対象の選定" at=[52,44] align=left font=15 ink=#087E72 bold
+folio: text "01   /   05" at=[908,44] align=right font=15 ink=#087E72
+
+title: text "最初の検査対象を" at=[52,184] align=left font=36 ink=#122D43 bold
+choice: text "長い線傷に絞る" at=[52,236] align=left font=36 ink=#087E72 bold
+why: text "リングの端面に残る長い線傷は、\n出荷前に見つけたい傷の一つだ。\n写真でも形を見分けやすい。" at=[52,344] align=left font=18 ink=#304E61
+
+scope: venn "試験対象の条件" at=[661,261] size=[496,338] font=20 {
+  quality: set "出荷前に\n見つけたい"
+  visible: set "写真で\n見分けられる"
+  target: intersection "長い線傷"
+}
+rel choice labels target
+note: text "試験の前提" at=[52,482] align=left font=16 bold ink=#087E72
+limit: text "傷の深さは、この試験では判定しない。" at=[174,482] align=left font=16 ink=#304E61
+
+---
+// Each focus is tied to source pixels. Move one and its inset follows.
+figure annotation "撮影の準備で確認するのは、カメラ固定金具の上側のねじと、比較用リングの右上にある線傷の位置。"
+slide 16:9 background=#122D43
+
+section: text "外観検査の試験計画    /    撮影準備" at=[52,44] align=left font=15 ink=#5EE0C0 bold
+folio: text "02   /   05" at=[908,44] align=right font=15 ink=#5EE0C0
+title: text "撮影前に確認する二つの位置" at=[52,96] align=left font=32 ink=white bold
+
+inspection: grid "全体写真と拡大図" cols=2 at=[326,323] size=[548,354] gap=24 {
+  camera: image src="camera" fit=cover radius=4 alt="固定金具に取り付けた検査カメラ"
+  screwZoom: zoom from=screw size=159 round border=#F1AB53 stroke=3
+  parts: image src="parts" fit=contain radius=4 alt="左は比較用の良品、右は線傷のあるリング"
+  scratchZoom: zoom from=scratch size=159 round border=#F1AB53 stroke=3
+}
+screw: focus ref=camera at=[74.5%,48%] size=[12%,18%]
+  alt="固定金具の上側のねじ" border=#F1AB53 stroke=3 dim=18
+scratch: focus ref=parts at=[86%,27%] size=[16%,32%]
+  alt="右側のリングの斜めの線傷" border=#F1AB53 stroke=3 dim=18
+screw -- screwZoom color=#F1AB53
+scratch -- scratchZoom color=#F1AB53
+
+mount: text "カメラの固定ねじ" at=[618,198] align=left font=23 ink=white bold
+checkMount: text "上側のねじを目印にして、\n撮影時の金具の位置を記録する。" at=[618,252] align=left font=17 ink=#D5E4EE
+sample: text "右側のリングの線傷" at=[618,387] align=left font=23 ink=white bold
+checkSample: text "傷が右上に来るように置いて、\n同じ向きで繰り返し撮影する。" at=[618,441] align=left font=17 ink=#D5E4EE
+rel mount labels screw
+rel sample labels scratch
+
+---
+figure report "試験前の仮説では、照明の角度調整は少ない手間で線傷を見分けやすくできる見込みがあり、最初に試す。"
+slide 16:9 background=#F7F9F8
+
+section: text "外観検査の試験計画    /    改善案の選定" at=[52,44] align=left font=15 ink=#087E72 bold
+folio: text "03   /   05" at=[908,44] align=right font=15 ink=#087E72
+title: text "照明の角度調整から試す" at=[52,96] align=left font=32 ink=#122D43 bold
+
+options: matrix "四つの改善案" at=[300,323] size=[500,324] font=17 xLabel="設置の手間（右ほど大きい）" yLabel="期待する効果（上ほど大きい）" {
+  lighting: cell "照明の角度を変える" fill=#087E72 ink=white
+  secondCamera: cell "カメラを追加する" fill=#DAE8EC
+  backdrop: cell "背景の色を変える" fill=#E6EDEE
+  fixture: cell "台座を作り直す" fill=#DAE8EC
+}
+
+status: text "試験前の仮説" at=[616,210] align=left font=18 ink=#087E72 bold
+reason: text "照明の向きは今の装置で変えられる。\n光の反射が変われば、傷と周囲の\n明るさの差が広がるかもしれない。" at=[616,283] align=left font=16 ink=#304E61
+metric: text "写真で確かめること" at=[616,375] align=left font=18 ink=#087E72 bold
+question: text "角度を変えると、線傷を見落とす\n回数は減るか。" at=[616,430] align=left font=16 ink=#304E61
+rel reason labels lighting
+
+---
+// The angle is measured from the surface. The two diagrams use the same scale.
+figure comparison "同じリングを照明の角度だけ変えて撮影する。端面から測った角度が60度の条件と30度の条件を比較する。"
+slide 16:9 background=#F7F9F8
+
+section: text "外観検査の試験計画    /    撮影条件" at=[52,44] align=left font=15 ink=#087E72 bold
+folio: text "04   /   05" at=[908,44] align=right font=15 ink=#087E72
+title: text "照明の角度だけを変えて撮り比べる" at=[52,96] align=left font=32 ink=#122D43 bold
+
+trial: stack "角度を変える試験" at=[480,312] size=[856,328] gap=22 weights=[5,1] {
+  angles: compare "リングの端面と光のなす角度" gap=24 {
+    high: stack "条件 A" gap=18 weights=[1,4] {
+      highName: text "条件 A　　端面から 60°" font=21 ink=#122D43 bold
+      highView: box size=[416,182] fill=#122D43 flat radius=6 alt="端面に対して60度で光が当たる側面図"
+    }
+    low: stack "条件 B" gap=18 weights=[1,4] {
+      lowName: text "条件 B　　端面から 30°" font=21 ink=#122D43 bold
+      lowView: box size=[416,182] fill=#122D43 flat radius=6 alt="端面に対して30度で光が当たる側面図"
+    }
+  }
+  fixed: text "リングの向き、カメラの位置、露光時間は一定に保つ。" font=19 ink=#304E61
+}
+
+beamA: polygon at=[235.91,298] size=[100.46,114] points=[[0,17.54],[34.48,0],[100,100],[54.02,100]]
+  fill=#F1AB53 flat tint=77 alt="60度で当たる光"
+lampA: box at=[203,251] size=[62,17] rotate=-30 radius=3 fill=#FFE6B3 flat alt="照明 A"
+ringA: box at=[260,362] size=[304,15] radius=2 fill=#5EE0C0 flat alt="リングの端面 A"
+angleA: text "60°" at=[192,331] font=20 ink=white bold
+beamB: polygon at=[666.05,316.34] size=[153.9,77.32] points=[[0,44.8],[13,0],[100,100],[48,100]]
+  fill=#F1AB53 flat tint=77 alt="30度で当たる光"
+lampB: box at=[599,295] size=[62,17] rotate=-60 radius=3 fill=#FFE6B3 flat alt="照明 B"
+ringB: box at=[700,362] size=[304,15] radius=2 fill=#5EE0C0 flat alt="リングの端面 B"
+angleB: text "30°" at=[602,339] font=20 ink=white bold
+rel lampA partOf high
+rel lampB partOf low
+rel ringA partOf high
+rel ringB partOf low
+rel beamA partOf high
+rel beamB partOf low
+rel angleA labels beamA
+rel angleB labels beamB
+
+---
+figure structure "基準画像を整え、同じ条件で判定が再現するかを調べ、その記録をもとに本番導入の可否を決める。"
+slide 16:9 background=#F7F9F8
+
+section: text "外観検査の試験計画    /    本番導入の判断" at=[52,44] align=left font=15 ink=#087E72 bold
+folio: text "05   /   05" at=[908,44] align=right font=15 ink=#087E72
+title: text "本番導入の判断に必要な記録" at=[52,96] align=left font=32 ink=#122D43 bold
+
+evidence: pyramid "判断を支える三つの段階" at=[278,309] size=[452,342] font=19 {
+  decision: tier "導入判断"
+  repeatability: tier "再現性の確認"
+  baseline: tier "基準画像の整備"
+}
+requirements: stack "各段階で残す記録" at=[712,354] size=[392,258] gap=8 {
+  approval: text "見落としと誤検出の件数をまとめ、\n事前に決めた許容範囲と照らし合わせる。" align=left font=17 ink=#122D43
+  repeat: text "同じリングを置き直して撮影し、\n判定が変わった回数を記録する。" align=left font=17 ink=#122D43
+  samples: text "良品と線傷のあるリングを撮影し、\n一枚ごとに目視での判定を添える。" align=left font=17 ink=#122D43
+}
+rel approval labels decision
+rel repeat labels repeatability
+rel samples labels baseline
+rel decision requires repeatability
+rel repeatability requires baseline

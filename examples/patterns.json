@@ -1,0 +1,128 @@
+[
+  {
+    "id": "vision-hub",
+    "title": "画像処理基盤を囲む機器と機能",
+    "category": "放射と分布",
+    "tip": "radial は先頭の要素が中心です。レンズを追加すると、周囲の機器の間隔と接続線を描き直します。",
+    "source": "figure structure \"画像処理基盤と周辺機器の接続\"\n\nsystem: radial {\n  core: circle \"画像処理\\n基盤\" color=navy solid bold\n  camera: box \"カメラ\" color=mint bold\n  light: box \"照明制御\" color=mint bold\n  plc: box \"PLC\" color=amber bold\n  robot: box \"ロボット\" color=amber bold\n  log: cylinder \"検査履歴\" color=blue bold\n  ui: box \"操作画面\" color=blue bold\n}",
+    "action": "レンズを追加",
+    "variant": "figure structure \"画像処理基盤と周辺機器の接続\"\n\nsystem: radial {\n  core: circle \"画像処理\\n基盤\" color=navy solid bold\n  camera: box \"カメラ\" color=mint bold\n  light: box \"照明制御\" color=mint bold\n  plc: box \"PLC\" color=amber bold\n  robot: box \"ロボット\" color=amber bold\n  log: cylinder \"検査履歴\" color=blue bold\n  ui: box \"操作画面\" color=blue bold\n  lens: box \"レンズ\" color=mint bold\n}"
+  },
+  {
+    "id": "season-wheel",
+    "title": "八つの節目で見る一年",
+    "category": "放射と分布",
+    "tip": "orbit は中心を空けて並べます。立春の行を最後に移すと、春分から始まる配置になります。",
+    "source": "figure concept \"季節ごとに色分けした八節\"\n\nyear: orbit {\n  spring: circle \"立春\" color=mint solid\n  march: circle \"春分\" color=mint\n  summer: circle \"立夏\" color=blue solid\n  june: circle \"夏至\" color=blue\n  autumn: circle \"立秋\" color=amber solid\n  september: circle \"秋分\" color=amber\n  winter: circle \"立冬\" color=navy solid\n  december: circle \"冬至\" color=navy\n}",
+    "action": "春分から始める",
+    "variant": "figure concept \"季節ごとに色分けした八節\"\n\nyear: orbit {\n  march: circle \"春分\" color=mint\n  summer: circle \"立夏\" color=blue solid\n  june: circle \"夏至\" color=blue\n  autumn: circle \"立秋\" color=amber solid\n  september: circle \"秋分\" color=amber\n  winter: circle \"立冬\" color=navy solid\n  december: circle \"冬至\" color=navy\n  spring: circle \"立春\" color=mint solid\n}"
+  },
+  {
+    "id": "sample-tray",
+    "title": "リングの検査サンプル",
+    "category": "放射と分布",
+    "tip": "cluster は近くに図形をまとめます。サンプルを7点から9点に増やし、並び方を見比べられます。",
+    "source": "figure report \"良品、線傷、欠けの識別\"\n\ntray: cluster {\n  a: circle \"01\\n良品\" color=mint\n  b: circle \"02\\n線傷\" color=amber\n  c: circle \"03\\n良品\" color=mint\n  d: circle \"04\\n欠け\" color=red solid\n  e: circle \"05\\n良品\" color=mint\n  f: circle \"06\\n良品\" color=mint\n  g: circle \"07\\n線傷\" color=amber\n}",
+    "action": "良品を二つ追加",
+    "variant": "figure report \"良品、線傷、欠けの識別\"\n\ntray: cluster {\n  a: circle \"01\\n良品\" color=mint\n  b: circle \"02\\n線傷\" color=amber\n  c: circle \"03\\n良品\" color=mint\n  d: circle \"04\\n欠け\" color=red solid\n  e: circle \"05\\n良品\" color=mint\n  f: circle \"06\\n良品\" color=mint\n  g: circle \"07\\n線傷\" color=amber\n  h: circle \"08\\n良品\" color=mint\n  i: circle \"09\\n良品\" color=mint\n}"
+  },
+  {
+    "id": "inspection-legend",
+    "title": "色と形で区別する検査判定",
+    "category": "基本配置",
+    "tip": "中央の保留マークは polygon です。sides=6 を sides=5 にすると、六角形が五角形に変わります。",
+    "source": "figure layout \"形と色で区別する三つの判定\"\n\nlegend: row {\n  pass: circle \"合格\" color=mint solid bold\n  hold: polygon \"保留\" sides=6 color=amber bold\n  reject: octagon \"不合格\" color=red solid bold\n}",
+    "action": "保留を五角形に",
+    "variant": "figure layout \"形と色で区別する三つの判定\"\n\nlegend: row {\n  pass: circle \"合格\" color=mint solid bold\n  hold: polygon \"保留\" sides=5 color=amber bold\n  reject: octagon \"不合格\" color=red solid bold\n}"
+  },
+  {
+    "id": "analytics-layers",
+    "title": "分析システムの三層",
+    "category": "基本配置",
+    "tip": "stack を row に変えると横に並びます。末尾の rel で指定した依存関係は変わりません。",
+    "source": "figure structure \"分析機能の依存関係\"\n\nanalytics: stack {\n  view: box \"ダッシュボード\" color=blue bold\n  model: trapezoid \"集計モデル\" color=mint bold\n  db: cylinder \"実績データ\" color=navy solid bold\n}\nrel view requires model\nrel model requires db",
+    "action": "横並びに変更",
+    "variant": "figure structure \"分析機能の依存関係\"\n\nanalytics: row {\n  view: box \"ダッシュボード\" color=blue bold\n  model: trapezoid \"集計モデル\" color=mint bold\n  db: cylinder \"実績データ\" color=navy solid bold\n}\nrel view requires model\nrel model requires db"
+  },
+  {
+    "id": "locker-grid",
+    "title": "貸出ロッカーの空き状況",
+    "category": "基本配置",
+    "tip": "cols=3 を cols=2 に変更すると、六つのロッカーが縦長に並び替わります。",
+    "source": "figure report \"空きは01、04、05の三つ\"\n\nlockers: grid cols=3 {\n  a: box \"01\\n空き\" color=mint solid\n  b: box \"02\\n使用中\" color=gray\n  c: box \"03\\n使用中\" color=gray\n  d: box \"04\\n空き\" color=mint solid\n  e: box \"05\\n空き\" color=mint solid\n  f: box \"06\\n点検中\" color=amber\n}",
+    "action": "2列に変更",
+    "variant": "figure report \"空きは01、04、05の三つ\"\n\nlockers: grid cols=2 {\n  a: box \"01\\n空き\" color=mint solid\n  b: box \"02\\n使用中\" color=gray\n  c: box \"03\\n使用中\" color=gray\n  d: box \"04\\n空き\" color=mint solid\n  e: box \"05\\n空き\" color=mint solid\n  f: box \"06\\n点検中\" color=amber\n}"
+  },
+  {
+    "id": "travel-kit",
+    "title": "海外出張の持ち物",
+    "category": "基本配置",
+    "tip": "「充電器」を「ノートパソコンの充電器」に変え、wrap の折り返し位置を確認できます。",
+    "source": "figure layout \"出張用の書類、仕事道具、日用品\"\n\nluggage: wrap {\n  passport: box \"パスポート\" color=navy solid\n  flight: box \"航空券\" color=navy solid\n  hotel: box \"宿泊予約票\" color=navy solid\n  laptop: box \"PC\" color=blue\n  charger: box \"充電器\" color=blue\n  plug: box \"変換プラグ\" color=blue\n  cards: box \"名刺\" color=blue\n  coat: box \"上着\" color=mint\n  brush: box \"歯ブラシ\" color=mint\n  umbrella: box \"折りたたみ傘\" color=mint\n}",
+    "action": "充電器の名前を長く",
+    "variant": "figure layout \"出張用の書類、仕事道具、日用品\"\n\nluggage: wrap {\n  passport: box \"パスポート\" color=navy solid\n  flight: box \"航空券\" color=navy solid\n  hotel: box \"宿泊予約票\" color=navy solid\n  laptop: box \"PC\" color=blue\n  charger: box \"ノートパソコンの充電器\" color=blue\n  plug: box \"変換プラグ\" color=blue\n  cards: box \"名刺\" color=blue\n  coat: box \"上着\" color=mint\n  brush: box \"歯ブラシ\" color=mint\n  umbrella: box \"折りたたみ傘\" color=mint\n}"
+  },
+  {
+    "id": "team-calendar",
+    "title": "二つのチームが集まれる日",
+    "category": "関係と集合",
+    "tip": "intersection の「水曜」を「水曜と金曜」に変えて、共通部分の表示を確認できます。",
+    "source": "figure concept \"開発と営業の共通出社日\"\n\noffice: venn {\n  dev: set \"開発の\\n出社日\"\n  sales: set \"営業の\\n出社日\"\n  both: intersection \"水曜\"\n}",
+    "action": "金曜も追加する",
+    "variant": "figure concept \"開発と営業の共通出社日\"\n\noffice: venn {\n  dev: set \"開発の\\n出社日\"\n  sales: set \"営業の\\n出社日\"\n  both: intersection \"水曜と金曜\"\n}"
+  },
+  {
+    "id": "impact-effort",
+    "title": "アプリの改善案を選ぶ",
+    "category": "関係と集合",
+    "tip": "上段の二つの cell を交換し、工数の小さい案を緑で示します。横軸は右ほど工数が増えます。",
+    "source": "figure comparison \"工数と効果で評価した改善案\"\n\nideas: matrix xLabel=\"工数 →\" yLabel=\"効果 →\" {\n  history: cell \"検索履歴を残す\" fill=#087E72\n  sync: cell \"端末間で同期する\"\n  icon: cell \"アイコンを変える\"\n  theme: cell \"テーマを自作する\"\n}",
+    "action": "工数の見積もりを逆転",
+    "variant": "figure comparison \"工数と効果で評価した改善案\"\n\nideas: matrix xLabel=\"工数 →\" yLabel=\"効果 →\" {\n  sync: cell \"端末間で同期する\" fill=#087E72\n  history: cell \"検索履歴を残す\"\n  icon: cell \"アイコンを変える\"\n  theme: cell \"テーマを自作する\"\n}"
+  },
+  {
+    "id": "test-pyramid",
+    "title": "ソフトウェアのテスト構成",
+    "category": "関係と集合",
+    "tip": "結合テストと単体テストの間に部品テストを追加すると、各段の幅が変わります。",
+    "source": "figure concept \"単体テストを重視する構成例\"\n\ntests: pyramid {\n  endToEnd: tier \"E2E\"\n  integration: tier \"結合テスト\"\n  unit: tier \"単体テスト\"\n}",
+    "action": "テストを4段に",
+    "variant": "figure concept \"単体テストを重視する構成例\"\n\ntests: pyramid {\n  endToEnd: tier \"E2E\"\n  integration: tier \"結合テスト\"\n  component: tier \"部品テスト\"\n  unit: tier \"単体テスト\"\n}"
+  },
+  {
+    "id": "storage-options",
+    "title": "検査画像の保存先を比較",
+    "category": "関係と集合",
+    "tip": "compare を row に変えると、横並びを保ちながら列の間隔が変わり、「構造」の compares が消えます。",
+    "source": "figure comparison \"画像の保存先と閲覧方法\"\n\nstorage: compare {\n  local: stack {\n    disk: cylinder \"端末内\" color=navy solid bold\n    offline: text \"現場でオフライン閲覧\"\n  }\n  shared: stack {\n    server: cloud \"クラウド\" color=mint bold\n    online: text \"複数の拠点から閲覧\"\n  }\n}",
+    "action": "通常の横並びに",
+    "variant": "figure layout \"画像の保存先と閲覧方法\"\n\nstorage: row {\n  local: stack {\n    disk: cylinder \"端末内\" color=navy solid bold\n    offline: text \"現場でオフライン閲覧\"\n  }\n  shared: stack {\n    server: cloud \"クラウド\" color=mint bold\n    online: text \"複数の拠点から閲覧\"\n  }\n}"
+  },
+  {
+    "id": "product-teams",
+    "title": "職能別から製品別のチームへ",
+    "category": "組み合わせ",
+    "tip": "products の中で製品チームを一つ増やし、左右の列の幅がどう変わるか確認できます。",
+    "source": "figure comparison \"職能別から製品別に移る案\"\n\nteams: compare {\n  before: stack {\n    old: text \"現在　職能別\" bold\n    departments: row {\n      dev: box \"開発部\" color=blue\n      sales: box \"営業部\" color=amber\n    }\n  }\n  after: stack {\n    plan: text \"提案　製品別\" bold\n    products: row {\n      alpha: hexagon \"製品Ａ\\n開発＋営業\" color=mint\n      beta: hexagon \"製品Ｂ\\n開発＋営業\" color=mint\n    }\n  }\n}",
+    "action": "製品Ｃを追加",
+    "variant": "figure comparison \"職能別から製品別に移る案\"\n\nteams: compare {\n  before: stack {\n    old: text \"現在　職能別\" bold\n    departments: row {\n      dev: box \"開発部\" color=blue\n      sales: box \"営業部\" color=amber\n    }\n  }\n  after: stack {\n    plan: text \"提案　製品別\" bold\n    products: row {\n      alpha: hexagon \"製品Ａ\\n開発＋営業\" color=mint\n      beta: hexagon \"製品Ｂ\\n開発＋営業\" color=mint\n      gamma: hexagon \"製品Ｃ\\n開発＋営業\" color=mint\n    }\n  }\n}"
+  },
+  {
+    "id": "defect-map",
+    "title": "検査トレイの異常位置",
+    "category": "組み合わせ",
+    "tip": "B2 と凡例の色を変えても、末尾の rel は再検査と部品の対応を保ちます。",
+    "source": "figure annotation \"再検査する部品はB2\"\n\ninspection: stack {\n  parts: grid cols=2 {\n    a: circle \"A1\" color=mint\n    b: circle \"A2\" color=mint\n    c: circle \"B1\" color=mint\n    d: circle \"B2\" color=amber bold\n    e: circle \"C1\" color=mint\n    f: circle \"C2\" color=mint\n  }\n  key: row {\n    ok: text \"合格\" ink=mint bold\n    check: text \"再検査\" highlight=#FFE6A8 bold\n  }\n}\nrel check labels d",
+    "action": "再検査の色を変更",
+    "variant": "figure annotation \"再検査する部品はB2\"\n\ninspection: stack {\n  parts: grid cols=2 {\n    a: circle \"A1\" color=mint\n    b: circle \"A2\" color=mint\n    c: circle \"B1\" color=mint\n    d: circle \"B2\" color=red bold\n    e: circle \"C1\" color=mint\n    f: circle \"C2\" color=mint\n  }\n  key: row {\n    ok: text \"合格\" ink=mint bold\n    check: text \"再検査\" highlight=#FFD4CE bold\n  }\n}\nrel check labels d"
+  },
+  {
+    "id": "brand-specimen",
+    "title": "マークと定義を並べる",
+    "category": "組み合わせ",
+    "tip": "mark の辺の数を変更すると、図と、その定義を引用する code of の表示が一緒に変わります。",
+    "source": "figure layout \"識別マークとその定義\"\n\nguide: row {\n  mark: polygon \"検査済\" sides=8 color=mint solid bold\n  listing: stack {\n    heading: text \"マークの定義\" bold\n    snippet: code of=mark ink=navy\n  }\n}",
+    "action": "マークを六角形に",
+    "variant": "figure layout \"識別マークとその定義\"\n\nguide: row {\n  mark: polygon \"検査済\" sides=6 color=mint solid bold\n  listing: stack {\n    heading: text \"マークの定義\" bold\n    snippet: code of=mark ink=navy\n  }\n}"
+  }
+]

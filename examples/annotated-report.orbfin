@@ -1,0 +1,22 @@
+master report {
+  slide 16:9
+  title: text "{{title}}" at=[60,60] align=left font=34 bold
+}
+figure report "検査結果"
+use report
+results: table at=[60,130] widths=[150,120,300] font=20 {
+  labels: head cells=["判定","台数","対応"]
+  pass: tr cells=["合格","98","出荷する"]
+  hold: tr cells=["保留","2","再撮影する"]
+}
+photo: image src="camera" alt="カメラ" at=[780,250] size=[270,180]
+next: text "線が残る場合は、[品質担当者](#087E72,bold)に画像を送ります。" at=[60,440] align=left font=22 wrap=420 leading=1.6 rich
+n1: note "このねじ" labels photo at=[74.5%,48%]
+b1: badge "1" labels next
+n4: note "先に連絡" labels next color=blue
+n2: note "この2台は出荷しない" labels hold color=blue
+---
+figure report "次"
+use report
+a: box "A" at=[480,300]
+n: note "x" labels a

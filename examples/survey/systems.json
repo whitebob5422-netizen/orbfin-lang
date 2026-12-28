@@ -1,0 +1,146 @@
+[
+  {
+    "id": "gige",
+    "title": "複数カメラを1台の検査PCに接続",
+    "category": "システム構成",
+    "task": "撮像側とPC側を枠で区別し、スイッチに入る4本とPCに向かう1本を示す。",
+    "source": "figure structure \"複数カメラを1台の検査PCに接続\"\n\nsystem: network {\n  rig: zone \"撮像ユニット\" color=mint {\n    a: box \"カメラ 01\" color=mint bold\n    b: box \"カメラ 02\" color=mint bold\n    c: box \"カメラ 03\" color=mint bold\n    d: box \"カメラ 04\" color=mint bold\n  }\n  sw: box \"GigE スイッチ\\n5 ポート\" color=navy solid bold\n  host: zone \"検査 PC\" color=blue dashed {\n    nic: box \"GigE アダプター\" color=blue bold\n    grab: box \"画像取得\" color=blue\n  }\n}\na -> sw color=mint route=ortho\nb -> sw color=mint route=ortho\nc -> sw color=mint route=ortho\nd -> sw color=mint route=ortho\nsw -> nic \"1 回線\" color=navy\nnic -> grab color=blue route=ortho\n\nrel a movesTo sw \"画像\"\nrel b movesTo sw \"画像\"\nrel c movesTo sw \"画像\"\nrel d movesTo sw \"画像\"\nrel nic movesTo grab \"画像\"",
+    "grade": "A",
+    "oldGrade": "B",
+    "before": "figure structure \"複数カメラを1台の検査PCに接続\"\n\nsystem: row {\n  rig: stack \"撮像ユニット\" {\n    a: box \"カメラ 01\" color=mint bold\n    b: box \"カメラ 02\" color=mint bold\n    c: box \"カメラ 03\" color=mint bold\n    d: box \"カメラ 04\" color=mint bold\n  }\n  sw: box \"GigE スイッチ\\n5 ポート\" color=navy solid bold\n  host: stack \"検査 PC\" {\n    nic: box \"GigE アダプター\" color=blue bold\n    grab: box \"画像取得\" color=blue\n  }\n}\na -> sw color=mint\nb -> sw color=mint\nc -> sw color=mint\nd -> sw color=mint\nsw -> nic \"1 回線\" color=navy\nnic -> grab color=blue\n\nrel a movesTo sw \"画像\"\nrel b movesTo sw \"画像\"\nrel c movesTo sw \"画像\"\nrel d movesTo sw \"画像\"\nrel nic movesTo grab \"画像\"",
+    "note": "5ポートのスイッチとPC側の1ポートを用いた例。カメラを4台とし、画像取得の箱を追加しました。旧版にもグループ名は残りますが、囲み枠が描画されません。",
+    "limit": "矢印は画像の向きです。ポート番号、通信帯域や同時撮像時の負荷はモデル化していません。",
+    "ref": {
+      "org": "Basler",
+      "title": "Network Configuration (GigE Cameras)",
+      "url": "https://docs.baslerweb.com/network-configuration-%28gige-cameras%29",
+      "where": "Connecting via Network Switches の図"
+    }
+  },
+  {
+    "id": "opc",
+    "title": "設備の通知をまとめて配信",
+    "category": "システム構成",
+    "task": "発行元からの合流と購読先への分岐を、共通線で束ねながら別々の接続として残す。",
+    "source": "figure structure \"設備の通知をまとめて配信\"\n\nflow: row {\n  field: zone \"発行側\" color=blue {\n    line: box \"生産実績\" color=blue bold\n    quality: box \"検査結果\" color=blue bold\n  }\n  broker: box \"メッセージ\\nブローカー\" color=navy solid bold\n  apps: zone \"購読側\" color=mint {\n    data: box \"履歴保存\" color=mint\n    view: box \"稼働モニター\" color=mint\n    stats: box \"日報集計\" color=mint\n  }\n}\nline -> broker bundle=feed color=blue\nquality -> broker bundle=feed color=blue\nbroker -> data bundle=publish color=mint\nbroker -> view bundle=publish color=mint\nbroker -> stats bundle=publish color=mint\n\nrel line movesTo broker \"実績\"\nrel quality movesTo broker \"結果\"\nrel broker movesTo data \"記録\"\nrel broker movesTo view \"表示\"\nrel broker movesTo stats \"集計\"",
+    "grade": "A",
+    "oldGrade": "B",
+    "before": "figure structure \"設備の通知をまとめて配信\"\n\nflow: row {\n  field: stack \"発行側\" {\n    line: box \"生産実績\" color=blue bold\n    quality: box \"検査結果\" color=blue bold\n  }\n  broker: box \"メッセージ\\nブローカー\" color=navy solid bold\n  apps: stack \"購読側\" {\n    data: box \"履歴保存\" color=mint\n    view: box \"稼働モニター\" color=mint\n    stats: box \"日報集計\" color=mint\n  }\n}\nline -> broker color=blue\nquality -> broker color=blue\nbroker -> data color=mint\nbroker -> view color=mint\nbroker -> stats color=mint\n\nrel line movesTo broker \"実績\"\nrel quality movesTo broker \"結果\"\nrel broker movesTo data \"記録\"\nrel broker movesTo view \"表示\"\nrel broker movesTo stats \"集計\"",
+    "note": "ブローカーを介する交換の仕組みを、製造現場の発行元2つと購読先3つに置き換えました。束ねる前後で接続は5本のままです。",
+    "limit": "共通線は同じ方向に流れる論理的なまとまりです。実際の配線やトピックごとの配送条件を表すものではありません。",
+    "ref": {
+      "org": "OPC Foundation",
+      "title": "OPC UA Part 14 · Broker-based model",
+      "url": "https://reference.opcfoundation.org/specs/OPC-10000-14/5.4.6.3.2",
+      "where": "Figure 17 · Broker overview"
+    }
+  },
+  {
+    "id": "vpc",
+    "title": "2ゾーンのサブネット構成",
+    "category": "システム構成",
+    "task": "VPC、ゾーン、公開・非公開サブネットを三重の枠で示し、各サーバーへの経路を分ける。",
+    "source": "figure structure \"2ゾーンのサブネット構成\"\n\nvpc: zone \"VPC\" color=navy {\n  azA: zone \"ゾーン A\" layout=row color=blue dashed {\n    pubA: zone \"公開\" color=mint {\n      lbA: box \"LB ノード A\" color=mint\n      natA: box \"NAT A\" color=mint\n    }\n    privateA: zone \"非公開\" color=amber {\n      appA: box \"サーバー A\" color=amber bold\n    }\n  }\n  azB: zone \"ゾーン B\" layout=row color=blue dashed {\n    pubB: zone \"公開\" color=mint {\n      lbB: box \"LB ノード B\" color=mint\n      natB: box \"NAT B\" color=mint\n    }\n    privateB: zone \"非公開\" color=amber {\n      appB: box \"サーバー B\" color=amber bold\n    }\n  }\n}\nlbA -> appA \"受信\" color=mint\nappA -> natA \"送信\" color=amber\nlbB -> appB \"受信\" color=mint\nappB -> natB \"送信\" color=amber",
+    "grade": "A",
+    "oldGrade": "B",
+    "before": "figure structure \"2ゾーンのサブネット構成\"\n\nvpc: stack \"VPC\" {\n  azA: row \"ゾーン A\" {\n    pubA: stack \"公開\" {\n      lbA: box \"LB ノード A\" color=mint\n      natA: box \"NAT A\" color=mint\n    }\n    privateA: stack \"非公開\" {\n      appA: box \"サーバー A\" color=amber bold\n    }\n  }\n  azB: row \"ゾーン B\" {\n    pubB: stack \"公開\" {\n      lbB: box \"LB ノード B\" color=mint\n      natB: box \"NAT B\" color=mint\n    }\n    privateB: stack \"非公開\" {\n      appB: box \"サーバー B\" color=amber bold\n    }\n  }\n}\nlbA -> appA \"受信\" color=mint\nappA -> natA \"送信\" color=amber\nlbB -> appB \"受信\" color=mint\nappB -> natB \"送信\" color=amber",
+    "note": "2つのゾーンを上下に並べ、説明用に各1台のサーバーを配置。公開側からの受信と NAT 経由の送信を抜き出しました。",
+    "limit": "負荷分散の全経路、S3 エンドポイント、インターネット側を省略しました。図にない経路を禁止する意味はありません。",
+    "ref": {
+      "org": "AWS",
+      "title": "VPC with servers in private subnets and NAT",
+      "url": "https://docs.aws.amazon.com/vpc/latest/userguide/vpc-example-private-subnets-nat.html",
+      "where": "Overview の VPC 構成図"
+    }
+  },
+  {
+    "id": "aggregate",
+    "title": "3サービスの応答を集約",
+    "category": "システム構成",
+    "task": "ゲートウェイと各サービスの間の要求と応答を、方向と色の異なる6本の線で区別する。",
+    "source": "figure structure \"3サービスの応答を集約\"\n\naccess: network {\n  caller: box \"アプリ\" color=blue bold\n  gateway: box \"ゲートウェイ\" color=navy solid bold\n  s1: box \"サービス 1\" color=mint\n  s2: box \"サービス 2\" color=mint\n  s3: box \"サービス 3\" color=mint\n}\ncaller -> gateway \"要求\" color=blue\ngateway -> caller \"集約結果\" color=amber\ngateway -> s1 color=blue\ngateway -> s2 color=blue\ngateway -> s3 color=blue\ns1 -> gateway color=amber dashed\ns2 -> gateway color=amber dashed\ns3 -> gateway color=amber dashed\n\nrel gateway movesTo s1 \"要求\"\nrel gateway movesTo s2 \"要求\"\nrel gateway movesTo s3 \"要求\"\nrel s1 movesTo gateway \"応答\"\nrel s2 movesTo gateway \"応答\"\nrel s3 movesTo gateway \"応答\"",
+    "grade": "A",
+    "oldGrade": "A",
+    "before": null,
+    "note": "要求を青、応答を橙にして計8本の矢印を保持しました。同じ箱同士の往復は両版で記述できます。",
+    "limit": "番号付きの実行順は省略しました。並行処理の完了タイミングを表すには時系列の表現が必要です。",
+    "ref": {
+      "org": "Microsoft",
+      "title": "Gateway Aggregation pattern",
+      "url": "https://learn.microsoft.com/en-us/azure/architecture/patterns/gateway-aggregation#solution",
+      "where": "Solution 節の集約後の構成図"
+    }
+  },
+  {
+    "id": "components",
+    "title": "制御プレーンとワーカーノード",
+    "category": "システム構成",
+    "task": "制御機能と各ワーカーの所属を囲み枠で区別し、API サーバーとの接続先を残す。",
+    "source": "figure structure \"制御プレーンとワーカーノード\"\n\ncluster: row {\n  control: zone \"制御プレーン\" color=blue layout=network {\n    db: cylinder \"etcd\" color=blue\n    scheduler: box \"Scheduler\" color=blue\n    ctrl: box \"Controller\" color=blue\n    api: box \"API Server\" color=navy solid bold\n  }\n  workers: stack {\n    first: zone \"ワーカー A\" color=mint layout=row {\n      ka: box \"kubelet\" color=mint bold\n      ra: box \"Runtime\" color=mint\n    }\n    second: zone \"ワーカー B\" color=mint layout=row {\n      kb: box \"kubelet\" color=mint bold\n      rb: box \"Runtime\" color=mint\n    }\n  }\n}\ndb -- api \"状態\" color=blue\nscheduler -- api color=blue\nctrl -- api color=blue\nka -- api route=ortho color=mint\nkb -- api route=ortho color=mint\nka -- ra color=mint\nkb -- rb color=mint\n\nrel api requires db\nrel scheduler requires api\nrel ctrl requires api\nrel ka requires api\nrel kb requires api\nrel ka requires ra\nrel kb requires rb",
+    "grade": "A",
+    "oldGrade": "B",
+    "before": "figure structure \"制御プレーンとワーカーノード\"\n\ncluster: row {\n  control: network \"制御プレーン\" {\n    db: cylinder \"etcd\" color=blue\n    scheduler: box \"Scheduler\" color=blue\n    ctrl: box \"Controller\" color=blue\n    api: box \"API Server\" color=navy solid bold\n  }\n  workers: stack {\n    first: row \"ワーカー A\" {\n      ka: box \"kubelet\" color=mint bold\n      ra: box \"Runtime\" color=mint\n    }\n    second: row \"ワーカー B\" {\n      kb: box \"kubelet\" color=mint bold\n      rb: box \"Runtime\" color=mint\n    }\n  }\n}\ndb -- api \"状態\" color=blue\nscheduler -- api color=blue\nctrl -- api color=blue\nka -- api color=mint\nkb -- api color=mint\nka -- ra color=mint\nkb -- rb color=mint\n\nrel api requires db\nrel scheduler requires api\nrel ctrl requires api\nrel ka requires api\nrel kb requires api\nrel ka requires ra\nrel kb requires rb",
+    "note": "制御プレーンと2台のワーカーに絞りました。ネットワーク機能やクラウド固有のコンポーネントは省略。制御側だけ接続から列を決めます。",
+    "limit": "ワーカーが増えた場合は同じ構成を別 ID で書きます。部品の繰り返し宣言には未対応です。",
+    "ref": {
+      "org": "Kubernetes",
+      "title": "Kubernetes Components",
+      "url": "https://kubernetes.io/docs/concepts/overview/components/",
+      "where": "The components of a Kubernetes cluster"
+    }
+  },
+  {
+    "id": "otel",
+    "title": "テレメトリーの分岐と合流",
+    "category": "システム構成",
+    "task": "同じ受信元と送信先を共有する2本の処理経路を区別する。",
+    "source": "figure structure \"テレメトリーの分岐と合流\"\n\npipeline: network {\n  rx: box \"OTLP 受信\" color=navy solid bold\n  limit: box \"メモリー制限\" color=mint bold\n  transform: box \"データ変換\" color=blue bold\n  tx: box \"OTLP 送信\" color=navy solid bold\n}\nrx -> limit \"traces\" color=mint\nrx -> transform \"traces/2\" color=blue\nlimit -> tx color=mint\ntransform -> tx color=blue\nrel limit movesTo tx \"トレース\"\nrel transform movesTo tx \"トレース\"",
+    "grade": "A",
+    "oldGrade": "A",
+    "before": null,
+    "note": "受信側を共有する構成例の設定を参照して各処理と出力を明示。同じ受信データを2経路で処理する形は旧版でも記述できます。",
+    "limit": "キューの容量、処理時間、データの欠落など実行時の情報は含めていません。",
+    "ref": {
+      "org": "OpenTelemetry",
+      "title": "Collector Architecture",
+      "url": "https://opentelemetry.io/docs/collector/architecture/#receivers",
+      "where": "Receivers の traces と traces/2 の構成例"
+    }
+  },
+  {
+    "id": "hub-spoke",
+    "title": "ハブと複数の仮想ネットワーク",
+    "category": "システム構成",
+    "task": "各ネットワークを枠で区別し、枠全体を接続先に指定してピアリングを表す。",
+    "source": "figure structure \"ハブと複数の仮想ネットワーク\"\n\ntopology: row {\n  hub: zone \"ハブ\" color=navy {\n    vpn: box \"VPN\" color=navy\n    net: box \"ハブ VNet\" color=navy solid bold\n    fw: box \"Firewall\" color=navy\n  }\n  spokes: stack {\n    prod: zone \"本番\" color=mint layout=row {\n      app1: box \"VNet 1\" color=mint bold\n      vm1: box \"VM 群\" color=mint\n    }\n    test: zone \"検証\" color=blue layout=row {\n      app2: box \"VNet 2\" color=blue bold\n      vm2: box \"VM 群\" color=blue\n    }\n  }\n}\nnet <-> app1 \"対等接続\" color=mint\nnet <-> app2 \"対等接続\" color=blue",
+    "grade": "B",
+    "oldGrade": "B",
+    "before": "figure structure \"ハブと複数の仮想ネットワーク\"\n\ntopology: row {\n  hub: stack \"ハブ\" {\n    vpn: box \"VPN\" color=navy\n    net: box \"ハブ VNet\" color=navy solid bold\n    fw: box \"Firewall\" color=navy\n  }\n  spokes: stack {\n    prod: row \"本番\" {\n      app1: box \"VNet 1\" color=mint bold\n      vm1: box \"VM 群\" color=mint\n    }\n    test: row \"検証\" {\n      app2: box \"VNet 2\" color=blue bold\n      vm2: box \"VM 群\" color=blue\n    }\n  }\n}\nnet <-> app1 \"対等接続\" color=mint\nnet <-> app2 \"対等接続\" color=blue",
+    "note": "本番と非本番を1つずつに集約。接続先として各仮想ネットワークを代表する箱を枠内に置きました。",
+    "limit": "zone 自体へ線を引けません。代表する箱の ID を経由しているので、境界そのものが接続点という意味は残りません。",
+    "ref": {
+      "org": "Microsoft",
+      "title": "Hub-spoke network topology in Azure",
+      "url": "https://learn.microsoft.com/en-us/azure/architecture/networking/architecture/hub-spoke",
+      "where": "Architecture 節のネットワーク図"
+    }
+  },
+  {
+    "id": "monitor",
+    "title": "計測・通知・可視化を分ける",
+    "category": "システム構成",
+    "task": "計測経路と通知・可視化を区画に分け、別の区画を経由しない経路を枠の外に迂回させる。",
+    "source": "figure structure \"計測・通知・可視化を分ける\"\n\nmonitor: row {\n  input: zone \"計測対象\" color=blue {\n    jobs: box \"常駐ジョブ\" color=blue\n    push: box \"Pushgateway\" color=blue\n  }\n  middle: zone \"監視と通知\" color=mint {\n    server: box \"Prometheus\" color=navy solid bold\n    alert: box \"Alertmanager\" color=mint\n  }\n  output: zone \"利用側\" color=amber {\n    dashboard: box \"Grafana\" color=amber\n    user: box \"通知先\" color=amber\n  }\n}\njobs -> server color=blue route=ortho\npush -> server color=blue route=ortho\nserver -> alert \"警報\" color=mint route=ortho\nserver -> dashboard color=amber route=ortho\nalert -> user color=amber route=ortho\njobs -> dashboard \"独自の直通経路\" color=purple dashed route=ortho\n\nrel jobs movesTo server \"計測値\"\nrel push movesTo server \"計測値\"\nrel server movesTo dashboard \"表示データ\"\nrel alert movesTo user \"通知\"",
+    "grade": "A",
+    "oldGrade": "B",
+    "before": "figure structure \"計測・通知・可視化を分ける\"\n\nmonitor: row {\n  input: stack \"計測対象\" {\n    jobs: box \"常駐ジョブ\" color=blue\n    push: box \"Pushgateway\" color=blue\n  }\n  middle: stack \"監視と通知\" {\n    server: box \"Prometheus\" color=navy solid bold\n    alert: box \"Alertmanager\" color=mint\n  }\n  output: stack \"利用側\" {\n    dashboard: box \"Grafana\" color=amber\n    user: box \"通知先\" color=amber\n  }\n}\njobs -> server color=blue\npush -> server color=blue\nserver -> alert \"警報\" color=mint\nserver -> dashboard color=amber\nalert -> user color=amber\njobs -> dashboard \"独自の直通経路\" color=purple dashed\n\nrel jobs movesTo server \"計測値\"\nrel push movesTo server \"計測値\"\nrel server movesTo dashboard \"表示データ\"\nrel alert movesTo user \"通知\"",
+    "note": "矢印はデータが渡る方向です。紫の破線は元の構成にない検証用の追加で、中央の区画を通らずに左から右へ配線できるか試しました。",
+    "limit": "他の枠を避ける経路は探索しますが、手動で置いた障害物に囲まれた場合や密集した構図では、すべての干渉を解消できません。",
+    "ref": {
+      "org": "Prometheus",
+      "title": "Overview",
+      "url": "https://prometheus.io/docs/introduction/overview/#architecture",
+      "where": "Architecture の全体図"
+    }
+  }
+]

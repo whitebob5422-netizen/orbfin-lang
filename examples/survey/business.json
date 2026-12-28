@@ -1,0 +1,146 @@
+[
+  {
+    "id": "inspection-board",
+    "title": "工程別のカンバン",
+    "category": "戦略・業務",
+    "task": "カードを3つの状態別に囲み、どの列に属するかを見出しと枠で示す。",
+    "source": "figure layout \"検査設備の準備作業を進み具合で分類する\"\n\nboard: row {\n  open: zone \"未着手\" color=blue {\n    test: box \"照明の比較\" color=blue\n    spec: box \"仕様書の更新\" color=blue\n  }\n  doing: zone \"進行中\" color=amber {\n    data: box \"画像の収集\" color=amber\n  }\n  done: zone \"完了\" color=mint {\n    setup: box \"カメラの固定\" color=mint\n    cable: box \"配線の確認\" color=mint\n  }\n}",
+    "grade": "A",
+    "before": "figure layout \"検査設備の準備作業を進み具合で分類する\"\n\nboard: row {\n  open: stack {\n    plan: box \"未着手\" color=blue solid bold\n    test: box \"照明の比較\" color=blue\n    spec: box \"仕様書の更新\" color=blue\n  }\n  doing: stack {\n    now: box \"進行中\" color=amber solid bold\n    data: box \"画像の収集\" color=amber\n  }\n  done: stack {\n    finished: box \"完了\" color=mint solid bold\n    setup: box \"カメラの固定\" color=mint\n    cable: box \"配線の確認\" color=mint\n  }\n}",
+    "oldGrade": "B",
+    "note": "原図の3つの状態に検査設備の仕事を当てはめました。v0.6では見出しと色で列を区別し、v0.7ではカードの所属を枠でも示せます。",
+    "limit": "カードの移動はコードで行います。仕掛かり件数に上限を設ける機能はありません。",
+    "ref": {
+      "org": "Atlassian",
+      "title": "What is a kanban board?",
+      "url": "https://www.atlassian.com/agile/kanban/boards",
+      "where": "物理的なカンバンの写真と、Optimizely が最初に設けた3列の説明"
+    }
+  },
+  {
+    "id": "inspection-swot",
+    "title": "検査内製化の SWOT 分析",
+    "category": "戦略・業務",
+    "task": "内部と外部、有利と不利という2軸で四つの要因を区別する。",
+    "source": "figure concept \"画像検査を内製化する場合の仮説を四つに分ける\"\n\noptions: matrix xLabel=\"有利　←　影響　→　不利\" yLabel=\"外部　←　要因　→　内部\" {\n  strength: cell \"強み\\n工程を熟知\" fill=#087E72\n  weakness: cell \"弱み\\n保守要員が不足\" fill=#FDE6CD\n  chance: cell \"機会\\n低価格カメラの普及\" fill=#D7F3EF\n  threat: cell \"脅威\\n部品の供給終了\" fill=#FFE7E9\n}",
+    "grade": "A",
+    "before": null,
+    "oldGrade": "A",
+    "note": "原図の四分類を matrix の4セルに割り当て、検査設備の内製化を題材にした仮の例を入れました。",
+    "limit": "各要因をどの象限に入れるかは書き手が決めます。",
+    "ref": {
+      "org": "OpenStax",
+      "title": "Principles of Marketing, 2.2 The Role of Marketing in the Strategic Planning Process",
+      "url": "https://openstax.org/books/principles-marketing/pages/2-2-the-role-of-marketing-in-the-strategic-planning-process",
+      "where": "Figure 2.8「Common SWOT Analysis Template」"
+    }
+  },
+  {
+    "id": "five-forces",
+    "title": "業界を取り巻く5つの力",
+    "category": "戦略・業務",
+    "task": "既存企業間の競争を中央に置き、上下左右から四つの圧力を矢印で示す。",
+    "source": "figure concept \"業界内の競争と、その周囲から働く四つの力\"\n\nforces: radial {\n  rivalry: box \"既存企業間の競争\" color=navy solid bold\n  substitute: box \"代替品の脅威\" color=amber\n  buyer: box \"買い手の交渉力\" color=mint\n  entrant: box \"新規参入の脅威\" color=amber\n  supplier: box \"売り手の交渉力\" color=mint\n}\nsubstitute -> rivalry route=direct color=amber\nbuyer -> rivalry route=direct color=mint\nentrant -> rivalry route=direct color=amber\nsupplier -> rivalry route=direct color=mint\n\nrel substitute pointsTo rivalry\nrel buyer pointsTo rivalry\nrel entrant pointsTo rivalry\nrel supplier pointsTo rivalry",
+    "grade": "A",
+    "before": null,
+    "oldGrade": "A",
+    "note": "中央と周囲は radial で固定し、矢印の向きを別に書きました。原図の左右の補助矢印を省きました。",
+    "limit": "矢印の太さに競争圧力の大きさは反映していません。",
+    "ref": {
+      "org": "Michael E. Porter / Harvard Business School",
+      "title": "Competition and Antitrust",
+      "url": "https://www.isc.hbs.edu/Documents/pdf/ABACompetitionandAntitrust011101.pdf#page=6",
+      "where": "PDF 6ページ「Five Forces Model」"
+    }
+  },
+  {
+    "id": "improvement-loop",
+    "title": "PDCA の反復",
+    "category": "戦略・業務",
+    "task": "四つの段階を円周に並べ、改善から計画に戻る流れを一周の円弧で示す。",
+    "source": "figure concept \"計画、実行、確認、改善を繰り返す\"\n\ncycle: orbit {\n  plan: circle \"P\\n計画\" color=navy solid bold\n  run: circle \"D\\n実行\" color=blue bold\n  check: circle \"C\\n確認\" color=amber bold\n  act: circle \"A\\n改善\" color=mint bold\n}\nplan -> run color=blue route=direct\nrun -> check color=amber route=direct\ncheck -> act color=mint route=direct\nact -> plan color=navy route=direct\n\nrel plan movesTo run\nrel run movesTo check\nrel check movesTo act\nrel act movesTo plan",
+    "grade": "B",
+    "before": null,
+    "oldGrade": "B",
+    "note": "orbit と4本の直線矢印で、反復する順序と戻り先を表しました。円周をたどる矢印は直線に置き換えています。",
+    "limit": "環状の太い矢印に沿ってラベルを並べるには、円弧状の図形と文字配置が必要です。",
+    "ref": {
+      "org": "ASQ",
+      "title": "What is the Plan-Do-Check-Act (PDCA) Cycle?",
+      "url": "https://asq.org/quality-resources/pdca-cycle",
+      "where": "Figure 1「Plan-do-check-act cycle」"
+    }
+  },
+  {
+    "id": "business-canvas",
+    "title": "ビジネスモデルの9区画",
+    "category": "戦略・業務",
+    "task": "上段を5列に分けて2列だけを上下に分割し、下段は左右2区画で全幅を埋める。",
+    "source": "figure layout \"画像検査サービスの事業モデルを9区画に分ける\"\n\ncanvas: stack {\n  model: row {\n    partner: box \"提携先\\n設備会社\" color=blue\n    work: stack {\n      key: box \"活動\\n検査開発\" color=blue\n      resource: box \"資源\\n検査画像\" color=blue\n    }\n    offer: box \"提供価値\\n見逃し低減\" color=navy solid bold\n    contact: stack {\n      relation: box \"顧客対応\\n定期支援\" color=mint\n      channel: box \"販路\\n直販\" color=mint\n    }\n    market: box \"顧客\\n部品工場\" color=mint\n  }\n  finance: compare {\n    cost: box \"費用　機器の仕入れと開発・保守の人件費\" color=gray\n    income: box \"収入　導入費と毎年の保守契約料\" color=amber\n  }\n}",
+    "grade": "B",
+    "before": null,
+    "oldGrade": "B",
+    "note": "区画の順序と分割を row、stack、compare で組み、検査サービスの仮説を入れました。費用と収入の幅は中身に応じて決まります。",
+    "limit": "上下段で共有できる列境界がありません。短い文に変えると下段が上段より狭くなることがあります。",
+    "ref": {
+      "org": "Alex Osterwalder / Strategyzer",
+      "title": "What is a business model?",
+      "url": "https://www.strategyzer.com/library/what-is-a-business-model",
+      "where": "冒頭の Business Model Canvas 図と9項目の説明"
+    }
+  },
+  {
+    "id": "porter-value",
+    "title": "製造業のバリューチェーン",
+    "category": "戦略・業務",
+    "task": "支援活動4本と主活動5区画を別々の枠でまとめ、両方が生む利益を右端に示す。",
+    "source": "figure concept \"支援活動と主活動が利益を生む\"\n\nvalue: row {\n  activities: stack {\n    support: zone \"支援活動\" color=blue {\n      admin: box \"全社管理\" color=blue\n      hr: box \"人材育成\" color=blue\n      tech: box \"技術開発\" color=blue\n      supply: box \"調達\" color=blue\n    }\n    primary: zone \"主活動\" layout=row color=mint {\n      arrival: box \"購買物流\" color=mint\n      make: box \"製造\" color=mint\n      ship: box \"出荷物流\" color=mint\n      sell: box \"販売\" color=mint\n      service: box \"サービス\" color=mint\n    }\n  }\n  margin: chevron \"利益\" color=navy solid bold\n}",
+    "grade": "A",
+    "before": "figure concept \"支援活動と主活動が利益を生む\"\n\nvalue: row {\n  activities: stack {\n    top: text \"支援活動\" ink=blue bold\n    admin: box \"全社管理\" color=blue\n    hr: box \"人材育成\" color=blue\n    tech: box \"技術開発\" color=blue\n    supply: box \"調達\" color=blue\n    bottom: text \"主活動\" ink=mint bold\n    primary: row {\n      arrival: box \"購買物流\" color=mint\n      make: box \"製造\" color=mint\n      ship: box \"出荷物流\" color=mint\n      sell: box \"販売\" color=mint\n      service: box \"サービス\" color=mint\n    }\n  }\n  margin: chevron \"利益\" color=navy solid bold\n}",
+    "oldGrade": "B",
+    "note": "v0.6で見出しだけを置いた2群を、v0.7では zone で囲みます。利益の帯は一つの山形にしました。",
+    "limit": "上下の区画を貫く補助線や利益の帯に沿った斜めの文字は省略しています。",
+    "ref": {
+      "org": "MIT OpenCourseWare",
+      "title": "DMK International (2) – Customer Segmentation and Customer Value Proposition",
+      "url": "https://ocw.mit.edu/courses/15-904-strategic-management-ii-fall-2005/79babe0b6b5c50206a0bda471c518244_dm_csstd_dmk2_2b.pdf#page=19",
+      "where": "PDF 19ページ「The Value Chain」の Porter モデル"
+    }
+  },
+  {
+    "id": "iron-fishbone",
+    "title": "異物混入の特性要因図",
+    "category": "戦略・業務",
+    "task": "水平の幹に斜めの大骨を合流させ、骨の途中に原因候補を小骨としてつなぐ。",
+    "source": "figure concept \"鉄分混入の原因候補。直線の接続位置は手動で決める\"\n\nissue: box \"鉄分の混入\" at=[625,170] color=navy solid bold\nroot: pin at=[25,170] size=10 color=navy\nj1: pin at=[195,170] size=10 color=navy\nj2: pin at=[440,170] size=10 color=navy\n\nmachine: box \"機械\" at=[125,40] color=blue bold\nmethod: box \"方法\" at=[370,40] color=blue bold\npeople: box \"人\" at=[125,300] color=mint bold\nmeasure: box \"測定\" at=[370,300] color=mint bold\nfork: pin at=[160,105] size=9 color=blue\npart: text \"ポンプの材質\" at=[65,105] ink=blue\n\nroot -- j1 route=direct color=navy\nj1 -- j2 route=direct color=navy\nj2 -> issue route=direct color=navy\nmachine -- fork route=direct color=blue\nfork -- j1 route=direct color=blue\npart -- fork route=direct color=blue\nmethod -- j2 route=direct color=blue\npeople -- j1 route=direct color=mint\nmeasure -- j2 route=direct color=mint\n\nrel root pointsTo j1\nrel j1 pointsTo j2\nrel j2 pointsTo issue\nrel machine pointsTo fork\nrel fork pointsTo j1\nrel part pointsTo fork\nrel method pointsTo j2\nrel people pointsTo j1\nrel measure pointsTo j2\nrel part partOf machine",
+    "grade": "C",
+    "before": null,
+    "oldGrade": "C",
+    "note": "製品への鉄分混入を分析する例から4分類と小骨を一つ選びました。合流点を pin として明示し、幹と斜線を分割してつないでいます。",
+    "limit": "線の途中を直接指定して別の線を接続できません。小骨を増やすたびに分岐点とラベルの位置を調整します。",
+    "ref": {
+      "org": "ASQ",
+      "title": "What is a Fishbone Diagram? Ishikawa Cause & Effect Diagram",
+      "url": "https://asq.org/quality-resources/fishbone",
+      "where": "Fishbone Diagram Example—Complex の鉄分混入例と、上部の作図手順"
+    }
+  },
+  {
+    "id": "buyer-journey",
+    "title": "顧客の行動と感情の変化",
+    "category": "戦略・業務",
+    "task": "行動と担当を段階ごとにそろえ、時間に沿って上下する感情曲線を自動で引く。",
+    "source": "figure concept \"部分図。検査装置を選ぶ担当者の行動と感情を各列に置く\"\n\nsteps: stack {\n  persona: box \"生産技術担当 ｜ 新しい外観検査を導入したい\" color=navy solid bold\n  phases: grid cols=3 {\n    search: box \"調査\" color=blue bold\n    tryout: box \"検証\" color=blue bold\n    order: box \"採用\" color=blue bold\n    first: box \"候補を探す\"\n    second: box \"試料で比較\"\n    third: box \"設備を発注\"\n    hope: box \"期待\" color=mint\n    worry: box \"見逃しが不安\" color=amber\n    relief: box \"合格して安心\" color=mint\n    sales: text \"営業が案内\"\n    lab: text \"技術が調整\"\n    care: text \"保守が研修\"\n  }\n}",
+    "grade": "D",
+    "before": null,
+    "oldGrade": "D",
+    "note": "原図の3段階のひな型を、検査装置を導入する仮の事例に適用しました。行動、感情の言葉、担当は並びますが、感情の上下を示す曲線はありません。",
+    "limit": "感情値を座標に変換して曲線を生成する機能が必要です。静止図なら別のグラフを画像として挿入できます。",
+    "ref": {
+      "org": "Nielsen Norman Group",
+      "title": "Journey Mapping 101",
+      "url": "https://www.nngroup.com/articles/journey-mapping-101/",
+      "where": "Definition: Journey Map 節の3段階のひな型と感情曲線"
+    }
+  }
+]

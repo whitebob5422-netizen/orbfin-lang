@@ -1,0 +1,191 @@
+figure slide "Orbfin は、図形、配置、概念を組み合わせて図とスライドを書く言語。表紙の三層は各段階を表す。"
+slide 16:9 background=#0C2537
+
+title: text "Orbfin" at=[56,211] align=left font=112 ink=white bold
+tag: text "図の意味をコードに残す作図言語" at=[62,307] align=left font=27 ink=#D8F7F1 bold
+version: text "LANGUAGE   0.8.0" at=[65,446] font=16 ink=#77ECD2 mono align=left
+
+base: polygon at=[709,363] size=[372,206] fill=#4278E0 flat alt="図形"
+  points=[[0,50],[50,0],[100,50],[50,100]]
+middle: polygon at=[709,267] size=[372,206] fill=#2DC6B0 tint=86 flat alt="配置"
+  points=[[0,50],[50,0],[100,50],[50,100]]
+top: polygon at=[709,171] size=[372,206] fill=#99F7DC tint=89 flat alt="概念"
+  points=[[0,50],[50,0],[100,50],[50,100]]
+aperture: polygon at=[709,171] size=[115,64] fill=#0C2537 flat decorative
+  points=[[0,50],[50,0],[100,50],[50,100]]
+
+---
+
+figure comparison "同じ二つの項目を横に並べても、比較の意図を宣言するのは compare の例だけ。"
+slide 16:9 background=#F7FAFC
+
+section: text "配置と意味" at=[52,46] align=left font=16 ink=#087E72 bold
+title: text "横に並んだ二つの項目は、比較対象？" at=[50,100] align=left font=34 ink=#102F45 bold
+
+list: row at=[250,212] size=[394,78] {
+  manual: box "手動撮影" color=blue bold font=21
+  auto: box "自動撮影" color=mint bold font=21
+}
+modes: compare at=[710,212] size=[394,78] {
+  hand: box "手動撮影" color=blue bold font=21
+  sensor: box "自動撮影" color=mint bold font=21
+}
+leftCode: text "row" at=[250,300] mono font=26 ink=#305886 bold
+rightCode: text "compare" at=[710,300] mono font=26 ink=#087E72 bold
+leftLabel: text "二つの撮影方法を横に並べる" at=[250,345] font=20 ink=#244258
+rightLabel: text "二つの撮影方法を比較する" at=[710,345] font=20 ink=#244258
+conclusion: text "compare と書くと、どの項目同士を比べるのかがコードに残ります。" at=[480,451] font=21 ink=#102F45 bold
+rel leftLabel labels list
+rel rightLabel labels modes
+
+---
+
+figure layout "第1段階は図形。六角形に枠線とハイライトを加え、検査対象を示す。"
+slide 16:9 background=#F7FAFC
+
+section: text "01   /   図形" at=[52,46] align=left font=16 ink=#087E72 bold
+title: text "多角形の辺の数や枠線を指定する" at=[50,100] align=left font=34 ink=#102F45 bold
+
+target: polygon "検査対象" at=[705,288] size=[273,273] sides=6
+  font=26 fill=#DBF5F1 border=#087E72 stroke=5 highlight=#FFE38C bold
+snippet: code of=target at=[54,282] font=18 ink=#153F61
+note: text "sides を 6 から 8 に変えると、同じ配色の八角形になります。" at=[52,473] align=left font=20 ink=#30546A
+
+---
+
+figure layout "第2段階は配置。幅を固定した row に検査項目を追加すると、各項目の幅を再計算する。"
+slide 16:9 background=#FFFFFF
+
+section: text "02   /   配置" at=[52,46] align=left font=16 ink=#087E72 bold
+title: text "項目を追加しても、列の幅は自動で揃う" at=[50,100] align=left font=34 ink=#102F45 bold
+
+pair: row at=[680,209] size=[460,75] {
+  a: box "キズ" color=mint bold
+  b: box "汚れ" color=mint bold
+}
+trio: row at=[680,357] size=[460,75] {
+  c: box "キズ" color=mint bold
+  d: box "汚れ" color=mint bold
+  e: box "欠け" color=blue bold
+}
+pairCode: code of=pair at=[52,209] font=16 ink=#153F61
+trioCode: code of=trio at=[52,357] font=16 ink=#153F61
+note: text "横並びは row、縦並びは stack、複数行にわたる整列は grid で指定します。" at=[52,472] align=left font=19 ink=#30546A
+rel pair changesTo trio "検査項目に欠けを追加"
+
+---
+
+figure concept "第3段階は概念。目視検査と画像検査の両方でキズを調べる例。"
+slide 16:9 background=#F7FAFC
+
+section: text "03   /   概念" at=[52,46] align=left font=16 ink=#087E72 bold
+title: text "二つの検査に共通する項目をベン図で示す" at=[50,100] align=left font=33 ink=#102F45 bold
+
+checks: venn in=right {
+  human: set "目視検査"
+  camera: set "画像検査"
+  scratch: intersection "キズ"
+}
+snippet: code of=checks at=[52,290] font=18 ink=#153F61
+note: text "キズを intersection に指定すると、両方の検査との関係が構造データに残ります。" at=[52,474] align=left font=18 ink=#30546A
+
+---
+
+figure annotation "カメラの取付ブラケットにある二つの固定ねじのうち、上側を確認する。"
+slide 16:9 background=#0C2537
+
+section: text "画像と注釈" at=[52,46] align=left font=16 ink=#77ECD2 bold
+title: text "写真で囲んだ部分を、そのまま拡大する" at=[50,98] align=left font=33 ink=white bold
+photo: image src="camera" at=[310,316] size=[516,344] radius=6
+  alt="工業用カメラの右側に銀色のブラケットがあり、固定ねじが縦に二つ並ぶ。"
+screw: focus ref=photo at=[74.5%,48%] size=[14%,21%] radius=5
+  border=#FFE38C stroke=4 dim=34 alt="ブラケット上側の固定ねじ"
+detail: zoom from=screw at=[760,259] size=205 border=#FFE38C stroke=3 round
+caption: text "上側の固定ねじ" at=[760,403] font=24 ink=#FFE38C bold
+link: text "detail: zoom from=screw" at=[760,452] font=18 mono ink=#D8F7F1
+credit: text "説明用の生成画像" at=[52,512] font=13 align=left ink=#A9C5D6
+screw -- detail color=#FFE38C stroke=3
+rel caption labels screw
+
+---
+
+figure comparison "写真から切り出した上側と下側の固定ねじを比較する。各列に拡大画像とラベルをまとめる。"
+slide 16:9 background=#F7FAFC
+
+section: text "図形・配置・概念の組み合わせ" at=[52,46] align=left font=16 ink=#087E72 bold
+title: text "一枚の写真から、上下のねじを比較する" at=[50,100] align=left font=33 ink=#102F45 bold
+photo: image src="camera" at=[246,285] size=[388,259] radius=6 alt="カメラの右側面に二つの固定ねじがある。"
+upper: focus ref=photo at=[74.5%,48%] size=[11%,16.5%] border=#FFE38C stroke=3 dim=0 alt="上側の固定ねじ"
+lower: focus ref=photo at=[74.5%,63.5%] size=[11%,16.5%] border=#5EE0C0 stroke=3 dim=0 alt="下側の固定ねじ"
+
+screws: compare at=[696,286] size=[420,236] gap=32 {
+  first: stack weights=[5,1] gap=12 {
+    topView: zoom from=upper round
+      size=181 border=#E8A22A
+    topLabel: text "上側" font=20 bold
+  }
+  second: stack weights=[5,1] gap=12 {
+    bottomView: zoom from=lower round
+      size=181 border=#087E72
+    bottomLabel: text "下側" font=20 bold
+  }
+}
+rel topLabel labels upper
+rel bottomLabel labels lower
+note: text "compare で左右を比較し、各列では stack で拡大画像とラベルを縦に並べます。" at=[52,470] align=left font=19 ink=#30546A
+
+---
+
+figure structure "画像を見られないAIにも、著者の説明と参照関係を渡せる。画像の真偽やねじの状態は検証できない。"
+slide 16:9 background=#FFFFFF
+
+section: text "構造データ" at=[52,46] align=left font=16 ink=#087E72 bold
+title: text "画像を見られないAIに、どこまで伝わるか" at=[50,100] align=left font=33 ink=#102F45 bold
+left: text "前のページのコード（抜粋）" at=[54,172] align=left font=18 ink=#087E72 bold
+right: text "コードからわかること" at=[502,172] align=left font=18 ink=#087E72 bold
+
+keys: stack at=[252,298] size=[396,175] gap=14 {
+  a: text "upper: focus ref=photo" align=left font=18 mono ink=#153F61
+  b: text "topView: zoom from=upper" align=left font=18 mono ink=#153F61
+  c: text "topLabel: text \"上側\"\nrel topLabel labels upper" align=left font=18 mono ink=#153F61
+}
+values: stack at=[703,298] size=[402,175] gap=14 {
+  d: text "写真の一部を枠で囲んでいる。" align=left font=20 ink=#102F45
+  e: text "その枠の中を拡大している。" align=left font=20 ink=#102F45
+  f: text "「上側」というラベルが枠を指す。" align=left font=20 ink=#102F45
+}
+note: text "ねじが緩んでいるかどうかは、このコードだけでは判断できません。" at=[52,462] align=left font=21 ink=#102F45 bold
+rel d labels a
+rel e labels b
+rel f labels c
+
+---
+
+figure structure "Orbfin はJavaScriptから呼び出せる。表示用のSVGと、読み取り用の構造データを同じソースから生成できる。"
+slide 16:9 background=#F7FAFC
+
+section: text "アプリへの組み込み" at=[52,46] align=left font=16 ink=#087E72 bold
+title: text "一つの定義から、図と構造データを作る" at=[50,100] align=left font=33 ink=#102F45 bold
+
+sample: text "import Orbfin from './dist/orbfin.mjs'\n\nconst svg = Orbfin.render(page, assets)\nconst data = Orbfin.describe(page, assets)" at=[52,254] align=left font=19 ink=#153F61 mono
+result: venn at=[714,256] size=[350,240] {
+  visible: set "SVG"
+  semantic: set "JSON"
+  shared: intersection "同じID"
+}
+body: text "SVG の図形と JSON の項目は、同じ ID で対応づけられます。" at=[52,413] font=21 align=left ink=#102F45 bold
+note: text "編集画面で図形を選ぶと、対応する説明を取り出す、といった機能に使えます。" at=[52,463] font=18 align=left ink=#30546A
+
+---
+
+figure slide "このスライドの図形を変更すると、図とコード例の両方が同じ定義から更新される。"
+slide 16:9 background=#0C2537
+
+section: text "Orbfin   /   0.8.0" at=[52,46] align=left font=15 mono ink=#77ECD2 bold
+title: text "この資料も、すべて Orbfin で書いています" at=[50,102] align=left font=33 ink=white bold
+
+mark: polygon at=[706,271] size=[240,240] sides=6 fill=#77ECD2 flat
+source: code of=mark at=[54,254] font=18 ink=#DAF9F1
+explain: text "source: code of=mark" at=[54,356] align=left font=19 mono ink=#77ECD2
+how: text "HTML版で「コード」を開き、mark の sides=6 を sides=8 に変えてみてください。" at=[52,448] align=left font=19 ink=white
+effect: text "右の図形も、左のコード例も、同時に変わります。" at=[52,484] align=left font=19 ink=#C7E6EB

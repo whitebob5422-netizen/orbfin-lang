@@ -1,0 +1,318 @@
+figure structure "画像処理基盤と周辺機器の接続"
+
+system: radial {
+  core: circle "画像処理\n基盤" color=navy solid bold
+  camera: box "カメラ" color=mint bold
+  light: box "照明制御" color=mint bold
+  plc: box "PLC" color=amber bold
+  robot: box "ロボット" color=amber bold
+  log: cylinder "検査履歴" color=blue bold
+  ui: box "操作画面" color=blue bold
+}
+
+---
+
+figure concept "季節ごとに色分けした八節"
+
+year: orbit {
+  spring: circle "立春" color=mint solid
+  march: circle "春分" color=mint
+  summer: circle "立夏" color=blue solid
+  june: circle "夏至" color=blue
+  autumn: circle "立秋" color=amber solid
+  september: circle "秋分" color=amber
+  winter: circle "立冬" color=navy solid
+  december: circle "冬至" color=navy
+}
+
+---
+
+figure report "良品、線傷、欠けの識別"
+
+tray: cluster {
+  a: circle "01\n良品" color=mint
+  b: circle "02\n線傷" color=amber
+  c: circle "03\n良品" color=mint
+  d: circle "04\n欠け" color=red solid
+  e: circle "05\n良品" color=mint
+  f: circle "06\n良品" color=mint
+  g: circle "07\n線傷" color=amber
+}
+
+---
+
+figure layout "形と色で区別する三つの判定"
+
+legend: row {
+  pass: circle "合格" color=mint solid bold
+  hold: polygon "保留" sides=6 color=amber bold
+  reject: octagon "不合格" color=red solid bold
+}
+
+---
+
+figure structure "分析機能の依存関係"
+
+analytics: stack {
+  view: box "ダッシュボード" color=blue bold
+  model: trapezoid "集計モデル" color=mint bold
+  db: cylinder "実績データ" color=navy solid bold
+}
+rel view requires model
+rel model requires db
+
+---
+
+figure report "空きは01、04、05の三つ"
+
+lockers: grid cols=3 {
+  a: box "01\n空き" color=mint solid
+  b: box "02\n使用中" color=gray
+  c: box "03\n使用中" color=gray
+  d: box "04\n空き" color=mint solid
+  e: box "05\n空き" color=mint solid
+  f: box "06\n点検中" color=amber
+}
+
+---
+
+figure layout "出張用の書類、仕事道具、日用品"
+
+luggage: wrap {
+  passport: box "パスポート" color=navy solid
+  flight: box "航空券" color=navy solid
+  hotel: box "宿泊予約票" color=navy solid
+  laptop: box "PC" color=blue
+  charger: box "充電器" color=blue
+  plug: box "変換プラグ" color=blue
+  cards: box "名刺" color=blue
+  coat: box "上着" color=mint
+  brush: box "歯ブラシ" color=mint
+  umbrella: box "折りたたみ傘" color=mint
+}
+
+---
+
+figure concept "開発と営業の共通出社日"
+
+office: venn {
+  dev: set "開発の\n出社日"
+  sales: set "営業の\n出社日"
+  both: intersection "水曜"
+}
+
+---
+
+figure comparison "工数と効果で評価した改善案"
+
+ideas: matrix xLabel="工数 →" yLabel="効果 →" {
+  history: cell "検索履歴を残す" fill=#087E72
+  sync: cell "端末間で同期する"
+  icon: cell "アイコンを変える"
+  theme: cell "テーマを自作する"
+}
+
+---
+
+figure concept "単体テストを重視する構成例"
+
+tests: pyramid {
+  endToEnd: tier "E2E"
+  integration: tier "結合テスト"
+  unit: tier "単体テスト"
+}
+
+---
+
+figure comparison "画像の保存先と閲覧方法"
+
+storage: compare {
+  local: stack {
+    disk: cylinder "端末内" color=navy solid bold
+    offline: text "現場でオフライン閲覧"
+  }
+  shared: stack {
+    server: cloud "クラウド" color=mint bold
+    online: text "複数の拠点から閲覧"
+  }
+}
+
+---
+
+figure structure "工場、組立ライン、検査設備、カメラの包含関係"
+
+factory: rings {
+  site: layer "工場"
+  line: layer "組立ライン"
+  station: layer "検査設備"
+  unit: layer "カメラ"
+}
+
+---
+
+figure concept "部品の調達先を三つの条件で絞り込む"
+
+suppliers: funnel {
+  pool: stage "候補企業"
+  quality: stage "要求品質を満たす"
+  volume: stage "必要数を供給できる"
+  due: stage "納期に間に合う"
+}
+
+---
+
+figure annotation "右側のリングの線傷を拡大する"
+inspection: annotate {
+  rings: image src="parts"
+    alt="左右に並べた二つの金属リング"
+  mark: detail "右上の線傷" region=ne
+}
+
+---
+
+figure annotation "レンズ側と取付金具側の構造を確認する"
+assembly: annotate {
+  body: image src="camera"
+    alt="銀色の金具に固定した工業用カメラ"
+  lens: detail "レンズ側" region=left
+  mount: detail "取付金具側" region=right
+}
+
+---
+
+figure annotation "右上のケーブル接続部と右中央の固定ねじを確認する"
+points: annotate {
+  body: image src="camera"
+    alt="青いケーブルがつながる工業用カメラ"
+  base: detail "側面の固定ねじ" region=e
+  port: detail "ケーブル接続部" region=ne
+}
+
+---
+
+figure annotation "撮影画像に対象設備の名称を表示"
+
+frame: overlay {
+  photo: image src="camera"
+    alt="金具で固定した工業用カメラ"
+  tag: box "検査機 A" anchor=sw
+    fill=#123752 ink=white flat bold
+}
+rel tag labels photo
+
+---
+
+figure comparison "職能別から製品別に移る案"
+
+teams: compare {
+  before: stack {
+    old: text "現在　職能別" bold
+    departments: row {
+      dev: box "開発部" color=blue
+      sales: box "営業部" color=amber
+    }
+  }
+  after: stack {
+    plan: text "提案　製品別" bold
+    products: row {
+      alpha: hexagon "製品Ａ\n開発＋営業" color=mint
+      beta: hexagon "製品Ｂ\n開発＋営業" color=mint
+    }
+  }
+}
+
+---
+
+figure annotation "再検査する部品はB2"
+
+inspection: stack {
+  parts: grid cols=2 {
+    a: circle "A1" color=mint
+    b: circle "A2" color=mint
+    c: circle "B1" color=mint
+    d: circle "B2" color=amber bold
+    e: circle "C1" color=mint
+    f: circle "C2" color=mint
+  }
+  key: row {
+    ok: text "合格" ink=mint bold
+    check: text "再検査" highlight=#FFE6A8 bold
+  }
+}
+rel check labels d
+
+---
+
+figure layout "識別マークとその定義"
+
+guide: row {
+  mark: polygon "検査済" sides=8 color=mint solid bold
+  listing: stack {
+    heading: text "マークの定義" bold
+    snippet: code of=mark ink=navy
+  }
+}
+
+---
+
+figure comparison "機構チームと制御チームの担当分野を比較"
+
+teams: compare {
+  mech: radial {
+    first: circle "機構" color=blue solid bold
+    model: box "設計" color=blue
+    fit: box "組付け" color=blue
+    part: box "部品調達" color=blue
+  }
+  ctrl: radial {
+    second: circle "制御" color=mint solid bold
+    logic: box "PLC" color=mint
+    display: box "操作画面" color=mint
+    tune: box "立ち上げ" color=mint
+  }
+}
+
+---
+
+figure comparison "試作段階と量産段階の担当と検査方法を比べる"
+
+phase: compare {
+  prototype: box "試作" color=navy solid bold
+  line: box "量産" color=mint solid bold
+}
+owner: compare {
+  engineer: box "開発担当" color=navy
+  operator: box "製造担当" color=mint
+}
+test: compare {
+  samples: box "抜き取り検査" color=navy
+  every: box "全数検査" color=mint
+}
+
+---
+
+figure concept "設計と検証の両方で製品の完成度を高める"
+
+skills: row {
+  design: box "設計" color=blue bold
+  add: text "＋" bold
+  test: box "検証" color=mint bold
+  equal: text "＝" bold
+  outcome: box "製品の完成度" color=navy solid bold
+}
+
+---
+
+figure layout "開発中の機能を利用者別に整理"
+
+features: stack {
+  label: text "利用者別の機能" bold
+  roles: grid cols=3 {
+    author: box "作成者" color=navy solid bold
+    user: box "閲覧者" color=mint solid bold
+    admin: box "管理者" color=blue solid bold
+    edit: box "資料を編集" color=navy
+    read: box "図を拡大" color=mint
+    manage: box "権限を設定" color=blue
+  }
+}

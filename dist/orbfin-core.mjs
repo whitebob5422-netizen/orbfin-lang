@@ -1,0 +1,3235 @@
+const OrbfinCore=/* Orbfin 0.10.0 | MIT License */
+(()=>{
+'use strict';
+// Keep automatic breaks out of authored text. Layout and rendering share
+// the same metrics, without requiring installed fonts or a browser.
+function paragraphInfo(text,fs,options={}){
+  const {wrap,leading=1.35,rich=false,bold=false,mono=false}=options;
+  if(typeof text!=='string'||!Number.isFinite(fs)||fs<=0)throw Error('Invalid paragraph text or font.');
+  if(wrap!==undefined&&(!Number.isFinite(wrap)||wrap<=0||wrap>100000))
+    throw Error('Use a positive wrap width up to 100000.');
+  if(!Number.isFinite(leading)||leading<.8||leading>4)throw Error('Use leading between 0.8 and 4.');
+  if(typeof rich!=='boolean')throw Error('rich must be a boolean.');
+
+  // Brackets are inert unless explicitly enabled with rich. No HTML, CSS,
+  // URLs or arbitrary attributes can be passed to the renderer.
+  const parts=[];
+  const unescape=s=>s.replace(/\\([\\[\]])/gu,'$1');
+  if(!rich)parts.push({text});
+  else{
+    const token=/\\[\\[\]]|\[((?:\\[\s\S]|[^\\[\]])*)\]\(/gu;
+    let offset=0,m;
+    while((m=token.exec(text))){
+      if(m[1]===undefined)continue;
+      const close=text.indexOf(')',token.lastIndex);
+      if(close<0)throw Error('Close the inline style list with ).');
+      if(m.index>offset)parts.push({text:unescape(text.slice(offset,m.index))});
+      const part={text:unescape(m[1])};
+      for(const name of text.slice(token.lastIndex,close).split(',').map(v=>v.trim())){
+        if(name==='bold'||name==='mono'){
+          if(part[name])throw Error('Repeated inline style '+name+'.');
+          part[name]=true;
+        }else if(Core.color(name)&&!part.ink)part.ink=name;
+        else throw Error('Use one color, bold and/or mono in [text](style).');
+      }
+      parts.push(part);
+      token.lastIndex=offset=close+1;
+    }
+    if(offset<text.length)parts.push({text:unescape(text.slice(offset))});
+  }
+
+  // Use em advances consistent across CLI and browser. Ordinary Japanese
+  // characters occupy one em, with a conservative allowance for Latin glyphs.
+  function advance(ch,style){
+    if(ch.codePointAt(0)>127)return 1;
+    if(mono||style.mono)return .61;
+    const w=/[MW@%]/.test(ch) ? 1.04 : /[wm&#]/.test(ch) ? .96 : /[A-Z]/.test(ch) ? .78 :
+      /[ijlI.,:;'!| ]/.test(ch) ? .36 : /[frt()[\]/-]/.test(ch) ? .49 : .66;
+    return (bold||style.bold)?w*1.08:w;
+  }
+  const noStart=/^[、。，．？！：；…ーぁぃぅぇぉっゃゅょゎゕゖァィゥェォッャュョヮヵヶ々・」』）］｝〉》】〕〗〙〛’”»),.!?:;\]}]/u;
+  const noEnd=/^[「『（［｛〈《【〔〖〘〚‘“«([{]/u;
+  const word=/^[A-Za-z0-9_.:/-]/;
+  const lines=[], widths=[];
+  function emit(chars,start,end){
+    const spans=[];
+    let width=0,previous;
+    for(let i=start;i<end;i++){
+      const {ch,style,w}=chars[i];
+      width+=w;
+      if(previous!==style){spans.push({...style,text:''});previous=style}
+      spans.at(-1).text+=ch;
+    }
+    lines.push(spans);widths.push(width);
+  }
+  function flow(chars){
+    if(wrap===undefined||!chars.length){emit(chars,0,chars.length);return}
+    // Prefer a word boundary. If a single word is wider than a line, split
+    // between graphemes. Do not strand an opening bracket or leading comma.
+    let start=0;
+    while(start<chars.length){
+      let i=start,width=0,soft=start,hard=start;
+      while(i<chars.length && (i===start||width+chars[i].w<=wrap+1e-7)){
+        width+=chars[i++].w;
+        if(i===chars.length)break;
+        const a=chars[i-1].ch,b=chars[i].ch;
+        if(noEnd.test(a)||noStart.test(b))continue;
+        hard=i;
+        if(!(word.test(a)&&word.test(b)))soft=i;
+      }
+      if(i===chars.length){emit(chars,start,i);break}
+      const end=soft>start?soft:hard>start?hard:i;
+      let visible=end;
+      while(visible>start&&chars[visible-1].ch===' ')visible--;
+      if(visible>start)emit(chars,start,visible);
+      start=end;
+      while(chars[start]?.ch===' ')start++;
+      if(start===chars.length&&visible===0)emit(chars,0,0);
+    }
+  }
+  // Keep base characters with combining marks, flags, variation selectors
+  // and emoji joined by ZWJ. Explicit newlines always produce a fresh row.
+  let chars=[];
+  for(const style of parts){
+    const clusters=style.text.match(/\n|\p{Regional_Indicator}{2}|[^\n](?:\p{M}|\p{Emoji_Modifier}|\u200d[^\n])*/gu)||[];
+    for(const ch of clusters){
+      if(ch==='\n'){flow(chars);chars=[]}
+      else chars.push({ch,style,w:advance(ch,style)*fs});
+    }
+  }
+  flow(chars);
+  return {lines,widths,plain:parts.map(p=>p.text).join(''),
+    display:lines.map(row=>row.map(p=>p.text).join('')).join('\n'),
+    w:Math.max(...widths),h:lines.length*fs*leading};
+}
+
+// Flat Orbfin model, text reader, placement and SVG renderer.
+const Core = (() => {
+  'use strict';
+  // Light fill, contour / solid fill, text.
+const palette = {
+  blue:   ['#e2edff','#386fd9','#1c4a9a'],
+  navy:   ['#dfe6f1','#203855','#1b324e'],
+  mint:   ['#d8f5ef','#118476','#096559'],
+  amber:  ['#fff1cf','#d88b16','#915006'],
+  red:    ['#ffebe6','#e45142','#b72e22'],
+  purple: ['#ede8ff','#7853d3','#5837a8'],
+  gray:   ['#f1f4f8','#8b9aae','#465872'],
+  yellow: ['#fff7bb','#ffdf50','#654600'],
+  pink:   ['#fee2f4','#ed70b5','#9e2266'],
+  black:  ['#222222','#111111','#111111'],
+  white:  ['#ffffff','#ffffff','#162943']
+};
+
+  const anchors = {c:[0,0],n:[0,-1],ne:[1,-1],e:[1,0],se:[1,1],s:[0,1],sw:[-1,1],w:[-1,0],nw:[-1,-1]};
+  const dirs = {left:[-1,0],right:[1,0],above:[0,-1],below:[0,1]};
+  const extraTypes = ['triangle','pentagon','hexagon','octagon','polygon','trapezoid','parallelogram','arrow','doubleArrow','corner','star','burst','cross','heart','lightning','cloud','callout','cylinder','ring','flag'];
+  function extraShape(s) {
+    // Template points use a 0–100 local coordinate system. Convert the points,
+    // rather than scaling the SVG element, to retain a uniform stroke width.
+    const num = x => Math.round(x*1000)/1000;
+    const xy = (x,y) => num((x-50)*s.w/100)+','+num((y-50)*s.h/100);
+    const poly = pts => '<polygon points="'+pts.map(([x,y])=>xy(x,y)).join(' ')+'"/>';
+    const d = data => data.replace(/(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/g,(_,x,y)=>xy(+x,+y));
+    const path = data => '<path d="'+d(data)+'"/>';
+    function radial(n,inner=0,angle=-Math.PI/2) {
+      n=Math.max(3,Math.min(360,Math.trunc(n)||6));
+      const count=inner?n*2:n;
+      const points=Array.from({length:count},(_,i)=>{
+        const a=angle+2*Math.PI*i/count, r=inner&&i%2?inner:1;
+        return [r*Math.cos(a), r*Math.sin(a)];
+      });
+      const xs=points.map(p=>p[0]),ys=points.map(p=>p[1]);
+      const l=Math.min(...xs),t=Math.min(...ys),w=Math.max(...xs)-l,h=Math.max(...ys)-t;
+      // Equal width and height request a regular polygon. Non-square frames stretch it.
+      if (!inner && s.w===s.h) {
+        const k=100/Math.max(w,h);
+        return poly(points.map(([x,y])=>[50+(x-l-w/2)*k,50+(y-t-h/2)*k]));
+      }
+      return poly(points.map(([x,y])=>[(x-l)*100/w,(y-t)*100/h]));
+    }
+    switch(s.type) {
+      case 'triangle': return poly([[50,0],[100,100],[0,100]]);
+      case 'pentagon': return radial(5);
+      case 'hexagon': return radial(6,0,0);
+      case 'octagon': return radial(8,0,Math.PI/8);
+      case 'polygon': return s.points?.length>=3?poly(s.points):radial(s.sides||6);
+      case 'trapezoid': return poly([[20,0],[80,0],[100,100],[0,100]]);
+      case 'parallelogram': return poly([[22,0],[100,0],[78,100],[0,100]]);
+      case 'arrow': return poly([[0,26],[64,26],[64,0],[100,50],[64,100],[64,74],[0,74]]);
+      case 'doubleArrow': return poly([[0,50],[26,0],[26,26],[74,26],[74,0],[100,50],[74,100],[74,74],[26,74],[26,100]]);
+      case 'corner': return poly([[0,0],[32,0],[32,68],[100,68],[100,100],[0,100]]);
+      case 'star': return radial(s.sides||5,0.45);
+      case 'burst': return radial(s.sides||12,0.72);
+      case 'cross': return poly([[34,0],[66,0],[66,34],[100,34],[100,66],[66,66],[66,100],[34,100],[34,66],[0,66],[0,34],[34,34]]);
+      case 'heart': return path('M50,100 C40,90 0,61 0,31 C0,12 11,0 27,0 C39,0 46,8 50,17 C54,8 61,0 73,0 C89,0 100,12 100,31 C100,61 60,90 50,100 Z');
+      case 'lightning': return poly([[42,0],[96,0],[59,39],[100,39],[20,100],[40,57],[0,57]]);
+      case 'cloud': return path('M22,100 C8,100 0,89 0,72 C0,57 5,46 15,42 C15,24 25,14 37,18 C45,-7 74,-9 80,33 C92,35 100,47 100,67 C100,86 91,100 79,100 Z');
+      case 'callout': return path('M12,0 L88,0 Q100,0 100,14 L100,66 Q100,80 88,80 L47,80 L21,100 L26,80 L12,80 Q0,80 0,66 L0,14 Q0,0 12,0 Z');
+      case 'cylinder': return path('M0,16 C0,-5.333 100,-5.333 100,16 L100,84 C100,105.333 0,105.333 0,84 Z')+'<path fill="none" d="'+d('M0,16 C0,37.333 100,37.333 100,16')+'"/>';
+      case 'ring': {
+        const loop = r => {
+          const arc=' A'+num(s.w*r/100)+' '+num(s.h*r/100)+' 0 1 0 ';
+          return 'M'+xy(50-r,50)+arc+xy(50+r,50)+arc+xy(50-r,50)+'Z';
+        };
+        return '<path fill-rule="evenodd" d="'+loop(50)+' '+loop(31)+'"/>';
+      }
+      case 'flag': return path('M0,11 C33,-26 66,48 100,11 L100,89 C66,126 33,52 0,89 Z');
+      default: return '';
+    }
+  }
+
+  const types = ['box','circle','ellipse','text','diamond','chevron','image','pin','focus','zoom',...extraTypes];
+  const arrows = ['->','--','<->'];
+  const numeric = /^[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?$/;
+  const own = (o,k) => Object.prototype.hasOwnProperty.call(o,k);
+  const color = k => own(palette,k) || /^#[a-f\d]{6}$/i.test(k);
+  const idPattern = /^[\p{L}_][\p{L}\p{N}_\p{M}-]*$/u;
+  const round = x => Math.round(x*100)/100;
+  function fail(line, message) {
+    const error = new SyntaxError('Line '+line+': '+englishMessage(message));
+    error.line = line;
+    throw error;
+  }
+  // Tokens keep source spans, so dragging can patch only the position.
+  function scan(raw,line) {
+    const tokens = [];
+    const token = /"(?:\\.|[^"\\])*"|\/\/.*|<->|->|--|(?:(?!\/\/|->|--|<->)[^\s"])+/gy;
+    let i = 0;
+    while(i < raw.length) {
+      if (/\s/.test(raw[i])) { i++; continue; }
+      token.lastIndex = i;
+      const m = token.exec(raw);
+      if (!m) fail(line,'文字列を半角の " で閉じてください。');
+      if (m[0].startsWith('//')) break;
+      tokens.push({v:m[0], start:i, end:token.lastIndex});
+      i = token.lastIndex;
+    }
+    return tokens;
+  }
+  function measure(t,fs) {
+    let units = 0;
+    for(const c of t) units += c.charCodeAt(0) < 128 ? 0.60 : 1;
+    return Math.ceil(units*fs);
+  }
+  const checkedURLs=new WeakMap();
+  function assetOK(a) {
+    if(!a || typeof a.url!=='string'||a.url.length>=18000000)return false;
+    if(checkedURLs.get(a)===a.url&&Number.isInteger(a.w)&&Number.isInteger(a.h)&&a.w>0&&a.h>0&&a.w*a.h<=48000000)return true;
+    const ok=
+      /^data:image\/(?:png|jpeg|webp);base64,[a-zA-Z0-9+/]+=*$/.test(a.url) &&
+      Number.isInteger(a.w) && Number.isInteger(a.h) && a.w>0 && a.h>0 && a.w*a.h<=48000000;
+    if(ok)checkedURLs.set(a,a.url);
+    return ok;
+  }
+  // A photo box stays a single shape for routing and semantic references.
+  // Use one formula for explicitly positioned leaves and managed children.
+  function photoBoxSize(asset,tw,th) {
+    const [iw,ih]=assetOK(asset)?[asset.w,asset.h]:[600,400];
+    const k=Math.min(240/iw,146/ih);
+    return {w:Math.ceil(Math.max(144,tw+40,iw*k+20)),h:Math.ceil(Math.max(78,ih*k)+(th?th+28:20))};
+  }
+  function parse(source,assets={},authored=null,relations=[]) {
+    let slide=null;
+    const good=new Map();
+    const pct=v=>/^(?:[0-9]+\.?[0-9]*|\.[0-9]+)%$/.test(v);
+
+    if (typeof source !== 'string') throw new TypeError('図のソースを文字列で渡してください。');
+    if(source.length > (authored?500000:100000)) fail(1,'入力は10万文字までです。');
+    const byId = new Map(), shapes = [], edges = [];
+    const lines = source.split(/\r\n?|\n/);
+    lines.forEach((raw,index) => {
+      const line = index+1;
+      const bad = msg => fail(line,msg);
+      const t = scan(raw,line);
+      if (!t.length) return;
+      if (shapes.length + edges.length >= 500) bad('要素数は500個までです。');
+      let i=0;
+      const peek = () => t[i]?.v;
+      const get = () => t[i++]?.v;
+      function number(min=-100000,max=100000) {
+        const s=get();
+        if(!numeric.test(s) || +s < min || +s > max) bad(min+'〜'+max+' の数値を指定してください。');
+        return +s;
+      }
+      function id() {
+        const name=get();
+        if(!name || !idPattern.test(name)) bad('図形名は文字か _ で始めてください。');
+        return name;
+      }
+      function label() {
+        if (!peek()?.startsWith('"')) return '';
+        let v;
+        try { v=JSON.parse(get()); } catch { bad('文字列のエスケープを確認してください。'); }
+        if(/[\u0000-\u0009\u000b-\u001f\ufffe\uffff]/.test(v) || v.length>500) bad('ラベルは制御文字を除く500文字以内にしてください。');
+        return v;
+      }
+      function percent(min=0){
+        const v=get();
+        if(!pct(v)|| +v.slice(0,-1)<min || +v.slice(0,-1)>100)bad('割合は '+min+'% から 100% で指定してください。');
+        return +v.slice(0,-1)/100;
+      }
+      function paint(){
+        const v=get();
+        if(!color(v))bad('色名か #rrggbb で色を指定してください。');
+        return v;
+      }
+      if(peek()==='slide' && !arrows.includes(t[1]?.v)){
+        if(slide||shapes.length||edges.length)bad('slide は先頭に1回だけ書いてください。');
+        get();
+        const ratio={'16:9':[960,540],'4:3':[720,540],square:[720,720],'1:1':[720,720],'9:16':[540,960]};
+        const [w,h]=own(ratio,peek())?ratio[get()]:numeric.test(peek())?[number(1,5000),number(1,5000)]:[960,540];
+        slide={w,h,bg:peek()?paint():'white'};
+        if(peek())bad('slide は縦横比または幅と高さ、背景色の順に指定します。');
+        return;
+      }
+      if (arrows.includes(t[1]?.v)) {
+        const from=id(), kind=get(), to=id(), text=label();
+        if(from===to) bad('接続先は別の図形を選んでください。');
+        const edge={from,to,kind,text,line,color:'gray',dashed:false};
+        while(peek()) {
+          const key=get();
+          if(color(key)) edge.color=key;
+          else if (key==='dashed') edge.dashed=true;
+          else if (key==='route') edge.route=get();
+          else if (key==='bundle') edge.bundle=get();
+          else if (key==='stroke') edge.stroke=number(0.1,32);
+          else bad('線の指定「'+key+'」を確認してください。');
+        }
+        edges.push(edge);
+        return;
+      }
+      const type=get();
+      if(!types.includes(type)) bad('図形「'+type+'」は未対応です。図形一覧をご覧ください。');
+      const name=id();
+      if(byId.has(name)) bad('図形名「'+name+'」が重複しています。');
+      const s={id:name,type,line,text:label(),x:0,y:0,dx:0,dy:0,fs:18,
+        color:type==='text'?'navy':'blue',end:t[t.length-1].end};
+      s.spans={};
+      const original=authored?.[shapes.length];
+      if(type==='image'||(type==='box'&&original?.src)){
+        s.asset=type==='image'?(s.text||name):original.src;
+        if(type==='image')s.text='';
+        else if(original.alt)s.alt=original.alt;
+        if(!good.has(s.asset))good.set(s.asset,own(assets,s.asset)&&assetOK(assets[s.asset])?assets[s.asset]:null);
+        const a=good.get(s.asset);
+        s.iw=a?.w||600; s.ih=a?.h||400; s.missing=!a;s.fit='contain';
+      }
+      if(type==='pin'){s.solid=true; s.color='red';}
+      if(type==='focus'){s.outline=true;s.color='yellow';s.stroke=4;s.dim=55;}
+      const used=new Set();
+      while(peek()){
+        const tokenStart=t[i].start;
+        const key=get();
+        const group=key==='at'||key==='in'||own(dirs,key)?'位置':color(key)?'色':key;
+        if(used.has(group)) bad('「'+group+'」の指定が重複しています。');
+        used.add(group);
+        if (key==='in') {
+          if(!slide)bad('in を使うには先頭に slide が必要です。');
+          const part=get(), w=slide.w,h=slide.h,margin=w*.046875,gap=w*.025;
+          let col=0,total=0;
+          if(part==='left'||part==='right'){col=part==='left'?1:2;total=2;}
+          else if(/^[1-6]\/[1-6]$/.test(part))[col,total]=part.split('/').map(Number);
+          else if(part==='body'){col=1;total=1;}
+          else if(part==='page')s.slot={x:w/2,y:h/2,w,h};
+          else if((part==='title'||part==='subtitle')&&type==='text'){
+            s.heading=part;
+            s.slot={x:margin,y:h*(part==='title'?.1:.18),w:w-2*margin,h:h*.085};
+          } else bad('in の後に title、subtitle、left、right、body、page、または 1/3 等を指定してください。');
+          if(total){
+            if(col>total)bad('列番号は総列数以下にしてください。');
+            const cw=(w-2*margin-gap*(total-1))/total;
+            s.slot={x:margin+cw/2+(col-1)*(cw+gap),y:h*.55,w:cw,h:h*.60};
+          }
+          s.x=s.slot.x; s.y=s.slot.y;
+        } else if (key==='at') {
+          if(pct(peek())){
+            if(!slide)bad('画面上の割合を使うときは先頭に slide を書きます。');
+            s.percentStart=t[i].start;s.fx=percent();s.fy=percent();s.percentEnd=t[i-1].end;
+          } else if(numeric.test(peek())) {
+            const start=t[i].start;
+            s.x=number(); s.y=number();
+            s.xySpan=[start,t[i-1].end];
+          } else {
+            const [ref,anchor='c',extra]=(get()||'').split('.');
+            if (!idPattern.test(ref)||!own(anchors,anchor)||extra!==undefined) bad('at には座標か図形名を指定します。例　at A.ne');
+            s.ref=ref; s.anchor=anchor;
+            if(pct(peek())){
+              if(anchor!=='c')bad('割合の前には図形名だけを書きます。');
+              s.percentStart=t[i].start;s.fx=percent();s.fy=percent();s.percentEnd=t[i-1].end;
+            }
+          }
+        } else if(own(dirs,key)) {
+          s.dir=key; s.ref=id(); s.gap=numeric.test(peek())?number(0):48;
+        } else if(key==='offset') {
+          const start=t[i-1].start;
+          s.dx=number(); s.dy=number(); s.offsetSpan=[start,t[i-1].end];
+        } else if(key==='size' && type!=='text') {
+          const square=['circle','pin','ring','star','burst'].includes(type);
+          if(pct(peek())){
+            s.fw=percent(.01);s.fh=square?s.fw:percent(.01);
+          } else {
+            s.w=number(1); s.h=square && !numeric.test(peek())?s.w:number(1);
+          }
+        } else if(key==='from' && type==='zoom') s.from=id();
+        else if(key==='sides'&&['polygon','star','burst'].includes(type)){
+          s.sides=number(3,64);if(!Number.isInteger(s.sides))bad('辺の数は整数で指定してください。');
+        } else if(key==='points'&&type==='polygon'){
+          s.points=[];
+          while(peek()?.includes(',')){
+            const pair=get().split(',');
+            if(pair.length!==2||pair.some(n=>!numeric.test(n)||+n<0||+n>100))bad('頂点は 0〜100 の x,y で指定してください。');
+            s.points.push(pair.map(Number));
+          }
+          if(s.points.length<3||s.points.length>128)bad('頂点は3〜128個です。');
+        } else if(key==='align'&&type==='text'){
+          s.align=get();if(!['left','center','right'].includes(s.align))bad('align は left、center、right から選びます。');
+        } else if(key==='border') {s.border=paint(); if(numeric.test(peek()))s.stroke=number(0,80);}
+        else if(key==='stroke') s.stroke=number(0,80);
+        else if(key==='alpha'||key==='tint'||(key==='dim'&&type==='focus')) s[key]=number(0,100);
+        else if(key==='ink'||key==='fill'||key==='highlight') s[key]=paint();
+        else if(key==='rotate'&&!['image','focus','zoom'].includes(type)) s.rotate=number(-360,360);
+        else if(key==='outline'||key==='flat'||key==='shadow') s[key]=true;
+        else if(['contain','cover'].includes(key)&&s.asset)s.fit=key;
+        else if(key==='round'&&['image','zoom','focus'].includes(type))s.radius=10000;
+        else if(key==='font') s.fs=number(6,160);
+        else if(key==='wrap'&&type==='text')s.wrap=number(0,100000);
+        else if(key==='leading'&&type==='text')s.leading=number(.8,4);
+        else if(key==='rich'&&type==='text')s.rich=true;
+        else if(key==='radius' && ['box','image','zoom','focus'].includes(type)) s.radius=number(0);
+        else if(key==='solid'||key==='dashed'||key==='bold'||key==='mono'&&type==='text') s[key]=true;
+        else if(color(key)) s.color=key;
+        else bad('指定「'+key+'」を確認してください。文字列は " " で囲みます。');
+        s.spans[group]=[tokenStart,t[i-1].end];
+      }
+      if(s.heading){
+        if(!s.align)s.align='left';
+        if(s.align==='center')s.x=slide.w/2;
+        if(s.align==='right')s.x=slide.w-s.x;
+        if(!used.has('font'))s.fs=s.heading==='title'?30:18;
+        if(s.heading==='title')s.bold=true;
+      }
+      if(s.slot&&!used.has('size')&&['image','box','zoom'].includes(type)){
+        s.w=s.slot.w;s.h=s.slot.h;
+      }
+      if(s.points&&s.sides)bad('points と sides は片方だけ指定できます。');
+      if(type==='zoom'&&!s.from)bad('zoom は from で写真上の枠を選んでください。');
+      if(type==='focus'&&!s.ref)bad('focus には at で画像を指定します。');
+      if(s.fit&&used.has('contain')&&used.has('cover'))bad('contain と cover は両方使えません。');
+      if(type==='text'&&(s.rich||s.wrap!==undefined||s.leading!==undefined)){
+        try{s.paragraph=paragraphInfo(s.text,s.fs,s)}
+        catch(e){bad(e.message)}
+        s.text=s.paragraph.display;
+      }
+      const rows=s.text.split('\n'),tw=s.paragraph?.w??Math.max(...rows.map(v=>measure(v,s.fs))),
+        th=s.paragraph?.h??Math.ceil(rows.length*s.fs*1.35);
+      if(!s.w){
+        if(type==='text') {s.w=tw+4;s.h=th;}
+        else if(type==='image'){const scale=Math.min(540/s.iw,360/s.ih);s.w=round(s.iw*scale);s.h=round(s.ih*scale);}
+        else if(type==='box'&&s.asset)Object.assign(s,photoBoxSize(good.get(s.asset),tw+(s.highlight?s.fs*.46:0),s.text?th:0));
+        else if(type==='focus') {s.w=108;s.h=80;}
+        else if(type==='zoom') {s.w=s.h=170;}
+        else if(type==='pin')s.w=s.h=34;
+        else if(extraTypes.includes(type)) {s.w=s.h=100;}
+        else if(type==='circle') s.w=s.h=Math.max(82,tw+28,th+28);
+        else if(type==='diamond') {s.w=Math.max(132,tw*2+24); s.h=Math.max(100,th*2+24);}
+        else {s.w=Math.max(144,tw+(type==='chevron'?76:40));s.h=Math.max(66,th+28);}
+      }
+      if(!used.has('位置')&&shapes.length) {
+        s.ref=shapes[shapes.length-1].id; s.dir='right'; s.gap=48;
+      }
+      if(!used.has('位置')&&!shapes.length&&slide){s.x=slide.w/2;s.y=slide.h/2;}
+      if(original)for(const key of flags)if(original[key]===false)s[key]=false;
+      if(original?.mark)s.mark=true;
+      shapes.push(s);
+      byId.set(name,s);
+    });
+    // Resolve relative positions, including forward references, exactly once.
+    const visiting=new Set(), ready=new Set();
+    function place(s) {
+      if(ready.has(s)) return;
+      if(visiting.has(s)) fail(s.line,'図形「'+s.id+'」の位置指定が循環しています。');
+      visiting.add(s);
+      const p=s.ref?byId.get(s.ref):null;
+      if(s.ref&&!p)fail(s.line,'図形「'+s.ref+'」が見つかりません。');
+      if(p)place(p);
+      if(s.type==='focus'&&p?.type!=='image')fail(s.line,'focus は画像の上に置いてください。');
+      const basis=p?.photo||p||s.slot||(slide&&{w:slide.w,h:slide.h,x:slide.w/2,y:slide.h/2});
+      if(s.fw!==undefined){
+        if(!basis)fail(s.line,'割合サイズには基準の図形か slide が必要です。');
+        s.w=s.fw*basis.w;
+        s.h=['circle','pin','ring','star','burst'].includes(s.type)?s.w:s.fh*basis.h;
+      }
+      if(s.fx!==undefined){
+        s.baseW=basis.w; s.baseH=basis.h;
+        s.x=basis.x+(s.fx-.5)*basis.w;
+        s.y=basis.y+(s.fy-.5)*basis.h;
+      } else if(p) {
+        if(s.dir) {
+          const [u,v]=dirs[s.dir];
+          s.x=p.x+u*((p.w+s.w)/2+s.gap);
+          s.y=p.y+v*((p.h+s.h)/2+s.gap);
+        } else {
+          const [u,v]=anchors[s.anchor];
+          s.x=p.x+u*p.w/2; s.y=p.y+v*p.h/2;
+        }
+      }
+      s.x+=s.dx; s.y+=s.dy;
+      s.anchorX=s.x;s.anchorY=s.y;
+      if(s.align==='left')s.x+=s.w/2;
+      if(s.align==='right')s.x-=s.w/2;
+      if(s.type==='image'){
+        const factor=(s.fit==='cover'?Math.max:Math.min)(s.w/s.iw,s.h/s.ih);
+        s.photo={x:s.x,y:s.y,w:s.iw*factor,h:s.ih*factor};
+      }
+      if(s.type==='box'&&s.asset){
+        // The caption and the image have separate regions. Keep percentage
+        // references on the box relative to its outer bounds, as before.
+        const th=s.text?s.text.split('\n').length*s.fs*1.35:0;
+        if(s.h<=th)fail(s.line,'The photo box is too short for its caption. Increase its height or remove size.');
+        const pad=Math.min(10,s.fs*.56,s.w*.1,(s.h-th)*.2);
+        const gap=th?pad*.8:0;
+        const w=s.w-2*pad,h=s.h-2*pad-gap-th;
+        const factor=(s.fit==='cover'?Math.max:Math.min)(w/s.iw,h/s.ih);
+        s.attachment={x:s.x,y:s.y-(th+gap)/2,w,h,iw:s.iw*factor,ih:s.ih*factor,pad};
+        s.captionY=(s.h-th)/2-pad;
+      }
+      if(s.type==='zoom'){
+        const target=byId.get(s.from);
+        if(!target)fail(s.line,'拡大する枠「'+s.from+'」が見つかりません。');
+        place(target);
+        const img=byId.get(target.ref);
+        if(!img||img.type!=='image')fail(s.line,'拡大する枠を at で画像上に置いてください。');
+        const k=Math.max(s.w/target.w,s.h/target.h);
+        s.asset=img.asset; s.missing=img.missing;
+        s.photo={x:s.x+(img.x-target.x)*k,y:s.y+(img.y-target.y)*k,w:img.photo.w*k,h:img.photo.h*k};
+      }
+      if(![s.x,s.y,s.w,s.h].every(Number.isFinite)||s.w<=0||s.h<=0)fail(s.line,'サイズまたは位置を確認してください。');
+      visiting.delete(s); ready.add(s);
+    }
+    shapes.forEach(place);
+    for(const e of edges) for(const key of [e.from,e.to]) {
+      if(!byId.has(key)) fail(e.line,'図形「'+key+'」が見つかりません。');
+    }
+    if(authored?.some(s=>s.frameFor)){
+      const parent=new Map(relations.filter(r=>r.kind==='partOf').map(r=>[r.from,r.to]));
+      const frames=new Set(authored.map(s=>s.frameFor).filter(Boolean));
+      shapes.forEach((s,i)=>{
+        const spec=authored[i];
+        if(spec.frameFor)s.frameFor=spec.frameFor;
+        if(spec.decorative)s.decorative=true;
+        s.zones=[];
+        const seen=new Set();
+        for(let id=spec.group;id&&!seen.has(id);id=parent.get(id)){
+          seen.add(id);if(frames.has(id))s.zones.push(id);
+        }
+      });
+    }
+    return {shapes,edges,slide};
+  }
+
+  const esc = v => String(v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  const colors = name => own(palette,name)?palette[name]:[name,name,name];
+  function contrast(hex){
+    const [r,g,b]=hex.slice(1).match(/../g).map(v=>parseInt(v,16));
+    return r*.299+g*.587+b*.114>161?'#152a43':'#ffffff';
+  }
+  function textAt(v,x,y,fs,ink,weight) {
+    if(!v) return '';
+    const rows=v.split('\n');
+    return '<text text-anchor="middle" fill="'+ink+'" font-size="'+fs+'" font-weight="'+weight+'">'+rows.map((row,j)=>
+      '<tspan x="'+round(x)+'" y="'+round(y+(j-(rows.length-1)/2)*fs*1.35+fs*.35)+'">'+esc(row)+'</tspan>'
+    ).join('')+'</text>';
+  }
+  const pigment=c=>colors(c)[1];
+  const labelColor=c=>['white','yellow','pink','black'].includes(c)?pigment(c):colors(c)[2];
+  const monoFamily='DejaVu Sans Mono, Menlo, Consolas, Noto Sans CJK JP, monospace';
+  function paragraphSVG(s,ink,step){
+    const {lines}=s.paragraph;
+    const left=s.align==='left',right=s.align==='right';
+    const x=left?-s.w/2:right?s.w/2:0;
+    const renderRun=run=>{
+      const text=esc(run.text);
+      if(!run.ink&&!run.bold&&!run.mono)return text;
+      return '<tspan'+(run.ink?' fill="'+labelColor(run.ink)+'"':'')+(run.bold?' font-weight="750"':'')+
+        (run.mono?' font-family="'+monoFamily+'"':'')+'>'+text+'</tspan>';
+    };
+    return '<text text-anchor="'+(left?'start':right?'end':'middle')+'" fill="'+ink+
+      '" font-size="'+s.fs+'" font-weight="'+(s.bold?750:500)+'" xml:space="preserve">'+
+      lines.map((runs,j)=>'<tspan x="'+x+'" y="'+round((j-(lines.length-1)/2)*step+s.fs*.35)+'">'+
+        runs.map(renderRun).join('')+'</tspan>').join('')+'</text>';
+  }
+  function shapeSVG(s,ctx){
+    const [light,strong,ink]=colors(s.color);
+    const w=s.w,h=s.h,x=w/2,y=h/2,r=Math.min(24,w*.2,h*.32);
+    const pic=s.type==='image'||s.type==='zoom';
+    const stroke=s.border?pigment(s.border):pic||s.flat?'none':strong;
+    const sw=s.stroke??(s.border?3:2);
+    const radius=Math.min(s.radius??(s.type==='box'?12:0),x,y);
+    const rect='<rect x="'+(-x)+'" y="'+(-y)+'" width="'+w+'" height="'+h+'" rx="'+radius+'"/>';
+    let body='',before='',after='';
+    switch (s.type){
+      case 'focus': case 'box': case 'image': case 'zoom': body=rect;break;
+      case 'pin': case 'circle': case 'ellipse': body='<ellipse rx="'+x+'" ry="'+y+'"/>';break;
+      case 'diamond': body='<polygon points="0,'+(-y)+' '+x+',0 0,'+y+' '+(-x)+',0"/>';break;
+      case 'chevron': body='<polygon points="'+[-x,-y,x-r,-y,x,0,x-r,y,-x,y,r-x,0].join(' ')+'"/>';break;
+      case 'text':break;
+      default: body=extraShape(s);
+    }
+    if(pic||s.attachment){
+      const a=s.attachment;
+      const p=a?{x:a.x,y:a.y,w:a.iw,h:a.ih}:s.photo;
+      const viewport=a?'<rect x="'+round(-a.w/2)+'" y="'+round(a.y-s.y-a.h/2)+'" width="'+round(a.w)+
+        '" height="'+round(a.h)+'" rx="'+round(Math.min(radius*.55,a.w/2,a.h/2))+'"/>':rect;
+      const clip=ctx.prefix+'c'+s.line;
+      ctx.defs.push('<clipPath id="'+clip+'">'+viewport+'</clipPath>');
+      ctx.clip.set(s.id,clip);
+      if(s.missing){
+        if(a){
+          const message='Missing image';
+          const font=Math.min(15,a.h*.55,a.w/(message.length*.68));
+          before='<g fill="#eef2f6">'+viewport+'</g>'+textAt(message,0,a.y-s.y,font,'#395679',550);
+        }else before='<g fill="#e7eef8">'+rect+'</g>'+textAt(englishMessage('画像を選択　'+s.asset),0,0,16,'#395679',550);
+      } else {
+        if(!ctx.pictures.has(s.asset)){
+          const key=ctx.prefix+'p'+s.line;
+          ctx.pictures.set(s.asset,key);
+          ctx.defs.push('<image id="'+key+'" xlink:href="'+ctx.assets[s.asset].url+'" width="1" height="1" preserveAspectRatio="none"/>');
+        }
+        before='<g clip-path="url(#'+clip+')"><use xlink:href="#'+ctx.pictures.get(s.asset)+'" transform="translate('+
+          [p.x-s.x-p.w/2,p.y-s.y-p.h/2].map(round).join(' ')+') scale('+[p.w,p.h].map(round).join(' ')+')"/></g>';
+      }
+      if(a){
+        const title=s.alt?.trim()||s.text||s.id;
+        after='<g role="img" aria-label="'+esc(title)+'"><title>'+esc(title)+'</title>'+before+'</g>';
+        before='';
+      }else{
+        // Keep the white space of contain frames draggable.
+        before+='<g fill="white" fill-opacity="0" pointer-events="all">'+rect+'</g>';
+      }
+    }
+    if(s.type==='focus' && s.dim){
+      const img=ctx.index.get(s.ref),p=img.photo, a=img.x-s.x,b=img.y-s.y;
+      const fw=Math.min(img.w,p.w),fh=Math.min(img.h,p.h);
+      const k=ctx.prefix+'s'+s.line;
+      ctx.defs.push('<clipPath id="'+k+'"><rect x="'+(a-fw/2)+'" y="'+(b-fh/2)+'" width="'+fw+'" height="'+fh+'" rx="'+Math.min(img.radius||0,fw/2,fh/2)+'"/></clipPath>');
+      const d='M'+(a-fw/2)+' '+(b-fh/2)+' h'+fw+' v'+fh+' h-'+fw+' Z '+
+        'M'+(-x+radius)+' '+(-y)+' H'+(x-radius)+' Q'+x+' '+(-y)+' '+x+' '+(-y+radius)+' V'+(y-radius)+' Q'+x+' '+y+' '+(x-radius)+' '+y+' H'+(-x+radius)+' Q'+(-x)+' '+y+' '+(-x)+' '+(y-radius)+' V'+(-y+radius)+' Q'+(-x)+' '+(-y)+' '+(-x+radius)+' '+(-y)+' Z';
+      before='<path pointer-events="none" clip-path="url(#'+k+')" fill="#0b192b" fill-opacity="'+(s.dim/100)+'" fill-rule="evenodd" d="'+d+'"/>';
+    }
+    const fill=pic||s.outline?'none':s.fill?pigment(s.fill):s.solid?strong:light;
+    const textInk=s.ink?labelColor(s.ink):s.type==='text'?labelColor(s.color):s.highlight?'#192d40':s.outline?ink:(s.fill||s.solid||s.color[0]==='#'?contrast(fill):ink);
+    const ty=s.attachment?s.captionY:s.type==='callout'?-h*.09:s.type==='triangle'?h*.115:0;
+    const rows=s.text.split('\n'),step=s.fs*(s.leading??1.35);
+    const marker=!s.highlight||!s.text?'':rows.map((row,j)=>{
+      const ww=(s.paragraph?.widths[j]??measure(row,s.fs))+s.fs*.45;
+      const mx=s.align==='left'?-x-s.fs*.17:s.align==='right'?x-ww+s.fs*.17:-ww/2;
+      return '<rect x="'+mx+'" y="'+round(ty+(j-(rows.length-1)/2)*step-s.fs*.45)+'" width="'+ww+'" height="'+(s.fs*1.08)+'" rx="2" fill="'+pigment(s.highlight)+'"/>';
+    }).join('');
+    const label=s.paragraph?paragraphSVG(s,textInk,step):s.align&&s.align!=='center'?
+      '<text text-anchor="'+(s.align==='left'?'start':'end')+'" fill="'+textInk+'" font-size="'+s.fs+'" font-weight="'+(s.bold?750:500)+'">'+
+       rows.map((row,j)=>'<tspan x="'+(s.align==='left'?-x:x)+'" y="'+round((j-(rows.length-1)/2)*s.fs*1.35+s.fs*.35)+'">'+esc(row)+'</tspan>').join('')+'</text>':
+      textAt(s.text,0,ty,s.fs,textInk,s.bold?750:550);
+    const shade=s.shadow?'<g fill="#18283e" opacity=".14" transform="translate(4 6)" pointer-events="none">'+body+'</g>':'';
+    return '<g data-id="'+esc(s.id)+'" data-node="'+esc(s.id)+'" transform="translate('+round(s.x)+' '+round(s.y)+')'+(s.rotate?' rotate('+s.rotate+')':'')+'" opacity="'+((s.alpha??100)/100)+'">'+
+      shade+before+'<g stroke="'+stroke+'" fill="'+fill+'" fill-opacity="'+((s.tint??100)/100)+'" stroke-width="'+sw+'" stroke-linejoin="round"'+
+      (s.dashed?' stroke-dasharray="8 6"':'')+(s.outline?' pointer-events="all"':'')+'>'+body+'</g>'+after+marker+(s.mono?'<g font-family="'+monoFamily+'" xml:space="preserve">'+label+'</g>':label)+'</g>';
+  }
+  function distance(s,u,v) {
+    if(s.rotate){
+      // Turn the direction into the frame of the shape instead.
+      const a=s.rotate*Math.PI/180,c=Math.cos(a),d=Math.sin(a);
+      [u,v]=[u*c+v*d,v*c-u*d];
+    }
+    const ax=2*Math.abs(u)/s.w, ay=2*Math.abs(v)/s.h;
+    if(['circle','pin','ellipse','ring'].includes(s.type)) return 1/Math.hypot(ax,ay);
+    if(s.type==='diamond') return 1/(ax+ay);
+    if(s.type==='chevron'){
+      const w=s.w/2,h=s.h/2,r=Math.min(24,s.w*.2,s.h*.32);
+      const k=u+r*Math.abs(v)/h;
+      return 1/Math.max(ay,k/w,-k/(w-r));
+    }
+    const d=1/Math.max(ax,ay);
+    if(s.type==='box'){
+      const radius=Math.min(s.radius??12,s.w/2,s.h/2);
+      const cx=s.w/2-radius, cy=s.h/2-radius;
+      if(Math.abs(u)*d>cx && Math.abs(v)*d>cy) {
+        const dot=cx*Math.abs(u)+cy*Math.abs(v);
+        return dot+Math.sqrt(Math.max(0,dot*dot+radius*radius-cx*cx-cy*cy));
+      }
+    }
+    return d;
+  }
+  function edgeSVG(e,a,b,include){
+    const len=Math.hypot(b.x-a.x,b.y-a.y);
+    if(!len) return '';
+    const u=(b.x-a.x)/len,v=(b.y-a.y)/len;
+    const start=distance(a,u,v)+(a.mark?0:4),end=len-distance(b,-u,-v)-(b.mark?0:4);
+    if(end<=start) return '';
+    const col=colors(e.color)[1], headSize=Math.min(10,(end-start)*.33);
+    function point(t,perp=0){return [round(a.x+t*u-perp*v),round(a.y+t*v+perp*u)];}
+    function head(t,dir){
+      return '<polygon fill="'+col+'" points="'+[point(t),point(t+dir*headSize,headSize*.5),point(t+dir*headSize,-headSize*.5)].join(' ')+'"/>';
+    }
+    const left=e.kind==='<->',right=e.kind!=='--';
+    let result='<path fill="none" stroke="'+col+'" stroke-width="'+(e.stroke||2.2)+'" '+(e.dashed?'stroke-dasharray="6 4" ':'')+
+      'd="M '+point(start+(left?headSize*.75:0))+' L '+point(end-(right?headSize*.75:0))+'"/>';
+    if(left) result+=head(start,1);
+    if(right) result+=head(end,-1);
+    if(e.text) {
+      const rows=e.text.split('\n'),w=Math.max(...rows.map(t=>measure(t,15)))+6,h=rows.length*21;
+      const [cx,cy]=point((start+end)/2);
+      const horizontal=Math.abs(u)>=Math.abs(v);
+      const x=horizontal?cx:cx+w/2+9,y=horizontal?cy-h/2-6:cy;
+      include(x,y,w,h);
+      result+=textAt(e.text,x,y,15,colors(e.color)[2],550);
+    }
+    return result;
+  }
+  // A* on obstacle-aligned tracks. Callers supply padded, closed rectangles.
+// Screen units, no scale-dependent pixel raster or external routing library.
+function orthogonalPath(start,end,obstacles,lines=[],options={}){
+  const valid=(a,n)=>Array.isArray(a)&&a.length===n&&a.every(Number.isFinite);
+  if(!valid(start,2)||!valid(end,2)||!Array.isArray(obstacles)||obstacles.length>512||
+     !Array.isArray(lines)||lines.length>4096||!options)return null;
+  for(const line of lines)if(!Array.isArray(line)||!valid(line[0],2)||!valid(line[1],2))return null;
+  for(const r of obstacles){
+    if(!valid(r,4)||r[0]>r[2]||r[1]>r[3])return null;
+    for(const [x,y] of [start,end])if(x>=r[0]&&x<=r[2]&&y>=r[1]&&y<=r[3])return null;
+  }
+  if(start[0]===end[0]&&start[1]===end[1])return [start.slice()];
+  // Put a track just outside each face. In narrow corridors use the
+  // midpoint, so even a slit thinner than the usual clearance survives.
+  const tracks=[0,1].map(k=>{
+    const a=start[k],b=end[k],axis=new Set([a,b,(a+b)/2,a-12,a+12,b-12,b+12]);
+    const low=new Set(obstacles.map(r=>r[k])),high=new Set(obstacles.map(r=>r[k+2]));
+    const faces=[...new Set([...low,...high])].sort((u,v)=>u-v);
+    for(const [i,v] of faces.entries()){
+      if(low.has(v))axis.add(i?Math.max(v-10,(faces[i-1]+v)/2):v-10);
+      if(high.has(v))axis.add(i+1<faces.length?Math.min(v+10,(faces[i+1]+v)/2):v+10);
+    }
+    return [...axis].sort((u,v)=>u-v);
+  });
+  const [xs,ys]=tracks,W=xs.length,N=W*ys.length;
+  if(N>128000)return null;
+  // Positive edges store the same cost in either traversal direction.
+  const cost=[new Float64Array(N),new Float64Array(N)];
+  function lower(a,v){
+    let l=0,r=a.length;
+    while(l<r){const i=(l+r)>>1;if(a[i]<v)l=i+1;else r=i}
+    return l;
+  }
+  for(const k of [0,1]){
+    const u=tracks[k],v=tracks[1-k],tab=cost[k];
+    const index=(i,j)=>k?i*W+j:j*W+i;
+    for(const r of obstacles){
+      const from=Math.max(0,lower(u,r[k])-1);
+      const hi=lower(u,r[k+2]),last=Math.min(u.length-2,hi-(u[hi]===r[k+2]?0:1));
+      for(let j=lower(v,r[1-k]);j<v.length&&v[j]<=r[3-k];j++)
+        for(let i=from;i<=last;i++)tab[index(i,j)]=Infinity;
+    }
+    // Crossing a wire has a modest cost. Sharing its length is expensive.
+    for(const [p,q] of lines){
+      const s=p[k],t=q[k],a=p[1-k],b=q[1-k];
+      if(a===b){
+        const lo=Math.min(s,t),hi=Math.max(s,t);
+        for(let j=lower(v,a-4);j<v.length&&v[j]<=a+4;j++){
+          for(let i=Math.max(0,lower(u,lo)-1);i<u.length-1&&u[i]<hi;i++){
+            const len=Math.min(hi,u[i+1])-Math.max(lo,u[i]);
+            if(len>0)tab[index(i,j)]+=30*len+80;
+          }
+        }
+      }else{
+        for(let j=lower(v,Math.min(a,b));j<v.length&&v[j]<=Math.max(a,b);j++){
+          const x=s+(v[j]-a)*(t-s)/(b-a),i=lower(u,x);
+          if(x===u[i]){
+            if(i>0)tab[index(i-1,j)]+=14;
+            if(i<u.length-1)tab[index(i,j)]+=14;
+          }else if(i>0&&i<u.length)tab[index(i-1,j)]+=28;
+        }
+      }
+    }
+  }
+  // Retain both arrival axes per point. Losing one could discard the
+  // cheapest continuation at the next turn. Each state is queued at most once
+  // concurrently, with decrease-key instead of accumulating stale entries.
+  const score=new Float64Array(2*N).fill(Infinity),total=new Float64Array(2*N);
+  const parent=new Int32Array(2*N).fill(-1),pos=new Int32Array(2*N).fill(-1);
+  const heap=[];
+  const before=(a,b)=>total[a]<total[b]||(total[a]===total[b]&&a<b);
+  function put(i,id){heap[i]=id;pos[id]=i}
+  function enqueue(id,f){
+    total[id]=f;
+    let i=pos[id]<0?heap.length:pos[id];
+    while(i>0){
+      const up=(i-1)>>1;
+      if(!before(id,heap[up]))break;
+      put(i,heap[up]);i=up;
+    }
+    put(i,id);
+  }
+  function pop(){
+    const top=heap[0],last=heap.pop();
+    pos[top]=-2;
+    if(heap.length){
+      let i=0;
+      while(2*i+1<heap.length){
+        let child=2*i+1;
+        if(child+1<heap.length&&before(heap[child+1],heap[child]))child++;
+        if(!before(heap[child],last))break;
+        put(i,heap[child]);i=child;
+      }
+      put(i,last);
+    }
+    return top;
+  }
+  const cell=p=>ys.indexOf(p[1])*W+xs.indexOf(p[0]);
+  const startCell=cell(start),goal=cell(end),turn=24;
+  const mx=(start[0]+end[0])/2,my=(start[1]+end[1])/2;
+  for(const k of [0,1]){
+    const id=2*startCell+k;
+    score[id]=options.startAxis===1-k?turn+1:0;
+    enqueue(id,score[id]);
+  }
+  while(heap.length){
+    const id=pop(),here=id>>1,i=here%W,j=(here/W)|0;
+    if(here===goal){
+      const path=[];
+      for(let s=id;s!==-1;s=parent[s]){
+        const n=s>>1,x=xs[n%W],y=ys[(n/W)|0];
+        const a=path.at(-1),b=path.at(-2);
+        if(b&&(x===a[0]&&x===b[0]||y===a[1]&&y===b[1]))path.pop();
+        path.push([x,y]);
+      }
+      return path.reverse();
+    }
+    const visit=(n,x,y,k)=>{
+      const dest=2*n+k;
+      if(pos[dest]===-2)return;
+      const penalty=cost[k][Math.min(n,here)];
+      if(!Number.isFinite(penalty))return;
+      let g=score[id]+Math.abs(x-xs[i])+Math.abs(y-ys[j])+penalty;
+      if((id&1)!==k)g+=turn+Math.min(.5,(Math.abs(xs[i]-mx)+Math.abs(ys[j]-my))*.0001);
+      if(n===goal&&options.endAxis===1-k)g+=turn+1;
+      if(g>=score[dest])return;
+      score[dest]=g;parent[dest]=id;
+      enqueue(dest,g+Math.abs(end[0]-x)+Math.abs(end[1]-y));
+    };
+    if(i>0)visit(here-1,xs[i-1],ys[j],0);
+    if(i+1<W)visit(here+1,xs[i+1],ys[j],0);
+    if(j>0)visit(here-W,xs[i],ys[j-1],1);
+    if(j+1<ys.length)visit(here+W,xs[i],ys[j+1],1);
+  }
+  return null;
+}
+
+// Port assignment and layered wiring. Work in rendered coordinates so the
+// compact, expanded and JSON representations can share exactly the same pass.
+function route(all,edges){
+  if(!edges.length)return;
+  // Annotations sit on top of a finished drawing and never divert its wires.
+  const shapes=all.filter(s=>!s.mark);
+  const byId=new Map(shapes.map(s=>[s.id,s])),ports=new Map(),jobs=[];
+  const rect=(x,y,w,h,air=0)=>[x-w/2-air,y-h/2-air,x+w/2+air,y+h/2+air];
+  const obstacles=shapes.map(s=>{
+    const a=(s.rotate||0)*Math.PI/180,c=Math.abs(Math.cos(a)),d=Math.abs(Math.sin(a));
+    return rect(s.x,s.y,s.w*c+s.h*d,s.w*d+s.h*c,5);
+  });
+  const frames=shapes.filter(s=>s.frameFor);
+  const indexFrame=new Map(frames.map(s=>[s.frameFor,s]));
+  const barriers=(a,b)=>obstacles.filter((o,i)=>{
+    const id=shapes[i].frameFor;
+    return !id||(!a.zones?.includes(id)&&!b.zones?.includes(id));
+  });
+  function inside(r,o){return r[0]>=o[0]&&r[1]>=o[1]&&r[2]<=o[2]&&r[3]<=o[3]}
+  const boxes=new Map(shapes.map((s,i)=>[s,obstacles[i]]));
+  // A bundle may use its parent's outgoing side even if another edge
+  // needs to cross a different layer. Distinct target IDs remain intact.
+  const along=(s,k)=>k?s.y:s.x;
+  const span=(s,k)=>{
+    if(!s.rotate)return k?s.h:s.w;
+    const a=s.rotate*Math.PI/180,c=Math.abs(Math.cos(a)),d=Math.abs(Math.sin(a));
+    return k?s.w*d+s.h*c:s.w*c+s.h*d;
+  };
+  // How far a turned shape reaches along an axis, beside its center line.
+  function edgeOf(s,k,side,shift){
+    const most=span(s,k)/2;
+    for(let d=most;d>-most;d-=.5){
+      const p=k?[shift,side*d]:[side*d,shift],r=Math.hypot(...p);
+      if(r<.5||r<=distance(s,p[0]/r,p[1]/r))return d;
+    }
+    return most;
+  }
+  const abs=Math.abs,min=Math.min,max=Math.max;
+  for(const [i,e] of edges.entries()){
+    const a=byId.get(e.from),b=byId.get(e.to);
+    if(!a||!b||e.route==='direct'||['focus','zoom'].includes(a.type)||['focus','zoom'].includes(b.type))continue;
+    const gaps=[0,1].map(k=>abs(along(a,k)-along(b,k))-(span(a,k)+span(b,k))/2);
+    let axis=e.route==='horizontal'?0:e.route==='vertical'?1:+(gaps[1]>gaps[0]);
+    if(gaps[axis]<12&&gaps[1-axis]>gaps[axis])axis=1-axis;
+    if(gaps[axis]<7)continue;
+    const sign=along(a,axis)<along(b,axis)?1:-1;
+    const job={i,e,a,b,axis,sign,gap:gaps[axis]};
+    for(const [j,s] of [a,b].entries()){
+      const side=j?-sign:sign, key=[s.id,axis,side].join(':');
+      if(!ports.has(key))ports.set(key,[]);
+      ports.get(key).push({s,side,j,job,target:along(j?a:b,1-axis)});
+    }
+    jobs.push(job);
+  }
+  // Every wire has an independent port. Preserve author order on ties,
+  // even for arrows that run in opposite directions between a pair.
+  for(const list of ports.values()){
+    list.sort((a,b)=>a.target-b.target||a.job.i-b.job.i);
+    list.forEach(({s,side,j,job},i)=>{
+      const k=job.axis,half=span(s,1-k)/2;
+      const space=min(k?84:42,max(0,(s.rotate?half:2*half)-30)/max(1,list.length-1));
+      const shift=(i-(list.length-1)/2)*space;
+      let d=span(s,k)/2;
+      if(s.rotate)d=edgeOf(s,k,side,shift);
+      else if(['circle','ellipse','ring','pin'].includes(s.type))d*=Math.sqrt(max(0,1-(shift/half)**2));
+      else if(s.type==='diamond')d*=1-abs(shift/half);
+      else if(s.type==='cylinder'&&k)d-=s.h*.16*(1-Math.sqrt(max(0,1-(shift/half)**2)));
+      job[j]=[along(s,k)+side*(d+3.5),along(s,1-k)+shift];
+    });
+  }
+  for(const j of jobs)j.crossed=jobs.some(o=>o!==j&&o.axis===j.axis&&j.sign===o.sign&&
+    Math.abs(j[0][0]-o[0][0])<2&&Math.abs(j[1][0]-o[1][0])<2&&
+    (j[0][1]-o[0][1])*(j[1][1]-o[1][1])<0);
+  // Segment against an axis-aligned obstacle. Also used for diagonal runs.
+  function hit([x,y],[u,v],r){
+    let lo=0,hi=1;
+    if(max(x,u)<r[0]||min(x,u)>r[2]||max(y,v)<r[1]||min(y,v)>r[3])return false;
+    if(u!==x){const a=(r[0]-x)/(u-x),b=(r[2]-x)/(u-x);lo=max(lo,min(a,b));hi=min(hi,max(a,b))}
+    if(v!==y){const a=(r[1]-y)/(v-y),b=(r[3]-y)/(v-y);lo=max(lo,min(a,b));hi=min(hi,max(a,b))}
+    return hi>=lo;
+  }
+  const overlap=(a,b)=>a[0]<b[2]&&b[0]<a[2]&&a[1]<b[3]&&b[1]<a[3];
+  const lines=[],labels=[];
+  function cost(p,q){
+    let penalty=0;
+    const dx=q[0]-p[0],dy=q[1]-p[1];
+    for(const [a,b] of lines){
+      const ux=b[0]-a[0],uy=b[1]-a[1],det=dx*uy-dy*ux;
+      const x=a[0]-p[0],y=a[1]-p[1];
+      if(abs(det)<.001){
+        if(abs(x*dy-y*dx)<5*Math.hypot(dx,dy)){
+          const k=abs(dx)>abs(dy)?0:1;
+          if(min(max(p[k],q[k]),max(a[k],b[k]))-max(min(p[k],q[k]),min(a[k],b[k]))>2)penalty+=4600;
+        }
+      }else{
+        const s=(x*uy-y*ux)/det,t=(x*dy-y*dx)/det;
+        if(s>=0&&s<=1&&t>=0&&t<=1)penalty+=s<.02||s>.98||t<.02||t>.98?120:40;
+      }
+    }
+    // Avoid tracing a boundary as if it were part of the connector.
+    // A perpendicular crossing into or out of an endpoint zone is fine.
+    if(frames.length&&(abs(dx)<.01||abs(dy)<.01)){
+      const k=abs(dx)<.01?0:1, other=1-k;
+      for(const z of frames){
+        const u=along(z,k),r=span(z,k)/2;
+        if(abs(abs(p[k]-u)-r)>6)continue;
+        const v=along(z,other),s=span(z,other)/2;
+        if(min(max(p[other],q[other]),v+s)-max(min(p[other],q[other]),v-s)>5)penalty+=4800;
+      }
+    }
+    for(const l of labels)if(hit(p,q,l))penalty+=6000;
+    return penalty;
+  }
+  const unique=arr=>arr.filter(([x,y],j)=>!j||abs(x-arr[j-1][0])+abs(y-arr[j-1][1])>.001);
+  function record(pts){for(let i=1;i<pts.length;i++)lines.push([pts[i-1],pts[i]])}
+  const families=new Map();
+  for(const e of edges)if(e.bundle){
+    if(!families.has(e.bundle))families.set(e.bundle,[]);
+    families.get(e.bundle).push(e);
+  }
+  for(const [id,group] of families){
+    const branches=jobs.filter(j=>j.e.bundle===id);
+    if(branches.length!==group.length||branches.length<2)continue;
+    const first=branches[0],k=first.axis,s=first.sign;
+    if(branches.some(j=>j.axis!==k||j.sign!==s))continue;
+    const root=branches.every(j=>j.a===first.a)?0:1;
+    const common=root?first.b:first.a;
+    const dir=root?-s:s;
+    const swap=([u,v])=>k?[v,u]:[u,v];
+    const central=branches.slice().sort((p,q)=>p[root][1]-q[root][1])[Math.floor((branches.length-1)/2)];
+    const port=central[root].slice();
+    if(common.type==='box')port[1]=branches.reduce((v,j)=>v+j[root][1],0)/branches.length;
+    let begin=port[0]*dir,finish=min(...branches.map(j=>j[1-root][0]*dir));
+    // Prefer a spine in the gap between groups over one on a border.
+    let low=begin,high=finish;
+    for(const z of frames){
+      const ends=branches.map(j=>root?j.a:j.b);
+      const here=common.zones?.includes(z.frameFor);
+      if(here&&!ends.some(n=>n.zones?.includes(z.frameFor)))low=max(low,along(z,k)*dir+span(z,k)/2);
+      if(!here&&ends.some(n=>n.zones?.includes(z.frameFor)))high=min(high,along(z,k)*dir-span(z,k)/2);
+    }
+    if(high-low<32){low=begin;high=finish}
+    let best=null;
+    for(const t of [.5,.36,.64,.24,.76]){
+      const rail=(low+t*(high-low))*dir;
+      const paths=[];
+      let penalty=abs(t-.5)*100;
+      for(const j of branches){
+        const dest=j[1-root];
+        const pts=unique([port,[rail,port[1]],[rail,dest[1]],dest].map(swap));
+        if(root)pts.reverse();
+        const other=barriers(j.a,j.b).filter(o=>o!==boxes.get(j.a)&&o!==boxes.get(j.b));
+        for(let i=1;i<pts.length;i++){
+          if(other.some(o=>hit(pts[i-1],pts[i],o)))penalty+=1e6;
+          penalty+=cost(pts[i-1],pts[i]);
+        }
+        paths.push(pts);
+      }
+      if(!best||penalty<best.penalty)best={penalty,paths,rail};
+    }
+    if(best.penalty>=4500)continue;
+    const cross=branches.map(j=>j[1-root][1]).concat(port[1]);
+    for(const [i,j] of branches.entries()){
+      j.e.joined=true;
+      j.e.points=best.paths[i];record(j.e.points);
+      const t=j[1-root][1];
+      j.e.junctions=[t,port[1]].filter(u=>u>min(...cross)&&u<max(...cross)).map(u=>swap([best.rail,u]));
+    }
+  }
+  // Give short connections the first choice of channels. Long skip-links
+  // can take an outer lane if an intervening layer blocks the direct path.
+  jobs.sort((p,q)=>p.gap-q.gap||p.i-q.i);
+  for(const job of jobs){
+    const {a,b,e,axis:k,sign}=job;
+    if(e.joined)continue;
+    const wall=barriers(a,b);
+    const shared=(a.zones||[]).filter(id=>b.zones?.includes(id)).map(id=>boxes.get(indexFrame.get(id)));
+    const orth=e.route==='ortho';
+    const [u,v]=job[0],[x,y]=job[1],dist=abs(x-u);
+    const lead=min(20,dist*.21),p=u+lead*sign,q=x-lead*sign;
+    const swap=([a,b])=>k?[b,a]:[a,b];
+    const clean=arr=>arr.filter(([x,y],j)=>!j||abs(x-arr[j-1][0])+abs(y-arr[j-1][1])>.001);
+    const candidates=[];
+    const add=(penalty,...stops)=>candidates.push({penalty,pts:clean([job[0],...stops,job[1]]).map(swap)});
+    const horizontal=abs(v-y)<.01;
+    if(horizontal)add(0);
+    else{
+      if(!orth)add(e.text||job.crossed?0:12,[p,v],[q,y]);
+      for(const t of [.50,.32,.68,.21,.79]){
+        const bend=u+(x-u)*t;
+        add((e.text||job.crossed?25:0)+abs(.5-t)*20,[bend,v],[bend,y]);
+      }
+    }
+    const other=wall.filter(o=>o!==boxes.get(a)&&o!==boxes.get(b));
+    const rows=e.text?e.text.split('\n'):[];
+    const w=max(0,...rows.map(r=>measure(r,15)))+15,h=rows.length*21+3;
+    let best;
+    function assess({pts,penalty}){
+      let collisions=0;
+      const segs=[];
+      for(let j=1;j<pts.length;j++){
+        const A=pts[j-1],B=pts[j];
+        const d=Math.hypot(B[0]-A[0],B[1]-A[1]);
+        segs.push([A,B,d]);
+        penalty+=cost(A,B)+d*.017;
+        for(const o of other)if(hit(A,B,o))collisions++;
+      }
+      penalty+=collisions*1e6;
+      if(shared.some(r=>pts.some(([x,y])=>x<r[0]+9||x>r[2]-9||y<r[1]+9||y>r[3]-9)))penalty+=7000;
+      if(best&&penalty>=best.penalty)return;
+      let label=null,crowded=false;
+      if(rows.length){
+        let bestLabel=Infinity;
+        for(const [A,B,d] of segs){
+          const vertical=abs(B[0]-A[0])<.01;
+          for(const t of [.5,.35,.65,.21,.79]){
+            const cx=A[0]+(B[0]-A[0])*t,cy=A[1]+(B[1]-A[1])*t;
+            for(const offset of vertical?[0,1,-1]:[0]){
+              const x=cx+offset*(w/2+7),y=cy,r=rect(x,y,w,h,2);
+              let value=abs(t-.5)*25+abs(offset)*6+(d*min(t,1-t)<(vertical?h:w)/2+6?65:0);
+              if(wall.some(o=>overlap(r,o)))value+=50000;
+              if(frames.some(f=>{
+                const o=boxes.get(f);
+                return overlap(r,o)&&!inside(r,[o[0]+10,o[1]+10,o[2]-10,o[3]-10]);
+              }))value+=450;
+              if(frames.length&&[...(a.zones||[]),...(b.zones||[])].some(id=>
+                 !(a.zones?.includes(id)&&b.zones?.includes(id))&&inside(r,boxes.get(indexFrame.get(id)))))value+=40;
+              if(labels.some(o=>overlap(r,o)))value+=50000;
+              if(lines.some(([a,b])=>hit(a,b,r)))value+=8000;
+              if(value<bestLabel){bestLabel=value;label={x,y,w,h}}
+            }
+          }
+        }
+        crowded=bestLabel>=8000;
+        penalty+=bestLabel;
+      }
+      if(!best||penalty<best.penalty)best={pts,penalty,label,collisions,crowded};
+    }
+    candidates.forEach(assess);
+    if(best.penalty>=4500||(!horizontal&&best.penalty>90)){
+      const bounds=other.filter(o=>o[k]<max(u,x)&&o[k+2]>min(u,x));
+      const around=new Set();
+      for(const o of bounds){around.add(o[1-k]-18);around.add(o[3-k]+18)}
+      around.add(min(v,y)-45);around.add(max(v,y)+45);
+      const lanes=Array.from(around).sort((a,b)=>abs(a-v)+abs(a-y)-abs(b-v)-abs(b-y));
+      const shortlist=new Set([...lanes.slice(0,12),min(...lanes),max(...lanes)]);
+      for(const z of shortlist){
+        if(abs(v-z)<9||abs(y-z)<9)continue;
+        const r=min(38,dist*.36);
+        for(const run of [lead,r]){
+          const g=u+run*sign,f=x-run*sign;
+          add(44+run*.25,[g,v],[g,z],[f,z],[f,y]);
+          assess(candidates.pop());
+        }
+      }
+    }
+    if(best.penalty>=4200){
+      // Local elbows can fail around several offset obstacles. Search a
+      // compressed visibility grid only when the cheap candidates failed.
+      for(const escape of [min(17,dist*.31),min(8,dist*.32)]){
+        const path=orthogonalPath(swap([u+escape*sign,v]),swap([x-escape*sign,y]),wall,lines,{startAxis:k,endAxis:k});
+        if(!path)continue;
+        const pts=unique([swap(job[0]),...path,swap(job[1])]);
+        const simple=[];
+        for(const z of pts){
+          const l=simple.at(-1),f=simple.at(-2);
+          if(f&&((f[0]===l[0]&&l[0]===z[0])||(f[1]===l[1]&&l[1]===z[1])))simple.pop();
+          simple.push(z);
+        }
+        assess({pts:simple,penalty:simple.length*4});
+        if(best.penalty<4200)break;
+      }
+    }
+    e.points=best.pts;
+    if(best.label){
+      e.caption=best.label;
+      const {x,y,w,h}=best.label;
+      labels.push(rect(x,y,w,h,3));
+    }
+    if(best.collisions)e.obstructed=true;
+    if(best.crowded)e.crowded=true;
+    record(best.pts);
+  }
+}
+function wireSVG(e,include){
+  const col=colors(e.color)[1],width=e.stroke||2.25,pts=e.points.map(p=>p.slice());
+  const pos=p=>p.map(round).join(',');
+  for(const [x,y] of pts)include(x,y,width+10,width+10);
+  function head(i,j){
+    const [x,y]=pts[i],[a,b]=pts[j],d=Math.hypot(a-x,b-y);
+    if(!d)return '';
+    const h=Math.min(10,d*.76,Math.max(4,Math.hypot(...pts[0].map((v,k)=>v-pts.at(-1)[k]))*.38));
+    const dx=(a-x)/d*h,dy=(b-y)/d*h;
+    pts[i]=[x+dx*.75,y+dy*.75];
+    return '<polygon fill="'+col+'" points="'+[[x,y],[x+dx-dy*.49,y+dy+dx*.49],[x+dx+dy*.49,y+dy-dx*.49]].map(pos).join(' ')+'"/>';
+  }
+  let heads=e.kind==='<->'?head(0,1):'';
+  if(e.kind!=='--')heads+=head(pts.length-1,pts.length-2);
+  const d='M'+pts.map(pos).join(' L');
+  const wire='<path d="'+d+'" fill="none" stroke-linejoin="round" ';
+  let out=(e.joined?'':wire+'stroke="white" stroke-width="'+(width+4.5)+'"/>')+
+    wire+'stroke="'+col+'" stroke-width="'+width+'"'+(e.dashed?' stroke-dasharray="6 5"':'')+'/>'+heads;
+  if(e.junctions)for(const [x,y] of e.junctions)
+    out+='<circle cx="'+round(x)+'" cy="'+round(y)+'" r="'+Math.max(3.4,width*1.4)+'" fill="'+col+'"/>';
+  if(e.caption){
+    const {x,y,w,h}=e.caption;
+    include(x,y,w,h);
+    out+='<rect x="'+round(x-w/2)+'" y="'+round(y-h/2)+'" width="'+w+'" height="'+h+'" rx="6" fill="white"/>'+
+      textAt(e.text,x,y,15,colors(e.color)[2],650);
+  }
+  return out;
+}
+
+  let serial=0;
+  function render(source,assets={},authored=null,relations=[]) {
+    const {shapes,edges,slide}=parse(source,assets,authored,relations), index=new Map();
+    const ctx={index,assets,defs:[],pictures:new Map(),clip:new Map(),prefix:'od'+(++serial)+'_'};
+    let l=Infinity,t=Infinity,r=-Infinity,b=-Infinity;
+    function include(x,y,w,h){l=Math.min(l,x-w/2);r=Math.max(r,x+w/2);t=Math.min(t,y-h/2);b=Math.max(b,y+h/2);}
+    if(!shapes.length) include(0,0,160,76);
+    for(const s of shapes) {
+      index.set(s.id,s);
+      const angle=(s.rotate||0)*Math.PI/180, ca=Math.abs(Math.cos(angle)),sa=Math.abs(Math.sin(angle));
+      const ext=(s.stroke??3)+(s.shadow?12:0), rows=s.text.split('\n');
+      const w=Math.max(s.w,(s.paragraph?.w??Math.max(...rows.map(v=>measure(v,s.fs))))+(s.highlight?s.fs*.45:0));
+      const h=Math.max(s.h,s.paragraph?.h??s.fs*(s.text?rows.length:0)*1.35);
+      include(s.x,s.y,w*ca+h*sa+ext,w*sa+h*ca+ext);
+    }
+    route(shapes,edges);
+    const line=(e,i)=>'<g data-edge="'+i+'" data-from="'+esc(e.from)+'" data-to="'+esc(e.to)+'"'+(e.bundle?' data-bundle="'+esc(e.bundle)+'"':'')+'>'+
+      (e.points?wireSVG(e,include):edgeSVG(e,index.get(e.from),index.get(e.to),include))+'</g>';
+    // An annotation covers the wires. Its leader belongs directly below it, so
+    // a note about an annotated picture keeps a visible line.
+    const leaders=new Map();
+    let lines='';
+    edges.forEach((e,i)=>{
+      const svg=line(e,i);
+      if(index.get(e.from).mark)leaders.set(e.from,svg);else lines+=svg;
+    });
+    const width=slide?slide.w:Math.ceil(r-l)+50,height=slide?slide.h:Math.ceil(b-t)+50;
+    const draw=list=>list.map(s=>s.frameFor?'<g data-zone="'+esc(s.frameFor)+'">'+shapeSVG(s,ctx)+'</g>':shapeSVG(s,ctx)).join('');
+    const content=draw(shapes.filter(s=>!s.mark))+lines+shapes.filter(s=>s.mark).map(s=>(leaders.get(s.id)||'')+shapeSVG(s,ctx)).join('');
+    const area=slide?[0,0,width,height]:[Math.floor(l)-25,Math.floor(t)-25,width,height];
+    const frame='<rect width="'+width+'" height="'+height+'"/>';
+    if(slide)ctx.defs.push('<clipPath id="'+ctx.prefix+'page">'+frame+'</clipPath>');
+    return '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="'+area.join(' ')+
+      '" width="'+width+'" height="'+height+'" role="img" aria-label="'+esc(shapes.map(s=>s.paragraph?.plain||s.text||s.id).join('、').slice(0,500))+
+      '" font-family="system-ui, Yu Gothic, Hiragino Sans, Noto Sans CJK JP, sans-serif">'+
+      '<defs>'+ctx.defs.join('')+'</defs>'+(slide?'<g clip-path="url(#'+ctx.prefix+'page)"><g fill="'+pigment(slide.bg)+'">'+frame+'</g>'+content+'</g>':content)+'</svg>';
+  }
+// The caller formats the line number. Keep user-supplied IDs and unknown
+// diagnostics intact, including errors already written in English.
+function englishMessage(msg) {
+  const fixed = {
+    '文字列を半角の " で閉じてください。': 'Close the string with a straight double quote (").',
+    '図のソースを文字列で渡してください。': 'Pass the drawing source as a string.',
+    '入力は10万文字までです。': 'The drawing source may contain up to 100,000 characters.',
+    '要素数は500個までです。': 'Use at most 500 shapes and connections in total.',
+    '図形名は文字か _ で始めてください。': 'Start the shape ID with a letter or underscore. Example: item: box size=[100,80].',
+    '文字列のエスケープを確認してください。': 'Check the escape sequences inside the quoted string.',
+    'ラベルは制御文字を除く500文字以内にしてください。': 'Use at most 500 characters per label and remove control characters.',
+    '色名か #rrggbb で色を指定してください。': 'Use a named color or a six-digit hex value such as #84ABED.',
+    'slide は先頭に1回だけ書いてください。': 'Declare slide once, before any shapes or connections.',
+    'slide は縦横比または幅と高さ、背景色の順に指定します。': 'Choose a slide aspect ratio or specify both width and height, then set the background color.',
+    '接続先は別の図形を選んでください。': 'Connect two different shapes.',
+    'in を使うには先頭に slide が必要です。': 'Declare slide before using a layout slot such as in=left.',
+    'in の後に title、subtitle、left、right、body、page、または 1/3 等を指定してください。': 'Choose a slot for in. Use title, subtitle, left, right, body, page, or a column such as in=1/3.',
+    '列番号は総列数以下にしてください。': 'The column number cannot exceed the number of columns.',
+    '画面上の割合を使うときは先頭に slide を書きます。': 'Declare slide before using percentage coordinates on the page.',
+    'at には座標か図形名を指定します。例　at A.ne': 'Specify coordinates or a shape reference, such as at=[100,80] or at=photo.ne.',
+    '割合の前には図形名だけを書きます。': 'Use a shape ID without a compass point for percentage positions. Example: ref=photo at=[25%,50%].',
+    '辺の数は整数で指定してください。': 'Use a whole number for sides.',
+    '頂点は 0〜100 の x,y で指定してください。': 'Set both x and y of each vertex to a value between 0 and 100.',
+    '頂点は3〜128個です。': 'Specify between 3 and 128 vertices.',
+    'align は left、center、right から選びます。': 'Use align=left, align=center, or align=right.',
+    'points と sides は片方だけ指定できます。': 'Choose either points or sides for this polygon.',
+    'zoom は from で写真上の枠を選んでください。': 'Set from to the ID of a frame on the image. Example: detail: zoom from=frame.',
+    'focus には at で画像を指定します。': 'Set the image for this focus frame with ref=photo.',
+    'contain と cover は両方使えません。': 'Choose either contain or cover for the image.',
+    'focus は画像の上に置いてください。': 'A focus frame must reference an image. Example: ref=photo.',
+    '割合サイズには基準の図形か slide が必要です。': 'Percentage sizes require a reference shape or a slide.',
+    '拡大する枠を at で画像上に置いてください。': 'Place the frame to magnify on an image with ref=photo.',
+    'サイズまたは位置を確認してください。': 'Check the position and use positive dimensions, such as size=[100,80].',
+    '図形が見つかりません。': 'Shape not found.',
+    '移動量が不正です。': 'Use finite numbers for both movement offsets.',
+    '移動範囲を超えました。': 'The move exceeds the allowed range of -10,000 to 10,000.',
+    '設定名が不正です。': 'Unknown property name.',
+    '図形を選択してください。': 'Select a shape first.',
+    '設定値が不正です。': 'Invalid property value.',
+    'PNG、JPEG、WebPを選択してください。': 'Choose a PNG, JPEG, or WebP image.',
+    '画像は25 MB以内にしてください。': 'Choose an image of 25 MB or less.',
+    '画像データが大きすぎます。サイズを下げてください。': 'The image data is too large. Try a smaller image.',
+    '画像を開けませんでした。': 'Could not open the image.',
+    'ファイルの大きさをご確認ください。': 'Check the file size.',
+    'この形式のファイルは開けません。': 'This file format is not supported.',
+    '使えない画像データが含まれています。': 'The file contains invalid image data.',
+    'PNGを作成できません。': 'Could not create a PNG image.',
+    'PNGへの変換に失敗しました。': 'PNG conversion failed.'
+  };
+  if (Object.prototype.hasOwnProperty.call(fixed, msg)) return fixed[msg];
+  let m;
+  if ((m = /^(-?[\d.]+)〜(-?[\d.]+) の数値を指定してください。$/.exec(msg)))
+    return 'Enter a number between ' + m[1] + ' and ' + m[2] + '.';
+  if ((m = /^割合は ([\d.]+%) から (100%) で指定してください。$/.exec(msg)))
+    return 'Enter a percentage between ' + m[1] + ' and ' + m[2] + '.';
+  if ((m = /^線の指定「(.*)」を確認してください。$/u.exec(msg)))
+    return 'Check the connection property "' + m[1] + '".';
+  if ((m = /^図形「(.*)」は未対応です。図形一覧をご覧ください。$/u.exec(msg)))
+    return 'Unknown shape type "' + m[1] + '". Choose a type from the shape list.';
+  if ((m = /^図形名「(.*)」が重複しています。$/u.exec(msg)))
+    return 'Shape ID "' + m[1] + '" is already in use. Choose a unique ID.';
+  if ((m = /^「(.*)」の指定が重複しています。$/u.exec(msg))) {
+    const prop = m[1] === '位置' ? 'position' : m[1] === '色' ? 'color' : m[1];
+    return 'Set "' + prop + '" only once per shape.';
+  }
+  if ((m = /^指定「(.*)」を確認してください。文字列は " " で囲みます。$/u.exec(msg)))
+    return 'Check "' + m[1] + '". Use key=value properties and enclose strings in double quotes.';
+  if ((m = /^図形「(.*)」の位置指定が循環しています。$/u.exec(msg)))
+    return 'The position of "' + m[1] + '" depends on itself. Break the circular reference.';
+  if ((m = /^図形「(.*)」が見つかりません。$/u.exec(msg)))
+    return 'No shape has the ID "' + m[1] + '".';
+  if ((m = /^拡大する枠「(.*)」が見つかりません。$/u.exec(msg)))
+    return 'Cannot magnify the frame "' + m[1] + '". Check the frame ID.';
+  if ((m = /^画像を選択　(.*)$/u.exec(msg))) return 'Choose image: ' + m[1];
+  if ((m = /^読み込みエラー　(.*)$/u.exec(msg))) return 'Could not open the file. ' + englishMessage(m[1]);
+  return msg;
+}
+  // Orbfin source and portable JSON share one small, declarative model.
+  const figureKinds='annotation comparison layout structure concept report slide'.split(' ');
+  const predicates='labels compares partOf causes prevents requires shows movesTo changesTo represents pointsTo overlaps contains'.split(' ');
+  const flags='solid outline flat bold dashed shadow round decorative mono rich mark'.split(' ');
+  const colorsKeys='fill color border ink highlight'.split(' ');
+  const numericKeys='gap stroke font sides rotate radius alpha tint dim wrap leading'.split(' ');
+  const directions=Object.keys(dirs);
+  const refKeys=['group','from','ref',...directions];
+  const propertyOrder='src labels shows from in ref at left right above below gap offset size points sides fit radius align font wrap leading rich color fill ink border stroke highlight rotate alpha tint dim bold solid outline flat dashed shadow round group frameFor alt decorative mono mark'.split(' ');
+  const targetKeys=['labels','shows'];
+  const ID=/^[A-Za-z_][A-Za-z0-9_]*$/;
+  const isPct=v=>typeof v==='string'&&/^(?:[0-9]+\.?[0-9]*|\.[0-9]+)%$/.test(v);
+  const isID=v=>typeof v==='string'&&ID.test(v);
+  const isObj=v=>v&&typeof v==='object'&&!Array.isArray(v);
+  const isPair=(v,test)=>Array.isArray(v)&&v.length===2&&v.every(test);
+  const isNum=Number.isFinite;
+  const isStr=v=>typeof v==='string'&&v.length<=500&&!/[\u0000-\u0009\u000b-\u001f\ufffe\uffff]/.test(v);
+  const quote=JSON.stringify;
+  const repeated=(k,l)=>fail(l,'Duplicate field "'+k+'".');
+  function allowed(o,keys,l) {
+    if(!isObj(o))fail(l,'Expected an object.');
+    for(const k of Object.keys(o))if(!keys.includes(k))fail(l,'Unknown field "'+k+'".');
+  }
+  // No eval or expression language. A string uses JSON escaping, arrays are
+  // bounded to two dimensions, percentages keep their units.
+  function readOrbfin(source){
+    const doc={version:1,nodes:[],edges:[]}, marks=new Map(),lines=source.split(/\r\n?|\n/);
+    const add=(bucket,o,line)=>{
+      if(bucket==='slide'||bucket==='figure'){
+        if(doc[bucket])repeated(bucket,line);
+        if(doc.nodes.length||doc.edges.length)fail(line,'Place the header before the drawing.');
+        doc[bucket]=o;
+      }else (doc[bucket]??=[]).push(o);
+      const mark={line,last:line,comments:[],bucket};marks.set(o,mark);return mark;
+    };
+    let prev=null;
+    for(let i=0;i<lines.length;i++){
+      const raw=lines[i],line=i+1;
+      let p=0;
+      const bad=m=>fail(line,m+' (column '+(p+1)+')');
+      const space=()=>{while(p<raw.length&&/\s/.test(raw[p]))p++};
+      const take=re=>{re.lastIndex=p;const m=re.exec(raw);if(m){p=re.lastIndex;return m[0]}return ''};
+      const word=()=>{space();return take(/[A-Za-z_][A-Za-z0-9_]*/y)||bad('Expected an ASCII identifier. Put display text in double quotes.')};
+      function string(){
+        space();const s=take(/"(?:\\.|[^"\\])*"/y);
+        if(!s)bad('Expected a double-quoted string.');
+        try{return JSON.parse(s)}catch{bad('Invalid escape sequence.')}
+      }
+      function value(depth=0){
+        space();
+        if(raw[p]==='"')return string();
+        if(raw[p]==='['){
+          if(depth>1)bad('Expected a number or percentage.');
+          p++;space();const a=[];
+          if(raw[p]!==']'){
+            for(;;){
+              a.push(value(depth+1));space();
+              if(raw[p]!==',')break;
+              p++;
+            }
+          }
+          if(raw[p++]!==']')bad('Expected ] or comma.');
+          return a;
+        }
+        const t=take(/(?:(?!\/\/)[^ \t\r\n,\[\]"=])+/y);
+        if(!t)bad('Missing value.');
+        return numeric.test(t)?Number(t):t;
+      }
+      space();if(p===raw.length||raw.startsWith('//',p)){prev=null;continue}
+      let obj,mark;
+      if(p>0&&prev&&/^[A-Za-z_]\w*\s*=/.test(raw.slice(p))){
+        obj=prev;mark=marks.get(obj);mark.last=line;
+      }else{
+        const name=word();space();
+        if(raw[p]===':'){
+          p++;obj={id:name,type:word()};space();
+          if(raw[p]==='"')obj.text=string();
+          mark=add('nodes',obj,line);
+        } else if(arrows.some(a=>raw.startsWith(a,p))){
+          const kind=take(/<->|--|->/y);obj={fromNode:name,kind,toNode:word()};space();
+          if(raw[p]==='"')obj.text=string();
+          mark=add('edges',obj,line);
+        } else if(name==='slide'){
+          obj={};const ratio=take(/[0-9]+:[0-9]+/y);
+          if(ratio)obj.ratio=ratio;
+          mark=add('slide',obj,line);
+        } else if(name==='figure'){
+          obj={kind:word(),summary:string()};mark=add('figure',obj,line);
+        } else if(name==='group'){
+          obj={id:word(),label:string()};mark=add('groups',obj,line);
+        } else if(name==='rel'){
+          obj={from:word(),kind:word(),to:word()};space();
+          if(raw[p]==='"')obj.text=string();
+          mark=add('relations',obj,line);
+        } else bad('Expected "id: type" or "id -> id".');
+      }
+      space();
+      while(p<raw.length&&!raw.startsWith('//',p)){
+        const k=word();space();
+        if(own(obj,k))repeated(k,line);
+        if(targetKeys.includes(k)&&mark.bucket==='nodes'&&raw[p]!=='='){
+          obj[k]=take(/[A-Za-z_]\w*(?:->[A-Za-z_]\w*)?(?:#[1-9]\d*)?(?![^\s\/])/y)||bad('Name the target of '+k+' by its id, or a connector as from->to.');
+          space();continue;
+        }
+        if(!['nodes','edges','slide'].includes(mark.bucket)||['__proto__','constructor','prototype','text'].includes(k))
+          bad('Unexpected property "'+k+'".');
+        if(raw[p]==='='){
+          p++;space();
+          if((k==='alt'||k==='src'||k==='xLabel'||k==='yLabel')&&raw[p]!=='"')bad('Use double quotes for '+k+'.');
+          const v=value();
+          obj[k]=flags.includes(k)&&['true','false'].includes(v)?v==='true':v;
+        }else if(flags.includes(k))obj[k]=true;
+        else bad('Use '+k+'=value.');
+        space();
+      }
+      if(raw.startsWith('//',p))mark.comments.push(raw.slice(p));
+      prev=obj;
+    }
+    return {doc,marks,lines};
+  }
+
+
+  function checkModel(state){
+    const {doc,marks}=state;
+    const loc=o=>marks.get(o)?.line||1;
+    const err=(o,msg)=>fail(loc(o),msg);
+    allowed(doc,['version','figure','slide','nodes','edges','groups','relations'],1);
+    if(doc.version!==1||!Array.isArray(doc.nodes))fail(1,'Expected Orbfin JSON with version 1 and a nodes array.');
+    for(const k of ['groups','relations','edges'])if(own(doc,k)&&(!Array.isArray(doc[k])||doc[k].length>500))fail(1,'Expected '+k+' to be an array of at most 500 items.');
+    const {slide,figure,groups=[],nodes,relations=[],edges=[]}=doc;
+    if(nodes.length+edges.length>500)fail(1,'At most 500 nodes and edges combined.');
+    const all=new Set(),gids=new Set(),byID=new Map(),refs=new Set(),lines=[],renderLines=[];
+    function add(o,row){lines.push(row);renderLines.push(loc(o))}
+    if(own(doc,'figure')){
+      allowed(figure,['kind','summary'],loc(figure));
+      if(!figureKinds.includes(figure.kind)||!isStr(figure.summary)||!figure.summary.trim())err(figure,'Use figure '+figureKinds.join(' | ')+' followed by a quoted summary.');
+    }
+    if(own(doc,'slide')){
+      allowed(slide,['ratio','size','background'],loc(slide));
+      if(own(slide,'ratio')&&!['16:9','1:1','9:16','4:3'].includes(slide.ratio))err(slide,'Unknown slide ratio.');
+      if(own(slide,'size')&&(slide.ratio||!isPair(slide.size,isNum)))err(slide,'Choose a ratio or size=[width,height].');
+      if(own(slide,'background')&&!(typeof slide.background==='string'&&color(slide.background)))err(slide,'Invalid slide background.');
+      add(slide,'slide '+(slide.size?slide.size.join(' '):slide.ratio||'16:9')+' '+(slide.background||'white'));
+    }
+    function register(o){
+      if(!isID(o.id))err(o,'Use an ASCII id starting with a letter or _.');
+      if(all.has(o.id))err(o,'Duplicate id "'+o.id+'".');all.add(o.id);
+    }
+    for(const g of groups){
+      allowed(g,['id','label'],loc(g));register(g);gids.add(g.id);
+      if(!isStr(g.label)||!g.label.trim())err(g,'Give the group a quoted label.');
+    }
+    for(const n of nodes){
+      allowed(n,['id','type','text',...propertyOrder],loc(n));register(n);byID.set(n.id,n);
+      const bad=msg=>err(n,n.id+' — '+msg),has=k=>own(n,k);
+      if(has('labels')||has('shows'))bad('Use labels with note, badge or frame, and shows with image.');
+      if(!types.includes(n.type))bad('Unknown shape type "'+n.type+'".');
+      if(n.type!=='text'&&['wrap','leading','rich'].some(has))bad('wrap, leading and rich are text options.');
+      if(has('frameFor')&&(n.type!=='box'||n.frameFor!==n.group||!n.decorative||!gids.has(n.group)))bad('frameFor needs a decorative group rectangle.');
+      if(has('group')&&!gids.has(n.group))bad('Undefined group "'+n.group+'".');
+      for(const k of ['text','alt','src'])if(has(k)&&!isStr(n[k]))bad('Invalid '+k+' string.');
+      const photoBox=n.type==='box'&&has('src')&&!n.frameFor;
+      if(n.type==='image'?has('text'):!photoBox&&(has('src')||has('fit')))
+        bad('Use src and fit on an image or a photo box. Only a box can also have a caption.');
+      if(has('src')&&!n.src.trim())bad('Empty asset name.');
+      if(has('from')!==(n.type==='zoom'))bad('Only zoom requires from=frame.');
+      if(has('fit')&&!['cover','contain'].includes(n.fit))bad('Use fit=cover or fit=contain.');
+      for(const k of flags)if(has(k)&&typeof n[k]!=='boolean')bad(k+' must be a boolean.');
+      for(const k of numericKeys)if(has(k)&&!isNum(n[k]))bad(k+' must be numeric.');
+      for(const k of colorsKeys)if(has(k)&&!(typeof n[k]==='string'&&color(n[k])))bad('Invalid '+k+' color.');
+      for(const k of refKeys)if(has(k)&&!isID(n[k]))bad(k+' must be an id.');
+      if(has('round')&&!['image','zoom','focus'].includes(n.type))bad('round is available for image, focus and zoom.');
+      if(n.type==='focus'&&!(n.ref||typeof n.at==='string'))bad('A focus requires an image reference.');
+      if(has('align')&&!['left','center','right'].includes(n.align))bad('Invalid text alignment.');
+      if(has('in')&&!(typeof n.in==='string'&&/^(?:title|subtitle|body|left|right|page|[1-6]\/[1-6])$/.test(n.in)))bad('Invalid layout slot.');
+      if(has('points')&&(!Array.isArray(n.points)||n.points.length>128||n.points.length<3||!n.points.every(a=>isPair(a,isNum))))bad('Expected points=[[x,y],[x,y],[x,y],...].');
+      if(has('offset')&&!isPair(n.offset,isNum))bad('Use offset=[dx,dy].');
+      const dir=directions.find(has);
+      if(has('gap')&&!dir)bad('gap requires a relative direction.');
+      if([...directions,'in'].filter(has).length+Number(has('at')||has('ref'))>1)bad('Use one position per node.');
+      if(has('ref')&&has('at')&&!isPair(n.at,isPct))bad('Use ref=parent with at=[x%,y%].');
+      if(has('at')&&!isPair(n.at,isNum)&&!isPair(n.at,isPct)&&!(typeof n.at==='string'&&/^[A-Za-z_]\w*(?:\.(?:n|s|e|w|ne|nw|se|sw|c))?$/.test(n.at)))bad('Use at=[x,y], at=[x%,y%] or at=id.ne.');
+      const row=[n.type,n.id];
+      if(has('text'))row.push(quote(n.text));
+      else if(n.type==='image'&&has('src'))row.push(quote(n.src));
+      if(has('ref'))row.push('at',n.ref,...(n.at||[]));
+      else if(has('at'))row.push('at',...[n.at].flat());
+      else if(dir)row.push(dir,n[dir],n.gap??'');
+      else if(has('in'))row.push('in',n.in);
+      if(has('from'))row.push('from',n.from);
+      if(has('size')){
+        const single=['pin','circle','star','burst','ring'].includes(n.type);
+        let v=n.size;
+        if(isNum(v)||isPct(v))v=single?[v]:[v,v];
+        else if(!isPair(v,isNum)&&!(isPair(v,isPct)&&!single))bad('Expected a scalar size or a matching [width,height] pair.');
+        row.push('size',...v);
+      }
+      if(has('offset'))row.push('offset',...n.offset);
+      if(has('fit'))row.push(n.fit);
+      if(has('points'))row.push('points',...n.points.map(a=>a.join(',')));
+      if(has('color'))row.push(n.color);
+      for(const k of ['align',...colorsKeys,...numericKeys])if(has(k)&&k!=='gap'&&k!=='color')row.push(k,n[k]);
+      for(const k of flags)if(n[k]===true&&!['decorative','mark'].includes(k))row.push(k);
+      add(n,row.join(' '));
+    }
+    for(const e of edges){
+      allowed(e,['fromNode','toNode','kind','text','stroke','color','dashed','route','bundle'],loc(e));
+      if(!isID(e.fromNode)||!isID(e.toNode)||!arrows.includes(e.kind))err(e,'Invalid connector.');
+      const row=[e.fromNode,e.kind,e.toNode];
+      if(own(e,'text')){if(!isStr(e.text))err(e,'Invalid edge label.');row.push(quote(e.text))}
+      if(own(e,'color')){if(typeof e.color!=='string'||!color(e.color))err(e,'Invalid connector color.');row.push(e.color)}
+      if(own(e,'stroke')){if(!isNum(e.stroke))err(e,'Expected a numeric stroke.');row.push('stroke',e.stroke)}
+      if(own(e,'dashed')&&typeof e.dashed!=='boolean')err(e,'dashed must be a boolean.');
+      if(own(e,'route')){
+        if(!['direct','horizontal','vertical','auto','ortho'].includes(e.route))err(e,'Expected route=auto, horizontal, vertical, ortho or direct.');
+        row.push('route',e.route);
+      }
+      if(own(e,'bundle')){
+        if(!isID(e.bundle)||e.text||e.kind!=='->'||e.route==='direct')err(e,'Use bundle=name on unlabelled one-way arrows.');
+        row.push('bundle',e.bundle);
+      }
+      if(e.dashed)row.push('dashed');add(e,row.join(' '));
+    }
+    const sets=new Map();
+    for(const e of edges)if(e.bundle){
+      if(!sets.has(e.bundle))sets.set(e.bundle,[]);
+      sets.get(e.bundle).push(e);
+    }
+    for(const list of sets.values()){
+      const e=list[0],a=new Set(list.map(t=>t.fromNode)),b=new Set(list.map(t=>t.toNode));
+      if(list.length<2||!(a.size===1&&b.size===list.length||b.size===1&&a.size===list.length))
+        err(e,'A bundle needs two or more distinct branches with one common source or target.');
+      if(list.some(x=>(x.color??'gray')!==(e.color??'gray')||!!x.dashed!==!!e.dashed||(x.stroke??2.25)!==(e.stroke??2.25)))
+        err(e,'Use matching color, dash and stroke in a bundle.');
+    }
+    for(const r of relations){
+      allowed(r,['from','kind','to','text'],loc(r));
+      if(!predicates.includes(r.kind))err(r,'Unknown relation. Use '+predicates.join(', ')+'.');
+      if(!all.has(r.from)||!all.has(r.to)||r.from===r.to)err(r,'Relation endpoints must reference two different nodes or groups.');
+      if(own(r,'text')&&!isStr(r.text))err(r,'Invalid relation text.');
+      refs.add(r.from);refs.add(r.to);
+    }
+    for(const n of nodes)if(n.decorative&&refs.has(n.id))err(n,'A decorative node cannot be a semantic endpoint.');
+    // Only composition is acyclic. A process or feedback loop may have cycles.
+    const parents=new Map();
+    const parent=(child,id)=>{if(!parents.has(child))parents.set(child,new Set());parents.get(child).add(id)};
+    for(const n of nodes)if(n.group)parent(n.id,n.group);
+    for(const r of relations){
+      if(r.kind==='partOf')parent(r.from,r.to);
+      if(r.kind==='contains')parent(r.to,r.from);
+    }
+    const inPath=new Set(),done=new Set();
+    const visit=id=>{
+      if(done.has(id))return;
+      if(inPath.has(id))fail(loc(relations.find(r=>r.from===id||r.to===id)),'Circular containment at '+id+'.');
+      inPath.add(id);for(const p of parents.get(id)||[])visit(p);inPath.delete(id);done.add(id);
+    };
+    for(const id of parents.keys())visit(id);
+    Object.assign(state,{raw:lines.join('\n'),renderLines,byID});
+    return state;
+  }
+
+  function compile(s,assets={},marks=new Map()){
+    const state=checkModel({doc:s,marks});
+    try{state.scene=parse(state.raw,assets,state.doc.nodes,state.doc.relations)}
+    catch(e){if(e.line)fail(state.renderLines[e.line-1]||1,e.message.replace(/^Line \d+: /,''));throw e}
+    for(const el of [...state.scene.shapes,...state.scene.edges])el.line=state.renderLines[el.line-1]||el.line;
+    return state;
+  }
+  function renderDoc(s,a={}){
+
+    const state=compile(s,a);
+    const data=render(state.raw,a,state.doc.nodes,state.doc.relations);
+    if(!state.doc.figure)return data;
+    return data.replace(/aria-label="[^"]*"/,()=> 'aria-label="'+esc(state.doc.figure.summary)+'"');
+  }
+  function literal(v){
+    if(Array.isArray(v))return '['+v.map(literal).join(',')+']';
+    return String(v);
+  }
+  function settings(o,keys){
+    return keys.filter(k=>own(o,k)).map(k=>{
+      const v=o[k];
+      if(targetKeys.includes(k))return k+' '+v;
+      return v===true?k:k+'='+(['src','alt','xLabel','yLabel'].includes(k)?quote(v):literal(v));
+    });
+  }
+  function statement(o,kind){
+    const text=own(o,'text')?' '+quote(o.text):'';
+    if(kind==='figure')return 'figure '+o.kind+' '+quote(o.summary);
+    if(kind==='groups')return 'group '+o.id+' '+quote(o.label);
+    if(kind==='relations')return ['rel',o.from,o.kind,o.to].join(' ')+text;
+    if(kind==='slide')return ['slide',...(o.ratio?[o.ratio]:[]),...settings(o,['size','background'])].join(' ');
+    if(kind==='edges')return [[o.fromNode,o.kind,o.toNode].join(' ')+text,...settings(o,['color','stroke','dashed','route','bundle'])].join(' ');
+    const first=o.id+': '+o.type+text,parts=settings(o,propertyOrder);
+    const rows=[first];
+    for(const p of parts){
+      // A continued line starts with a property assignment, never a bare flag.
+      if(p.includes('=') && (rows.at(-1).length+p.length>68 || p.startsWith('alt=')&&p.length>28))
+        rows.push('  '+p);
+      else rows[rows.length-1]+=' '+p;
+    }
+    return rows.join('\n');
+  }
+  function serialize(doc){
+    const chunks=[];
+    const header=[];
+    if(doc.figure)header.push(statement(doc.figure,'figure'));
+    if(doc.slide)header.push(statement(doc.slide,'slide'));
+    if(header.length)chunks.push(header.join('\n'));
+    for(const k of ['groups','nodes','edges','relations']){
+      if(doc[k]?.length)chunks.push(doc[k].map(o=>statement(o,k)).join('\n'));
+    }
+    return chunks.join('\n\n');
+  }
+  function describe(src,a={}){
+
+    const {doc,scene}=compile(src,a);
+    const warnings=[],structure=[],nodes=[],unverified=[];
+    if(!doc.figure)warnings.push('Figure purpose is unspecified.');
+    const groups=(doc.groups||[]).map(g=>({...g,members:doc.nodes.filter(n=>n.group===g.id).map(n=>n.id)}));
+    const named=new Set((doc.relations||[]).filter(r=>r.kind==='labels').map(r=>r.to));
+    const endpoints=new Set([...(doc.edges||[]).flatMap(e=>[e.fromNode,e.toNode]),...scene.shapes.flatMap(n=>[n.ref,n.from])]);
+    for(const [i,n] of doc.nodes.entries()){
+      const q=scene.shapes[i];
+      if(n.decorative&&!endpoints.has(n.id))continue;
+      const v={id:n.id,type:n.type};
+      for(const k of ['text','alt','group','decorative'])if(n[k])v[k]=n[k];
+      if(q.paragraph){
+        v.text=q.paragraph.plain;
+        v.lines=q.paragraph.lines;
+        for(const k of ['wrap','leading','rich'])if(own(n,k))v[k]=n[k];
+      }
+      if(n.type==='image'||q.attachment){
+        v.asset=q.asset;v.fit=q.fit;
+        if(q.attachment){
+          const p=q.attachment;
+          v.imageBounds=[p.x,p.y,Math.min(p.w,p.iw),Math.min(p.h,p.ih)].map(round);
+        }
+        unverified.push(n.id);
+        if(!n.alt?.trim())warnings.push(n.id+': image content unknown. Supply alt text.');
+        if(q.missing)warnings.push(n.id+': no image supplied to layout. Bounds use placeholder proportions.');
+      }else if(['focus','box','ellipse','circle','polygon','pin'].includes(n.type)&&
+         scene.shapes.some(p=>p.id===q.ref&&p.type==='image')&&!n.alt&&!n.text&&!named.has(n.id)&&!n.decorative)
+        warnings.push(n.id+': the marked feature is unnamed.');
+      v.bounds=[q.x,q.y,q.w,q.h].map(round);
+      if(n.rotate)v.rotation=n.rotate;
+      if(n.type==='polygon'&&n.points)v.points=n.points;
+      if(n.sides)v.sides=n.sides;
+      for(const k of ['highlight','border','fill','dashed','color'])if(n[k])v[k]=n[k];
+      if(n.in)v.slot=n.in;
+      if(n.type==='zoom')structure.push({from:n.id,kind:'magnifies',to:n.from});
+      if(q.ref){
+        const e={from:n.id,kind:q.dir||'anchoredTo',to:q.ref};
+        if(q.fx!=null)e.at=n.at;
+        if(q.anchor&&q.anchor!=='c')e.anchor=q.anchor;
+        if(n.size)e.size=n.size;
+        if(n.offset)e.offset=n.offset;
+        structure.push(e);
+      }
+      nodes.push(v);
+    }
+    const present=new Set(nodes.map(n=>n.id));
+    for(const g of groups)g.members=g.members.filter(id=>present.has(id));
+    const edges=(doc.edges||[]).map(e=>({...e}));
+    const relations=(doc.relations||[]).map(r=>({...r}));
+    const marks=new Set(doc.nodes.filter(n=>n.mark).map(n=>n.id));
+    if(edges.some(e=>!e.text&&!marks.has(e.fromNode)&&!marks.has(e.toNode)&&!structure.some(s=>s.kind==="magnifies"&&s.from===e.toNode&&s.to===e.fromNode)&&!relations.some(r=>r.from===e.fromNode&&r.to===e.toNode)))
+      warnings.push('Unlabelled connectors have no declared semantic meaning.');
+    return {figure:doc.figure||null,groups,relations,structure,nodes,edges,
+      reading:'Figure, labels, alt text and relations are author statements. Structure records geometric references. Edges are drawn connectors only. No pixels were analyzed.',
+      coordinates:'bounds=[centerX,centerY,width,height], origin top left on slides, +y down. Percentages refer to the parent image or shape.',
+      slide:scene.slide,unverifiedImages:unverified,warnings};
+  }
+
+
+  return { route, reach:distance, readOrbfin, fail, compile, render:renderDoc, statement, describe, serialize, settings,
+    assetOK, predicates:Object.freeze(predicates), photoBoxSize, inkOn:fill=>contrast(pigment(fill)), types, propertyOrder, isStr, isID, isPair, color };
+})();
+
+// Position natural rectangles. The optional frame supplies a center, not a
+// scale factor: text stays readable even when the host asks for a small box.
+function polarPlan(n, sizes, frame=null) {
+  const isHub = n.type==='radial', packed = n.type==='cluster';
+  const error = s => { throw new Error(n.id+' — '+s); };
+  if(!packed && !isHub && n.type!=='orbit')error('Unknown layout.');
+  const count = sizes.length, minimum = packed ? 1 : isHub ? 3 : 2;
+  if(count<minimum)error(isHub ? 'radial needs a hub followed by at least two items.' :
+    packed ? 'cluster needs at least one item.' : 'orbit needs at least two items.');
+  const gap = n.gap ?? (packed ? 14 : isHub ? 32 : 20);
+  if(!Number.isFinite(gap) || gap<0)error('gap must be a nonnegative number.');
+  if(sizes.some(s=>![s.w,s.h].every(v=>Number.isFinite(v)&&v>0)))error('Expected positive item dimensions.');
+  const cx = frame?.x ?? 0, cy = frame?.y ?? 0;
+  const avg = k => sizes.reduce((sum,s)=>sum+s[k],0)/count;
+  const mw = avg('w'), mh = avg('h');
+  let best, cost = Infinity;
+  // Center the actual bounds rather than the mathematical hub. Odd numbers
+  // of satellites and mixed label lengths need different margins per side.
+  function consider(points,preferred,penalty,weight=1) {
+    let l=Infinity,t=Infinity,r=-Infinity,b=-Infinity;
+    points.forEach(({x,y},i)=>{
+      const {w,h}=sizes[i];
+      l=Math.min(l,x-w/2); r=Math.max(r,x+w/2);
+      t=Math.min(t,y-h/2); b=Math.max(b,y+h/2);
+    });
+    const w=r-l,h=b-t;
+    const score=weight*Math.sqrt(w*h)*Math.exp(penalty*Math.abs(Math.log(w/h/preferred)));
+    if(score>=cost)return;
+    cost=score;
+    best={w,h,slots:points.map(({x,y},i)=>({
+      x:cx+x-(l+r)/2,y:cy+y-(t+b)/2,w:sizes[i].w,h:sizes[i].h
+    }))};
+  }
+  if(packed) {
+    // Approximate a disk with horizontal rows sampled at their midpoints.
+    // Adjacent equal-length rows are staggered to avoid a rectangular grid.
+    const expected=Math.sqrt(count*(mw+gap)/(mh+gap)/1.48);
+    const low=count<=20 ? 1 : Math.max(1,Math.floor(expected*.6));
+    const high=Math.min(count, Math.max(low,Math.ceil(expected*1.5)+1));
+    for(let rows=Math.min(low,count);rows<=high;rows++) {
+      const chord=Array.from({length:rows},(_,i)=>Math.sqrt(1-((2*i+1)/rows-1)**2));
+      const total=chord.reduce((a,b)=>a+b,0);
+      const lengths=chord.map(v=>1+(count-rows)*v/total);
+      const sizesByRow=lengths.map(Math.floor);
+      const remainder=count-sizesByRow.reduce((a,b)=>a+b,0);
+      lengths.map((v,i)=>({i,f:v-sizesByRow[i]}))
+        .sort((a,b)=>b.f-a.f||a.i-b.i)
+        .slice(0,remainder).forEach(({i})=>sizesByRow[i]++);
+      // Score a symmetric honeycomb candidate too. With eight items,
+      // for example, three, two and three keep both outer rows balanced.
+      const variants=[sizesByRow];
+      if(count%rows===Math.ceil(rows/2)&&rows%2===1&&rows>1)
+        variants.push(Array.from({length:rows},(_,j)=>Math.floor(count/rows)+(j%2===0?1:0)));
+      for(const sizesByRow of variants) {
+        const positions=[];
+        let y=0;
+        sizesByRow.forEach((len,j)=>{
+          const row=sizes.slice(positions.length,positions.length+len);
+          const height=Math.max(...row.map(s=>s.h));
+          const width=row.reduce((acc,s)=>acc+s.w,0)+(len-1)*gap;
+          const stagger=len===sizesByRow[j-1]||len===sizesByRow[j+1];
+          let x=-width/2+(stagger ? (j%2?1:-1)*Math.min((mw+gap)/4,height*.46) : 0);
+          for(const item of row) {
+            positions.push({x:x+item.w/2,y:y+height/2});
+            x+=item.w+gap;
+          }
+          y+=height+gap;
+        });
+        const unequal=sizesByRow.reduce((sum,len,j)=>sum+Math.abs(len-sizesByRow[rows-1-j]),0);
+        consider(positions,1.56,.43,1+.04*unequal/rows);
+      }
+    }
+    return best;
+  }
+
+  const satellites=count-(isHub?1:0);
+  const unit=sizes.map((s,i)=>{
+    if(isHub&&i===0)return {x:0,y:0};
+    const index=i-(isHub?1:0);
+    if(satellites===2)return {x:index?1:-1,y:0};
+    const theta=index*2*Math.PI/satellites - Math.PI/2;
+    const snap=v=>Math.abs(v)<1e-10 ? 0 : v;
+    return {x:snap(Math.cos(theta)),y:snap(Math.sin(theta))};
+  });
+  // For a chosen ellipse ratio, a single scale controls all positions.
+  // Each pair contributes a lower bound on that scale. One separated axis
+  // suffices. Testing several ratios avoids waste with long horizontal labels.
+  const preferred=Math.max(.88,Math.min(2.1,Math.sqrt(mw/mh)*1.12));
+  const ratios=count>128||satellites===2 ? [preferred] :
+    [1,1.12,1.25,1.4,1.55,1.7,1.85,2,2.2,2.5,2.8,preferred];
+  const ratioFor=(d,extent)=>d<1e-10 ? Infinity : extent/d;
+  for(const aspect of ratios) {
+    const p=unit.map(u=>({x:u.x*aspect,y:u.y}));
+    let radius=0;
+    for(let i=0;i<count;i++){
+      for(let j=0;j<i;j++){
+        const xgap=ratioFor(Math.abs(p[i].x-p[j].x),(sizes[i].w+sizes[j].w)/2+gap);
+        const ygap=ratioFor(Math.abs(p[i].y-p[j].y),(sizes[i].h+sizes[j].h)/2+gap);
+        radius=Math.max(radius,Math.min(xgap,ygap));
+      }
+    }
+    if(isHub){
+      // A spoke must also miss every unrelated label. Test separation along
+      // X, Y or the normal of the spoke, using a small allowance for ink.
+      const span=(u,v)=>Math.max(0,Math.min(0,u)-v,v-Math.max(0,u));
+      for(let i=1;i<count;i++){
+        const a=p[i];
+        for(let j=1;j<count;j++){
+          if(j===i)continue;
+          const b=p[j], x=sizes[j].w/2+5, y=sizes[j].h/2+5;
+          const outside=Math.min(ratioFor(span(a.x,b.x),x),ratioFor(span(a.y,b.y),y),
+            ratioFor(Math.abs(a.x*b.y-a.y*b.x),Math.abs(a.y)*x+Math.abs(a.x)*y));
+          radius=Math.max(radius,outside);
+        }
+      }
+    }else if(satellites>2){
+      // Preserve visible negative space at the middle of an orbit.
+      for(let j=0;j<count;j++)radius=Math.max(radius,Math.min(
+        ratioFor(Math.abs(p[j].x),sizes[j].w/2+mw*.28+gap/2),
+        ratioFor(Math.abs(p[j].y),sizes[j].h/2+mh*.28+gap/2)));
+    }
+    radius+=.001;
+    consider(p.map(v=>({x:v.x*radius,y:v.y*radius})),preferred,.32);
+  }
+  return best;
+}
+
+// Intrinsic sizing is independent of a DOM, device pixel ratio and available fonts.
+// It deliberately leaves a little room for cross-platform text metrics.
+const polarTypes=new Set(['radial','orbit','cluster']);
+const squareTypes=new Set(['circle','ring','pin','star','burst']);
+const locations=['at','in','ref','left','right','above','below'];
+const positioned=n=>locations.some(k=>own(n,k));
+const sum=a=>a.reduce((t,x)=>t+x,0);
+const maxOf=(a,k)=>Math.max(0,...a.map(v=>v[k]));
+const digit=x=>Math.round(x*10000)/10000;
+function advance(c){
+  if(/[\u0300-\u036f\ufe0e\ufe0f\u200d]/u.test(c))return 0;
+  if(/[MW@%]/.test(c))return 1.04;
+  if(/[A-Z]/.test(c))return .81;
+  return c.charCodeAt(0)<128 ? .66 : 1.06;
+}
+function textInfo(text,fs,limit=Infinity){
+  const lines=[];
+  for(const line of String(text??'').split('\n')){
+    let row='',width=0;
+    for(const token of line.match(/[A-Za-z0-9_.-]+|./gu)||[]){
+      const chars=Array.from(token);
+      const units=sum(chars.map(advance))*fs;
+      if(units<=limit){
+        if(row && width+units>limit){lines.push(row.trimEnd());width=0;row=''}
+        if(!row&&token===' '&&lines.length)continue;
+        row+=token;width+=units;
+      }else for(const ch of chars){
+        const cw=advance(ch)*fs;
+        if(row&&width+cw>limit){lines.push(row);width=0;row=''}
+        row+=ch;width+=cw;
+      }
+    }
+    lines.push(row);
+  }
+  const value=lines.join('\n');
+  return {display:value.length<=500?value:String(text??''),w:Math.ceil(Math.max(...lines.map(t=>sum(Array.from(t).map(advance))))*fs),
+    h:Math.ceil(lines.length*fs*1.35)};
+}
+function intrinsicLeaf(n,assets,excerpt){
+  const fs=n.font??(n.type==='code'?16:18);
+  const txt=n.type==='code'?excerpt(n):n.text;
+  const limit=({code:Infinity,text:540,box:310})[n.type]??210;
+  const paragraph=n.type==='text'&&(n.rich||n.wrap!==undefined||n.leading!==undefined);
+  const m=paragraph?paragraphInfo(txt??'',fs,n):textInfo(txt,fs,limit);
+  let tw=m.w+(n.highlight?fs*.46:0),th=m.h;
+  let w=Math.max(128,tw+42),h=Math.max(60,th+28);
+  switch(n.type){
+    case 'box': if(n.src)({w,h}=Core.photoBoxSize(own(assets,n.src)?assets[n.src]:null,tw,txt?th:0)); break;
+    case 'image':{
+      const a=assets[n.src??n.id], [iw,ih]=Core.assetOK(a)?[a.w,a.h]:[600,400];
+      const k=Math.min(500/iw,320/ih);
+      w=Math.max(1,iw*k);h=Math.max(1,ih*k);break;
+    }
+    case 'zoom': w=h=184;break;
+    case 'pin': w=h=Math.max(34,tw+13);break;
+    case 'text':case 'code': w=tw+8;h=th+4;break;
+    case 'circle':case 'ring': w=h=Math.max(92,Math.hypot(tw,th)+34);break;
+    case 'star':case 'burst':w=h=Math.max(118,Math.hypot(tw,th)*2.35+22);break;
+    case 'pentagon':case 'polygon':case 'octagon':case 'hexagon':
+      w=h=Math.max(104,Math.hypot(tw,th)*((n.sides===3)?2.25:1.36)+30);break;
+    case 'triangle':w=Math.max(136,tw*2.25+36);h=Math.max(108,th*2.8+24);break;
+    case 'diamond':w=Math.max(140,tw*1.95+40);h=Math.max(102,th*2+48);break;
+    case 'cylinder':h=Math.max(94,th*1.75+36);break;
+    case 'ellipse':case 'cloud':w=Math.max(152,tw*1.4+44);h=Math.max(94,th*1.8+34);break;
+    case 'trapezoid':case 'parallelogram':w=Math.max(148,tw*1.5+42);h=Math.max(72,th+34);break;
+    case 'doubleArrow':case 'arrow':w=Math.max(168,tw*1.65+44);h=Math.max(88,th*2.5+28);break;
+    case 'chevron':w=Math.max(148,tw+82);h=Math.max(68,th+34);break;
+    case 'callout':h=Math.max(92,th*1.5+34);break;
+    case 'cross':w=h=Math.max(110,tw+38,3.25*th+15);break;
+    case 'heart':case 'flag':case 'lightning':case 'corner':w=Math.max(112,tw*1.8+46);h=Math.max(104,th*2+40);break;
+  }
+  if(pair(n.size))[w,h]=n.size;
+  else if(Number.isFinite(n.size))w=h=n.size;
+  const rot=Math.abs((n.rotate??0)*Math.PI/180),si=Math.abs(Math.sin(rot)),co=Math.abs(Math.cos(rot));
+  const ext=Math.max(0,(n.stroke??2)-3)+(n.shadow?12:0);
+  return {w:Math.ceil(w*co+h*si+ext),h:Math.ceil(w*si+h*co+ext),bodyW:w,bodyH:h,display:paragraph?txt:m.display};
+}
+// Balance wrap lines, keeping source order. A final, very short line is costly too.
+function wrapPlan(items,limit,gap){
+  const count=items.length,best=Array(count+1).fill(Infinity),next=[];
+  best[count]=0;
+  for(let a=count-1;a>=0;a--){
+    let w=0;
+    for(let b=a;b<count;b++){
+      w+=items[b].w+(b===a?0:gap);
+      if(b!==a&&w>limit)break;
+      const cost=(limit-w)**2+best[b+1]+limit*limit*.04;
+      if(cost<best[a]){best[a]=cost;next[a]=b+1}
+    }
+  }
+  const slots=[];
+  let top=0,maxW=0;
+  for(let i=0;i<count;i=next[i]){
+    const line=items.slice(i,next[i]),w=sum(line.map(s=>s.w))+(line.length-1)*gap,h=maxOf(line,'h');
+    let left=-w/2;
+    maxW=Math.max(w,maxW);
+    for(const it of line){
+      slots.push({x:left+it.w/2,y:top+h/2,w:it.w,h:it.h});
+      left+=it.w+gap;
+    }
+    top+=h+gap;
+  }
+  const height=top-gap;
+  for(const s of slots)s.y-=height/2;
+  return {w:maxW,h:height,slots};
+}
+function layoutPlan(n,items,frame=null){
+  const k=n.type, count=items.length, gap=n.gap??16;
+  if(polarTypes.has(k))return polarPlan(n,items);
+  if(k==='wrap')return wrapPlan(items,frame?.w??n.size?.[0]??Math.max(660,maxOf(items,'w')),gap);
+  if(k==='overlay'){
+    const w=frame?.w??maxOf(items,'w'),h=frame?.h??maxOf(items,'h');
+    const slots=items.map((q,i)=>{
+      const anchor=n.children[i].anchor??'c';
+      if(!/^(c|n|s|e|w|ne|nw|se|sw)$/.test(anchor))throw Error(n.children[i].id+' — Unknown anchor.');
+      const dx=anchor.includes('e')?1:anchor.includes('w')?-1:0,dy=anchor.includes('s')?1:anchor.includes('n')?-1:0;
+      const x=dx*Math.max(0,(w-q.w)/2-gap),y=dy*Math.max(0,(h-q.h)/2-gap);
+      return {x,y,w:q.w,h:q.h};
+    });
+    return {w,h,slots};
+  }
+  const cols=k==='grid'?n.cols??2:k==='stack'?1:count,rows=Math.ceil(count/cols);
+  const equal=k==='grid'||n.equal===true;
+  const maxW=maxOf(items,'w'),maxH=maxOf(items,'h');
+  let widths=Array.from({length:cols},(_,i)=>equal||cols===1?maxW:items[i].w);
+  let heights=Array.from({length:rows},(_,i)=>equal||rows===1?maxH:items[i].h);
+  const fit=(natural,available,weights)=>{
+    if(weights){
+      const unit=available===undefined?Math.max(...natural.map((x,i)=>x/weights[i])):(available-gap*(weights.length-1))/sum(weights);
+      return weights.map(v=>unit*v);
+    }
+    if(available===undefined)return natural;
+    const spare=(available-sum(natural)-gap*(natural.length-1))/natural.length;
+    return natural.map(d=>d+spare);
+  };
+  widths=fit(widths,frame?.w,k==='row'?n.weights:null);
+  heights=fit(heights,frame?.h,k==='stack'?n.weights:null);
+  const w=sum(widths)+gap*(cols-1),h=sum(heights)+gap*(rows-1);
+  const slots=[];
+  let y=-h/2;
+  for(let row=0;row<rows;row++){
+    let x=-w/2;
+    for(let col=0;col<cols&&slots.length<count;col++){
+      slots.push({x:x+widths[col]/2,y:y+heights[row]/2,w:widths[col],h:heights[row]});
+      x+=widths[col]+gap;
+    }
+    y+=heights[row]+gap;
+  }
+  return {w,h,slots};
+}
+
+// One annotation vocabulary for Orbfin figures and for Mermaid diagrams.
+// Both readers validate against this table and both renderers use the same
+// geometry, so a line means the same thing in either kind of code block.
+//   note1: note "Check this" labels judge offset=[120,-60] color=red
+const annotationSpec={
+  note:  {verb:'labels',text:true, keys:['at','offset','color']},
+  badge: {verb:'labels',text:true, keys:['at','offset','color']},
+  frame: {verb:'labels',text:false,keys:['at','size','color','dashed']},
+  image: {verb:'shows', text:false,keys:['src','alt','at','offset','size','color']}
+};
+const annotationStyle={
+  note:{font:15,limit:210,padX:12,padY:8}, badge:{font:15,size:30},
+  frame:{pad:11,region:['30%','30%']}, image:{width:160,height:120}
+};
+const percentValue=v=>typeof v==='string'&&/^(?:\d+\.?\d*|\.\d+)%$/.test(v)&&parseFloat(v)<=100;
+const pairOf=(v,test)=>Array.isArray(v)&&v.length===2&&v.every(test);
+
+// Returns a message for the first problem, or an empty string. onImage says
+// whether the target is a picture, the only place where a region has a size.
+function annotationError(n,colorOK,onImage) {
+  const spec=annotationSpec[n.type];
+  if(spec.text?typeof n.text!=='string'||!n.text.trim():n.text!==undefined)
+    return spec.text?n.type+' needs quoted text before '+spec.verb+'.':n.type+' does not take text. Add a note instead.';
+  if(n.type==='image'&&(typeof n.src!=='string'||!n.src.trim()))return 'An image needs src="asset".';
+  if(n.alt!==undefined&&typeof n.alt!=='string')return 'alt must be quoted text.';
+  if(n.at!==undefined&&!pairOf(n.at,percentValue))return 'at is a point inside the target, such as at=[40%,50%].';
+  if(n.offset!==undefined&&!pairOf(n.offset,Number.isFinite))return 'Use offset=[dx,dy].';
+  if(n.color!==undefined&&!(typeof n.color==='string'&&colorOK(n.color)))return 'Unknown color.';
+  if(n.dashed!==undefined&&typeof n.dashed!=='boolean')return 'dashed is a flag.';
+  if(n.type==='frame'){
+    if(!onImage&&(n.at!==undefined||n.size!==undefined))return 'A frame takes at and size only on an image. Elsewhere it surrounds its target.';
+    if(n.size!==undefined&&(!pairOf(n.size,percentValue)||n.size.some(v=>parseFloat(v)<=0)))return 'Use size=[width%,height%] for a frame on an image.';
+  }else if(n.size!==undefined&&(!pairOf(n.size,Number.isFinite)||n.size.some(v=>v<=0)))return 'Use size=[width,height].';
+  return '';
+}
+
+// Wrap like the rest of the engine, but never start a line with a closing mark.
+function annotationText(text,font,limit) {
+  const rows=textInfo(text,font,limit).display.split('\n');
+  for(let i=1;i<rows.length;i++){
+    const m=rows[i].match(/^[、。，．,.!?！？」』）)\]ー]+/);
+    if(m){rows[i-1]+=m[0];rows[i]=rows[i].slice(m[0].length)}
+  }
+  return textInfo(rows.filter((s,i)=>s||!i||text.includes('\n')).join('\n'),font);
+}
+const overlaps=(a,b,air=0)=>Math.abs(a.x-b.x)<(a.w+b.w)/2+air&&Math.abs(a.y-b.y)<(a.h+b.h)/2+air;
+// The point that at=[x%,y%] selects. Without at, the center.
+function annotationPoint(n,target) {
+  if(n.at===undefined)return {x:target.x,y:target.y};
+  const [u,v]=n.at.map(s=>parseFloat(s)/100);
+  return {x:target.x+(u-.5)*target.w,y:target.y+(v-.5)*target.h};
+}
+// Pick free space near the target. Prefer above, then below, then the corners.
+// An obstacle with a weight is a wire or a caption. It costs less to cover.
+function annotationSpot(target,w,h,obstacles,area) {
+  let best=null;
+  const holds=(o,x,y)=>Math.abs(x-o.x)<=o.w/2&&Math.abs(y-o.y)<=o.h/2;
+  const inWay=obstacles.filter(o=>!o.weight||o.weight>=500).filter(o=>!holds(o,target.x,target.y));
+  // The leader should not run through other shapes or their text either.
+  const crossed=q=>inWay.filter(o=>[.2,.3,.4,.5,.6,.7,.8].some(t=>holds(o,target.x+(q.x-target.x)*t,target.y+(q.y-target.y)*t))).length;
+  const around=[[0,-1],[0,1],[1,-1],[-1,-1],[1,1],[-1,1],[1,0],[-1,0]].filter(([,v])=>!target.beside||!v);
+  for(const gap of [34,70,120,190])
+    for(const [u,v] of around){
+      const q={x:target.x+u*(target.w/2+w/2+gap),y:target.y+v*(target.h/2+h/2+gap),w,h};
+      const outside=area?(Math.abs(q.x-area.x)+w/2>area.w/2?260:0)+(Math.abs(q.y-area.y)+h/2>area.h/2?40:0):0;
+      const cost=sum(obstacles.map(o=>overlaps(o,q,o.weight?2:8)?o.weight??900:0))+crossed(q)*300+gap*2+(u&&v?25:0)+outside;
+      if(!best||cost<best.cost)best={cost,q};
+    }
+  return best.q;
+}
+// Place an annotation. obstacles exclude the target. asset is {w,h} or null.
+// around is the shape that a small target sits in, such as a class around a
+// member. Automatic placement keeps clear of it.
+function annotationBox(n,target,obstacles=[],area=null,asset=null,around=target) {
+  const p=annotationPoint(n,target),[dx,dy]=n.offset??[0,0];
+  if(n.type==='frame'){
+    if(target.image){
+      const [w,h]=(n.size??annotationStyle.frame.region).map(v=>parseFloat(v)/100);
+      return {x:p.x,y:p.y,w:w*target.w,h:h*target.h};
+    }
+    const pad=2*annotationStyle.frame.pad;
+    return {x:target.x,y:target.y,w:target.w+pad,h:target.h+pad};
+  }
+  if(n.type==='badge'){
+    const {font,size}=annotationStyle.badge,m=textInfo(n.text,font);
+    const w=Math.max(size,m.w+16),h=Math.max(size,m.h+8);
+    const corner=n.at===undefined&&n.offset===undefined;
+    // On a caption, sit beside the text instead of covering its last letter.
+    const beside=corner&&target.h<size*1.2&&target.w?w/2:0;
+    return {x:p.x+(corner?target.w/2+beside:dx),y:p.y-(corner?target.h/2:-dy),w,h};
+  }
+  let w,h,display;
+  if(n.type==='note'){
+    const {font,limit,padX,padY}=annotationStyle.note,m=annotationText(n.text,font,limit);
+    w=m.w+2*padX;h=m.h+2*padY;display=m.display;
+  }else if(n.size)[w,h]=n.size;
+  else{
+    const {width,height}=annotationStyle.image,k=asset?Math.min(width/asset.w,height/asset.h):1;
+    w=Math.round(asset?asset.w*k:width);h=Math.round(asset?asset.h*k:height);
+  }
+  const q=n.offset?{x:p.x+dx,y:p.y+dy}:annotationSpot(around,w,h,obstacles,area);
+  return {x:q.x,y:q.y,w,h,...(display===undefined?{}:{display})};
+}
+// The end of a leader. A named point stays exact. Otherwise stop at the edge.
+// reach(u,v) is the distance from the target center to its contour.
+function annotationTip(n,target,box,reach) {
+  const p=annotationPoint(n,target);
+  if(n.at!==undefined||!target.w||!target.h)return p;
+  const x=box.x-target.x,y=box.y-target.y,l=Math.hypot(x,y);
+  if(!l)return p;
+  // Leave air around a caption so that the dot does not cover its letters.
+  const air=target.caption?12:0,u=x/l,v=y/l;
+  const d=Math.min(reach?reach(u,v):1/Math.max(2*Math.abs(u)/(target.w+air),2*Math.abs(v)/(target.h+air)),l);
+  return {x:target.x+u*d,y:target.y+v*d};
+}
+// A leader is needed only when the tip lies outside the annotation.
+const annotationLeader=(box,tip)=>Math.abs(tip.x-box.x)>box.w/2+3||Math.abs(tip.y-box.y)>box.h/2+3;
+// Visit an annotation after the one it refers to. loop reports a cycle.
+function annotationOrder(list,loop) {
+  const byId=new Map(list.map(n=>[n.id,n])),done=new Set(),open=new Set(),out=[];
+  const visit=n=>{
+    if(done.has(n))return;
+    if(open.has(n)){loop(n);return}
+    open.add(n);
+    const parent=byId.get(n[annotationSpec[n.type].verb]);
+    if(parent)visit(parent);
+    open.delete(n);done.add(n);out.push(n);
+  };
+  list.forEach(visit);
+  return out;
+}
+
+// Layer directed networks without altering the authored nodes or connectors.
+// Use u along the flow and v across it. Only the final projection swaps axes.
+function networkPlan(n,items,edges=[]) {
+  const failPlan=msg=>{throw Error(n.id+' — '+msg)};
+  const direction=n.direction??'right', down=direction==='down', gap=n.gap??36;
+  if(!down&&direction!=='right')failPlan('direction must be right or down.');
+  if(!Number.isFinite(gap)||gap<0)failPlan('Expected a nonnegative gap.');
+  if(!items.length||items.length!==n.children.length)failPlan('Expected one measurement per network item.');
+  const vertices=items.map(({w,h},i)=>{
+    if(![w,h].every(v=>Number.isFinite(v)&&v>0))failPlan('Expected positive item dimensions.');
+    if(n.children[i].children)failPlan('Use individual shapes inside a network.');
+    return {i,len:down?h:w,span:down?w:h,incoming:0,out:new Set(),near:new Set(),rank:-1};
+  });
+  const byId=new Map(n.children.map((c,i)=>[c.id,vertices[i]]));
+  // Repeated links need space for labels but must not distort graph ordering.
+  const links=[];
+  for(const e of edges){
+    const a=byId.get(e?.fromNode), b=byId.get(e?.toNode);
+    if(!a||!b||a===b)continue;
+    if(!a.out.has(b)){a.out.add(b);b.incoming++}
+    a.near.add(b);b.near.add(a);
+    const rows=typeof e.text==='string'&&e.text ? e.text.split('\n') : [];
+    const w=Math.max(0,...rows.map(t=>[...t].reduce((u,c)=>u+(c.charCodeAt(0)<128?10:16),0)));
+    links.push({a,b,w,h:rows.length*22});
+  }
+
+  function component(nodes){
+    const layers=[];
+    // Kahn ordering, with a deterministic cycle break when no source remains.
+    // Back links keep their direction and are left to the edge router.
+    const pending=new Set(nodes);
+    while(pending.size){
+      let x;
+      for(const v of pending){
+        if(!x||v.incoming<x.incoming)x=v;
+        if(x.incoming===0)break;
+      }
+      pending.delete(x);
+      x.rank=1+Math.max(-1,...Array.from(x.near,v=>v.rank));
+      (layers[x.rank]??=[]).push(x);
+      for(const y of x.out)y.incoming--;
+    }
+    const pairs=[],members=new Set(nodes);
+    for(const a of nodes)for(const b of a.near)if(a.rank<b.rank)pairs.push([a,b]);
+    const widths=layers.map(row=>Math.max(...row.map(v=>v.len)));
+    const spacing=layers.map(()=>Math.max(gap,down?90:96));
+    const annotations=layers.map(()=>[]);
+    for(const e of links)if(members.has(e.a)&&e.w){
+      const j=Math.min(e.a.rank,e.b.rank);
+      annotations[j].push(e);
+    }
+    annotations.forEach((list,j)=>{
+      for(const e of list)spacing[j]=Math.max(spacing[j],
+        down ? e.h+72 : e.w+(list.length>1?110:72));
+    });
+
+    // Sweep both ways; a later pass may trade one crossing for several others.
+    // Preserve the best ordering found, with edge length as the tiebreaker.
+    const setOrder=row=>row.forEach((v,i)=>v.order=(i+.5)/row.length);
+    layers.forEach(setOrder);
+    let best, least=Infinity;
+    function save(){
+      let score=0;
+      for(let i=0;i<pairs.length;i++){
+        const [a,b]=pairs[i];
+        score+=Math.abs(a.order-b.order)/(pairs.length+1);
+        for(let j=0;j<i;j++){
+          const [c,d]=pairs[j];
+          if(a.rank===c.rank&&b.rank===d.rank&&(a.order-c.order)*(b.order-d.order)<0)score++;
+        }
+      }
+      if(score<least){least=score;best=layers.map(row=>row.slice())}
+    }
+    save();
+    const reverse=layers.slice().reverse();
+    for(let pass=0;pass<6&&least>0;pass++){
+      const forward=pass%2===0;
+      for(const row of forward?layers:reverse){
+        for(const v of row){
+          let sum=0,weight=0;
+          for(const p of v.near)if(forward?p.rank<v.rank:p.rank>v.rank){
+            const f=1/Math.abs(v.rank-p.rank);sum+=p.order*f;weight+=f;
+          }
+          v.key=weight?sum/weight:v.order;
+        }
+        row.sort((a,b)=>a.key-b.key);
+        setOrder(row);
+      }
+      save();
+    }
+
+    // Give parallel chains shared tracks, including where the two ends use
+    // unlike shapes. Only the clearance expands, never the drawn boxes.
+    for(let i=0;i<best.length;){
+      let j=i+1;
+      while(j<best.length&&best[i].length===best[j].length&&
+        best[j].every((v,k)=>v.near.has(best[j-1][k])))j++;
+      if(j>i+1&&best[i].length>1){
+        const group=best.slice(i,j);
+        for(let k=0;k<best[i].length;k++){
+          const lane=Math.max(...group.map(row=>row[k].span));
+          for(const row of group)row[k].span=lane;
+        }
+      }
+      i=j;
+    }
+    const occupied=best.map(row=>row.reduce((t,v)=>t+v.span+gap,-gap));
+    const span=Math.max(...occupied);
+    let length=0;
+    best.forEach((row,j)=>{
+      let edge=-span/2;
+      for(const v of row){
+        v.u=length+widths[j]/2;
+        v.base=edge+v.span/2;
+        v.v=v.base+(span-occupied[j])/2;
+        edge+=v.span+gap;
+      }
+      length+=widths[j]+(j<best.length-1?spacing[j]:0);
+    });
+    // Align chains and branches. Increasing offsets from a packed row preserve
+    // both order and clearance. Pool adjacent offsets that violate that rule.
+    for(let pass=0;pass<20;pass++)for(let r=0;r<best.length;r++){
+      const j=pass%2?best.length-1-r:r,row=best[j],slack=span-occupied[j];
+      if(slack<=0)continue;
+      const pools=[];
+      for(const v of row){
+        let shift=0,weight=0;
+        for(const p of v.near){
+          const f=1/Math.abs(v.rank-p.rank);
+          shift+=f*(p.v-v.base);weight+=f;
+        }
+        const cur={shift,weight:weight||1,count:1};
+        while(pools.length){
+          const last=pools.at(-1);
+          if(last.shift*cur.weight<=cur.shift*last.weight)break;
+          pools.pop();
+          cur.shift+=last.shift;cur.weight+=last.weight;cur.count+=last.count;
+        }
+        pools.push(cur);
+      }
+      let i=0;
+      for(const block of pools){
+        const shift=Math.max(0,Math.min(slack,block.shift/block.weight));
+        for(let k=0;k<block.count;k++,i++)row[i].v=row[i].base+shift;
+      }
+    }
+    return {nodes,length,span};
+  }
+
+  // Separate weak components. Pack many isolated pieces across several bands.
+  const parts=[],seen=new Set();
+  for(const v of vertices)if(!seen.has(v)){
+    const group=[v];seen.add(v);
+    for(const a of group)for(const b of a.near)if(!seen.has(b)){seen.add(b);group.push(b)}
+    parts.push(component(group.sort((a,b)=>a.i-b.i)));
+  }
+  const sep=Math.max(gap,52),area=parts.reduce((s,p)=>s+(p.span+sep)*(p.length+sep),0);
+  const target=Math.max(...parts.map(p=>p.length),Math.sqrt(area*(down ? 0.7 : 1.5))-sep);
+  const bands=[];
+  for(const p of parts){
+    let band=bands.at(-1);
+    if(!band||band.len+sep+p.length>target){
+      band={parts:[],len:0,span:0};bands.push(band);
+    }
+    band.len+=(band.parts.length?sep:0)+p.length;
+    band.span=Math.max(band.span,p.span);band.parts.push(p);
+  }
+  const length=Math.max(...bands.map(b=>b.len)),span=bands.reduce((s,b)=>s+b.span+sep,-sep);
+  let top=-span/2;
+  const slots=items.map(()=>null);
+  for(const band of bands){
+    let left=-band.len/2;
+    for(const p of band.parts){
+      for(const v of p.nodes){
+        const u=v.u+left,t=top+band.span/2+v.v;
+        const {w,h}=items[v.i];
+        slots[v.i]={x:down?t:u,y:down?u:t,w,h};
+      }
+      left+=p.length+sep;
+    }
+    top+=band.span+sep;
+  }
+  return {w:down?span:length,h:down?length:span,slots};
+}
+
+// A registry belongs to an engine instance. Registration is atomic and additive.
+// JSON recipes describe ordered groups. Only host code can supply compiler functions.
+const layoutTypes=['row','stack','grid','network','zone','radial','orbit','wrap','cluster','overlay'];
+const {fail,isStr,isPair,isID}=Core;
+const own=(o,k)=>Object.prototype.hasOwnProperty.call(o,k);
+const pair=a=>isPair(a,Number.isFinite);
+const isObject=o=>o!==null && typeof o==='object'&&!Array.isArray(o);
+const reserved=new Set(['table','tr','head','master','use',...layoutTypes,...Core.types,'code',...Object.keys(annotationSpec),'tier','cell','set','intersection','stage','layer','detail',
+  'figure','slide','rel','group','constructor','prototype','__proto__',...Object.getOwnPropertyNames(Object.prototype)]);
+const kit=Object.freeze({textInfo,maxOf,sum,assetOK:Core.assetOK,isStr:Core.isStr,inkOn:Core.inkOn});
+function install(state,input){
+  const error=message=>{throw new TypeError('Orbfin extension: '+message)};
+  function keys(o,list){
+    if(!isObject(o))error('expected an object');
+    for(const k of Object.keys(o))if(!list.includes(k))error('unexpected field '+k);
+  }
+  keys(input,['api','name','version','concepts']);
+  const {api,name,version,concepts}=input;
+  if(api!==1)error('unsupported API. Expected api 1.');
+  if(typeof name!=='string'||!/^[a-zA-Z][a-zA-Z0-9_-]{0,63}$/.test(name))error('invalid package name');
+  if(typeof version!=='string'||!/^\d+\.\d+\.\d+(-[a-zA-Z0-9.-]+)?$/.test(version))error('expected version x.y.z');
+  if(state.packages.some(p=>p.name===name))error('package already registered: '+name);
+  if(!isObject(concepts)||!Object.keys(concepts).length||Object.keys(concepts).length>64)error('expected 1 to 64 concepts');
+  const registry=new Map(state.registry), names=[];
+  for(const [type,incoming] of Object.entries(concepts)){
+    if(!isID(type)||type.length>64||type.includes('__')||reserved.has(type)||registry.has(type))error('reserved or duplicate concept '+type);
+    if(!isObject(incoming))error(type+' needs a rule');
+    const spec={...incoming};
+    const compiler=own(spec,'measure')||own(spec,'compose');
+    keys(spec,['min','max',...(compiler?['measure','compose','metadata','options']:['layout','relation','connect','cols','equal','alignRows','gap'])]);
+    const min=spec.min??1,max=spec.max??500;
+    if(![min,max].every(Number.isInteger)||min<1||min>max||max>500)error(type+' needs 1 <= min <= max <= 500');
+    if(compiler){
+      if(typeof spec.measure!=='function'||typeof spec.compose!=='function'||(own(spec,'metadata')&&typeof spec.metadata!=='function'))
+        error(type+' requires host-provided functions');
+      const opts=spec.options??[];
+      if(!Array.isArray(opts)||opts.some(v=>!['xLabel','yLabel','gap','font','direction','cols'].includes(v)))error(type+' unsupported options');
+      spec.options=Object.freeze(opts.slice());
+    }else{
+      if(!['row','stack','grid'].includes(spec.layout))error(type+' needs layout row, stack or grid');
+      if(own(spec,'relation')&&!Core.predicates.includes(spec.relation))error('unknown relation '+spec.relation);
+      if(own(spec,'connect')&&!['->','<->','--'].includes(spec.connect))error('invalid connector');
+      if(own(spec,'cols')&&(spec.layout!=='grid'||!Number.isInteger(spec.cols)||spec.cols<1||spec.cols>500))error('cols requires a grid');
+      if(own(spec,'gap')&&(!Number.isFinite(spec.gap)||spec.gap<0||spec.gap>10000))error('invalid gap');
+      for(const key of ['equal','alignRows'])if(own(spec,key)&&(spec.layout!=='row'||typeof spec[key]!=='boolean'))error(key+' requires a row and a boolean');
+    }
+    registry.set(type,Object.freeze({...spec,name,version,min,max,compiler}));
+    names.push(type);
+  }
+  const record=Object.freeze({name,version,api,concepts:Object.freeze(names)});
+  return createEngine({registry,packages:Object.freeze([...state.packages,record])});
+}
+
+// A master belongs to a deck, not the per-page JSON format. Keep the author's
+// declaration and page bodies separate from the independently renderable pages.
+function readDeck(source, numbering={}) {
+  if(typeof source!=='string')throw new TypeError('Pass an Orbfin string.');
+  const text=source.replace(/^\uFEFF/,'').replace(/\r\n?/g,'\n');
+  // The old grammar permits shapes named "master" or "use", including wires.
+  const directive=/^\s*(master|use)\b(?!\s*(?::|=|--|->|<->))/;
+  const divider=/^[ \t]*---[ \t]*$/;
+  const comment=/^\s*(?:\/\/.*)?$/;
+  const reserved=new Set(['page','pages','title','__proto__','constructor','prototype']);
+  const entries=new Map();
+  const lines=text.split('\n');
+  const readString=(token,line)=>{
+    try{return JSON.parse(token)}catch{fail(line,'Invalid quoted string in deck.')}
+  };
+  const skip=from=>{
+    while(from<lines.length&&comment.test(lines[from]))from++;
+    return from;
+  };
+  // Tokenize strings separately. Values are substituted once, then JSON-quoted
+  // again. A quote, newline, comment or brace in a field cannot emit source.
+  function template(raw,line,names){
+    let mask='',at=0;
+    const parts=[];
+    for(const match of raw.matchAll(/"(?:\\.|[^"\\])*"|\/\/.*/g)){
+      const literal=raw.slice(at,match.index),token=match[0];
+      mask+=literal;
+      if(token.startsWith('//')){parts.push(raw.slice(at));at=raw.length;break}
+      mask+='X';
+      const s=readString(token,line);
+      const re=/\{\{([A-Za-z_]\w*)\}\}/g;
+      if(s.replace(re,'').includes('{{'))fail(line,'Use {{field}} inside a quoted string.');
+      if(s.includes('{{')){
+        for(const m of s.matchAll(re))names.add(m[1]);
+        parts.push(literal, values=>{
+          let length=0;
+          return JSON.stringify(s.replace(re,(_,k)=>{
+            const value=values.get(k);
+            length+=value.length;
+            if(length>500)fail(line,'A substituted string exceeds 500 characters.');
+            return value;
+          }));
+        });
+      }else parts.push(literal,token);
+      at=match.index+token.length;
+    }
+    const tail=raw.slice(at);
+    mask+=tail;parts.push(tail);
+    if(mask.includes('"'))fail(line,'Unclosed string in master.');
+    return {mask:mask.trim(),line,render:values=>parts.map(p=>typeof p==='string'?p:p(values)).join('')};
+  }
+  let cursor=0;
+  while(true){
+    const first=skip(cursor), header=lines[first];
+    if(!header||directive.exec(header)?.[1]!=='master')break;
+    const name=/^\s*master\s+([A-Za-z_]\w*)\s*\{\s*(?:\/\/.*)?$/.exec(header)?.[1];
+    if(!name)fail(first+1,'Expected master name { on its own line.');
+    if(entries.has(name))fail(first+1,'Duplicate master "'+name+'".');
+    if(entries.size>=64)fail(first+1,'At most 64 masters per deck.');
+    const rows=[],names=new Set();
+    let depth=1,content=false;
+    cursor=first+1;
+    while(cursor<lines.length){
+      const raw=lines[cursor++];
+      if(divider.test(raw))fail(cursor,'Close the master before the page separator.');
+      const row=template(raw,cursor,names),s=row.mask;
+      if(s==='}'){
+        if(!--depth)break;
+      }else if(/[{}]/.test(s)){
+        if(!/^[^{}]+\{$/.test(s))fail(cursor,'Use one block per line. Put {{fields}} in quoted strings.');
+        if(++depth>9)fail(cursor,'At most eight nested blocks inside a master.');
+      }
+      if(directive.test(s)||/^figure\s+\w/.test(s))fail(cursor,'Put master, figure and use declarations outside masters.');
+      if(/^\w+\s*(?:->|<->|--)/.test(s))fail(cursor,'Place connectors on the page, outside the master.');
+      if(s)content=true;
+      rows.push(row);
+    }
+    if(depth)fail(first+1,'Missing } for master "'+name+'".');
+    if(!content)fail(first+1,'Empty master "'+name+'".');
+    entries.set(name,{rows,names});
+  }
+  // An optional separator after the definitions belongs to neither the
+  // declaration nor page one. Retain any comments that precede it.
+  const separator=cursor>0&&divider.test(lines[skip(cursor)]);
+  if(separator)cursor=skip(cursor);
+  const preamble=lines.slice(0,cursor).join('\n');
+  if(preamble.length>500000)fail(1,'Master declarations exceed 500,000 characters.');
+  if(separator)cursor++;
+  const pages=[],starts=[];
+  for(let i=cursor;i<=lines.length;i++){
+    if(i!==lines.length&&!divider.test(lines[i]))continue;
+    while(cursor<i&&!lines[cursor].trim())cursor++;
+    starts.push(cursor+1);
+    pages.push(lines.slice(cursor,i).join('\n').trim());
+    cursor=i+1;
+  }
+  const {page=1,pages:count=pages.length}=numbering;
+  if(!Number.isSafeInteger(page)||!Number.isSafeInteger(count)||page<1||page+pages.length-1>count)
+    fail(1,'Expected a valid first page and total page count.');
+  const pad=n=>String(n).padStart(2,'0');
+  const bindings=[];
+  let expanded=0;
+  const resolved=pages.map((raw,index)=>{
+    const rows=raw.split('\n'),base=starts[index];
+    const binding={name:null,body:[],master:[],start:null,end:null,fields:{}};
+    bindings.push(binding);
+    if(!rows.some(s=>directive.test(s))){
+      binding.body=rows.map((_,i)=>i+1);
+      binding.master=rows.map(()=>null);
+      return raw;
+    }
+    if(raw.length>500000)fail(base,'Page exceeds 500,000 characters.');
+    const output=[];
+    function append(row,body,master=null){
+      output.push(row);binding.body.push(body);binding.master.push(master);
+    }
+    let title,content=false;
+    for(let i=0;i<rows.length;i++){
+      const row=rows[i],line=base+i;
+      const kind=directive.exec(row)?.[1];
+      if(kind==='master')fail(line,'Declare masters before the first page.');
+      if(kind!=='use'){
+        const figure=/^\s*figure\s+\w+\s*("(?:\\.|[^"\\])*")/.exec(row);
+        if(figure){
+          title=readString(figure[1],line);
+          if(!isStr(title))fail(line,'Invalid figure title.');
+        }
+        else if(!comment.test(row)&&!/^\s*slide(?:\s|$)(?!\s*(?::|->|--|<->))/.test(row))content=true;
+        append(row,i+1);
+        continue;
+      }
+      if(binding.name)fail(line,'Use only one master per page.');
+      if(content)fail(line,'Place use before all page content, after the figure header.');
+      const header=/^\s*use\s+([A-Za-z_]\w*)/.exec(row);
+      if(!header)fail(line,'Expected use followed by a master name.');
+      const name=header[1],entry=entries.get(name);
+      if(!entry)fail(line,'Unknown master "'+name+'".');
+      binding.name=name;binding.start=i+1;
+      const fields=new Map();
+      function readFields(s,at,n){
+        const assignment=/\s+([A-Za-z_]\w*)\s*=\s*("(?:\\.|[^"\\])*")/y;
+        while(at<s.length){
+          assignment.lastIndex=at;
+          const match=assignment.exec(s);
+          if(!match){
+            if(comment.test(s.slice(at)))break;
+            fail(n,'Expected field="value" after the master name.');
+          }
+          const key=match[1],value=readString(match[2],n);
+          if(reserved.has(key)||fields.has(key))fail(n,'Reserved or duplicate field "'+key+'".');
+          if(!isStr(value))fail(n,'Master fields must be strings of at most 500 characters.');
+          fields.set(key,value);
+          at=assignment.lastIndex;
+        }
+      }
+      readFields(row,header[0].length,line);
+      while(i+1<rows.length&&/^\s+[A-Za-z_]\w*\s*=/.test(rows[i+1])){
+        i++;readFields(rows[i],0,base+i);
+      }
+      binding.end=i+1;binding.fields=Object.fromEntries(fields);
+      fields.set('page',pad(page+index));fields.set('pages',pad(count));
+      if(title!==undefined)fields.set('title',title);
+      for(const key of entry.names)if(!fields.has(key))
+        fail(line,'Master "'+name+'" needs '+(key==='title'?'a figure title':'field "'+key+'"')+'.');
+      let length=raw.length;
+      for(const item of entry.rows){
+        const inherited=item.render(fields);
+        length+=inherited.length+1;expanded+=inherited.length+1;
+        if(length>500000||expanded>16000000)fail(line,'Expanded master exceeds the page or deck limit.');
+        append(inherited,null,item.line);
+      }
+    }
+    return output.join('\n');
+  });
+  return {preamble,pages,resolved,masters:[...entries.keys()],bindings};
+}
+
+// Authored tables retain rows and cells. The flat drawing is one projection,
+// shared by the SVG writer, the canvas editor and the structure report.
+const tableKeys=['at','widths','maxHeight','align','pad','font','leading','ink','headFont','headFill','headInk',
+  'firstInk','fill','stripe','rule','rich'];
+const tableRowKeys=['cells','fill','ink','bold'];
+function layoutTable(n,bad){
+  const checkKeys=(obj,keys)=>{
+    for(const k of Object.keys(obj)){
+      if(!keys.includes(k))bad(obj,'Unexpected '+obj.type+' property '+k+'.');
+    }
+  };
+  const checkColors=(obj,keys)=>{
+    for(const key of keys){
+      if(own(obj,key)&&!(typeof obj[key]==='string'&&Core.color(obj[key])))bad(obj,'Invalid '+key+' color.');
+    }
+  };
+  checkKeys(n,['id','type','text','children',...tableKeys]);
+  checkColors(n,['ink','headFill','headInk','firstInk','fill','stripe','rule']);
+  if(own(n,'text')&&(!isStr(n.text)||!n.text.trim()))bad(n,'Give the table a non-empty title or omit it.');
+  if(!Array.isArray(n.children)||!n.children.length)bad(n,'Provide at least one table row.');
+  const {at=[0,0],widths,align,pad=[12,10],font=18,headFont=font,leading=1.5,rich=false,
+    ink='#172444',headInk=ink,headFill='#EEF0FB',rule='#D6DDEC'}=n;
+  if(!pair(at)||![...at].every(x=>Math.abs(x)<=100000))bad(n,'Use a numeric table origin at=[left,top].');
+  const padding=Number.isFinite(pad)?[pad,pad]:pad;
+  if(!pair(padding)||![...padding].every(x=>x>=0))bad(n,'Use non-negative pad or pad=[horizontal,vertical].');
+  const [px,py]=padding;
+  if(!Array.isArray(widths)||!widths.length||widths.length>500||
+     ![...widths].every(x=>Number.isFinite(x)&&x>=1&&x>2*px)||sum(widths)>100000)
+    bad(n,'Use widths=[...] with one numeric width per column greater than the two side paddings.');
+  if(own(n,'align')&&(!Array.isArray(align)||align.length!==widths.length||
+     ![...align].every(v=>['left','center','right'].includes(v))))
+    bad(n,'Use one left, center or right alignment per column.');
+  if(![font,headFont].every(f=>Number.isFinite(f)&&f>=6&&f<=160))
+    bad(n,'Use font and headFont from 6 to 160.');
+  if(!Number.isFinite(leading)||leading<.8||leading>4)bad(n,'Use leading from 0.8 to 4.');
+  if(typeof rich!=='boolean')bad(n,'rich must be boolean.');
+
+  const w=sum(widths), [x,top]=at, nodes=[], rows=[];
+  const rect=(id,y,h,fill)=>({id,type:'box',at:[digit(x+w/2),digit(y+h/2)],size:[w,h],
+    radius:0,flat:true,fill,group:n.id,decorative:true});
+  const limit=n.maxHeight, plan=[];
+  if(own(n,'maxHeight')&&(!Number.isFinite(limit)||limit<=0||limit>100000))
+    bad(n,'Use a positive maxHeight up to 100000.');
+  let count=0,body=0;
+  for(const [i,row] of n.children.entries()){
+    const head=row.type==='head';
+    if(!head&&row.type!=='tr')bad(row,'Use head or tr inside a table.');
+    if(head&&i!==0)bad(row,'A single optional head must be the first row.');
+    checkKeys(row,['id','type',...tableRowKeys]);
+    checkColors(row,['ink','fill']);
+    if(own(row,'bold')&&typeof row.bold!=='boolean')bad(row,'bold must be boolean.');
+    if(!Array.isArray(row.cells)||row.cells.length!==widths.length||![...row.cells].every(isStr))
+      bad(row,'Expected '+widths.length+' strings in cells, each at most 500 characters.');
+    if(!head)body++;
+    const fill=row.fill??(head?headFill:body%2===0?n.stripe??n.fill:n.fill);
+    count+=widths.length+1+Number(!!fill);
+    if(count>500)
+      bad(row,'The table would exceed 500 shapes. Split it across multiple pages.');
+
+    // The left and right edges of a row stay fixed when a cell wraps. Measure
+    // and render with exactly the same rich text, inner width and line spacing.
+    const fs=head?headFont:font;
+    let left=x, height=fs*leading;
+    const cells=[], textNodes=[];
+    for(const [j,text] of row.cells.entries()){
+      const first=!head&&j===0&&!!n.firstInk;
+      const bold=row.bold??(head||first);
+      const color=row.ink??(head?headInk:first?n.firstInk:ink);
+      const a=align?.[j]??'left', width=widths[j], wrap=width-2*px;
+      const anchor=a==='left'?left+px:a==='right'?left+width-px:left+width/2;
+      let info;
+      try{info=paragraphInfo(text,fs,{wrap,leading,rich,bold})}
+      catch(e){bad(row,'Column '+(j+1)+': '+e.message)}
+      if(info.w>wrap+1e-7)bad(row,'Column '+(j+1)+' is too narrow for a character. Increase its width or reduce pad.');
+      height=Math.max(height,info.h);
+      cells.push(info.plain);
+      textNodes.push({id:row.id+'__c'+(j+1),type:'text',text,group:row.id,
+        at:[digit(anchor),info.h/2],align:a,wrap,leading,font:fs,ink:color,
+        ...(bold?{bold:true}:{}),...(rich?{rich:true}:{})});
+      left+=width;
+    }
+    plan.push({row,cells,height,fill,textNodes});
+  }
+  // An optional height budget protects the fixed content below the table.
+  // Shrink vertical padding symmetrically without reducing type or clipping.
+  const inkHeight=sum(plan.map(p=>digit(p.height+1)));
+  let inset=py,y=top;
+  if(limit!==undefined&&inkHeight+2*py*plan.length>limit+1e-7){
+    inset=Math.floor(((limit-inkHeight)/(2*plan.length)+1e-9)*10000)/10000;
+    if(inset<Math.min(py,2))bad(n,'Table exceeds maxHeight. Increase it or split the rows across pages.');
+  }
+  for(const {row,cells,height,fill,textNodes} of plan){
+    // A row owns its one-unit bottom rule, including the final row.
+    const h=digit(height+2*inset+1);
+    for(const t of textNodes)t.at[1]=digit(y+inset+t.at[1]);
+    if(y+h>100000||x+w>100000)bad(row,'The table exceeds the coordinate limit.');
+    if(fill)nodes.push(rect(row.id+'__fill',y,h,fill));
+    nodes.push(...textNodes,rect(row.id+'__rule',y+h-1,1,rule));
+    rows.push({id:row.id,type:row.type,cells,bounds:[digit(x+w/2),digit(y+h/2),w,h]});
+    y=digit(y+h);
+  }
+  return {nodes,rows,w,h:digit(y-top)};
+}
+
+// Orbfin's public model is a tree. The flat model is a rendering target only.
+function createEngine(state){
+const {registry,packages}=state;
+const blocks=new Set(['table',...layoutTypes, ...registry.keys()]);
+const use=plugin=>install(state,plugin);
+function pages(deck){return readDeck(deck).resolved}
+const hasMaster=s=>typeof s==='string'&&/^[ \t]*master\s+[A-Za-z_]\w*\s*\{/m.test(s.replace(/^\uFEFF/,''));
+function readTree(source) {
+  if(hasMaster(source)){
+    const list=pages(source);
+    if(list.length!==1)fail(1,'Use pages() to render a deck one page at a time.');
+    source=list[0];
+  }
+  if(typeof source!=='string'||/^\s*\{/.test(source)){
+    const doc=typeof source==='string'?JSON.parse(source):source;
+    if(!isObject(doc)||![1,2].includes(doc.version)||!Array.isArray(doc.nodes))fail(1,'Expected an Orbfin JSON document.');
+    return {doc:{edges:[],...doc,version:2},marks:new Map()};
+  }
+  if(source.length>500000)fail(1,'Page exceeds 500,000 characters.');
+  const braces=new Map();
+  const clean=source.replace(/^\uFEFF/,'').split(/\r\n?|\n/).map((row,i)=>{
+    const mask=row.replace(/"(?:\\.|[^"\\])*"|\/\/.*/g,m=>m[0]==='"'?'X'.repeat(m.length):' '.repeat(m.length));
+    if(!/[{}]/.test(mask))return row;
+    if(/^\s*}\s*$/.test(mask)){braces.set(i+1,'}');return ''}
+    if(!/^[^{}]+\{\s*$/.test(mask))fail(i+1,'End a block header with { and close with } on its own line.');
+    braces.set(i+1,'{'); const j=mask.indexOf('{');
+    return row.slice(0,j)+' '+row.slice(j+1);
+  });
+  const {doc,marks}=Core.readOrbfin(clean.join('\n'));
+  const events=new Map([...marks].map(([n,m])=>[m.line,n]));
+  const stack=[];
+  doc.nodes=[];doc.version=2;
+  for(let line=1;line<=clean.length;line++){
+    const b=braces.get(line),node=events.get(line);
+    if(b==='}'){
+      if(!stack.length)fail(line,'Unexpected }.');
+      const top=stack.pop();marks.get(top).end=line;continue;
+    }
+    if(!node||marks.get(node).bucket!=='nodes'){
+      if(b)fail(line,'Only a node can open a block.');
+      if(node&&stack.length)fail(line,'Place headers, groups, relations and connectors outside blocks.');
+      continue;
+    }
+    if(own(node,'children'))fail(line,'Use { } for children.');
+    (stack.length?stack.at(-1).children:doc.nodes).push(node);
+    if(b){
+      if(marks.get(node).last!==line)fail(line,'Put block options before { on the same line.');
+      if(stack.length>=8)fail(line,'At most eight nested blocks.');
+      node.children=[]; stack.push(node);
+    }
+  }
+  if(stack.length)fail(marks.get(stack.at(-1)).line,'Missing } for '+stack.at(-1).id+'.');
+  return {doc,marks};
+}
+const blockOrder=['in','at','size','offset','layout','color','border','fill','dashed','cols','direction','gap','pad','weights','xLabel','yLabel','font'];
+function nodeSource(n, indent='', width=88) {
+  const isBlock=blocks.has(n.type);
+  const first=indent+n.id+': '+n.type+(own(n,'text')?' '+JSON.stringify(n.text):'');
+  const row=n.type==='tr'||n.type==='head';
+  const keys=n.type==='table'?tableKeys:row?tableRowKeys.filter(k=>k!=='cells'):isBlock?blockOrder:['of','anchor','region',...Core.propertyOrder];
+  const rows=[row?first+' cells='+JSON.stringify(n.cells):first];
+  for(const p of Core.settings(n,keys)){
+    if(!isBlock && !row && p.includes('=') && rows.at(-1).length+p.length+1>width)rows.push(indent+'  '+p);
+    else rows[rows.length-1]+=' '+p;
+  }
+  if(!isBlock)return rows.join('\n');
+  return rows.join('\n')+' {\n'+n.children.map(c=>nodeSource(c,indent+'  ',width)).join('\n')+'\n'+indent+'}';
+}
+function printTree(d) {
+  const lines=[];
+  for(const k of ['figure','slide'])if(d[k])lines.push(Core.statement(d[k],k));
+  for(const k of ['groups','nodes','edges','relations']){
+    if(d[k]?.length)lines.push(d[k].map(n=>k==='nodes'?nodeSource(n):Core.statement(n,k)).join('\n'));
+  }
+  return lines.join('\n');
+}
+function lower(source,assets={}) {
+  const {doc,marks}=readTree(source);
+  const registered=new Map(),outMarks=new Map(),hierarchy=[],projections=[];
+  const loc=n=>marks.get(n)?.line??1;
+  const bad=(n,msg)=>fail(loc(n),(n?.id?n.id+' — ':'')+msg);
+  function allowed(n,keys){
+    if(!isObject(n))bad(n,'Expected a record.');
+    for(const k of Object.keys(n))if(!keys.includes(k))bad(n,'Unexpected property '+k+'.');
+  }
+  allowed(doc,['version','slide','figure','edges','relations','groups','nodes']);
+  for(const k of ['edges','relations','groups','nodes'])if(own(doc,k)&&(!Array.isArray(doc[k])||doc[k].length>500))fail(1,'Expected up to 500 '+k+'.');
+  const flat={...doc,version:1,nodes:[],edges:doc.edges.slice(),groups:[...(doc.groups||[])],relations:[...(doc.relations||[])]};
+  for(const [item,m] of marks)outMarks.set(item,m);
+  const isNote=n=>n.type!=='image'?own(annotationSpec,n.type):own(n,'shows')||own(n,'labels');
+  function index(n,depth=0,parent=null) {
+    if(!isObject(n)||!isID(n.id)||!isID(n.type))bad(n,'Use ASCII identifiers for id and type.');
+    if(registered.has(n.id))bad(n,'Duplicate id.');
+    if(registered.size>=500)bad(n,'At most 500 authored nodes.');
+    if(n.type==='table'&&depth)bad(n,'Use table at the top level.');
+    if((n.type==='tr'||n.type==='head')&&parent!=='table')bad(n,'Use head or tr inside a table.');
+    registered.set(n.id,n);
+    if(isNote(n)){
+      if(depth)bad(n,'Place annotations outside blocks and name the target with '+annotationSpec[n.type].verb+'.');
+      return;
+    }
+    if(blocks.has(n.type)){
+      if(depth>=8)bad(n,'At most eight nested blocks.');
+      if(!Array.isArray(n.children)||!n.children.length)bad(n,'Expected a non-empty block.');
+      for(const child of n.children)index(child,depth+1,n.type);
+    }else if(own(n,'children'))bad(n,'Unknown block '+n.type+'. Check the name or register its extension.');
+  }
+  doc.nodes.forEach(n=>index(n));
+  const notes=doc.nodes.filter(isNote),drawn=doc.nodes.filter(n=>!isNote(n));
+  const hasBlocks=[...registered.values()].some(n=>blocks.has(n.type));
+  if(hasBlocks||notes.length)for(const n of registered.values())if(n.id.includes('__'))bad(n,'Double underscores are reserved for generated IDs.');
+  function emit(t,key,origin){flat[key].push(t);outMarks.set(t,{line:loc(origin)})}
+  function relation(from,kind,to,origin) {
+    if(!flat.relations.some(r=>r&&r.from===from&&r.kind===kind&&r.to===to))emit({from,kind,to},'relations',origin);
+  }
+  const r=v=>Math.round(v*10000)/10000;
+  const metrics=new Map(), roots=new Map(), autoItems=new Set();
+  const checkError=(n,fn)=>{
+    try{return fn()}catch(e){if(e.line)throw e;fail(loc(n),e.message)}
+  };
+  function excerpt(n){
+    const target=registered.get(n.of);
+    if(!target||target===n)bad(n,'of must name another node.');
+    const text=nodeSource(target,'',38);
+    if(text.length>500)bad(n,'Code excerpt exceeds 500 characters. Select a smaller subtree.');
+    return text;
+  }
+  // Each connector gets its axis from the smallest common layout block.
+  // Store defaults on the projection, never on the author's tree.
+  const implicitNetwork=doc.edges.length>0&&!hasBlocks&&drawn.length>0&&
+    drawn.every(n=>!positioned(n)&&!n.group&&!['focus','zoom'].includes(n.type));
+  const rules=n=>registry.get(n?.type);
+  const layoutOf=n=>n?.type==='zone'?(n.layout??'stack'):(rules(n)?.layout??n?.type);
+  // Generate adjacency before placement. The author's tree remains unchanged.
+  // An explicit wire for the same ordered pair takes precedence.
+  for(const n of registered.values()){
+    const rule=rules(n);
+    if(!rule?.connect)continue;
+    for(let i=1;i<n.children.length;i++){
+      const a=n.children[i-1],b=n.children[i];
+      if(blocks.has(a.type)||blocks.has(b.type))bad(n,'Automatic connectors need individual shapes.');
+      if(!flat.edges.some(e=>e?.fromNode===a.id&&e?.toNode===b.id))
+        emit({fromNode:a.id,kind:rule.connect,toNode:b.id},'edges',n);
+    }
+  }
+  const endpoints=new Map(), channels=new Map(),portNeeds=new Map();
+  function trace(n,parents){
+    if(n.children)n.children.forEach(c=>trace(c,parents.concat(n)));
+    else endpoints.set(n.id,parents);
+  }
+  drawn.forEach(n=>trace(n,[]));
+  for(const [j,e] of flat.edges.entries()){
+    if(!isObject(e))bad(e,'Expected a connector.');
+    const a=endpoints.get(e.fromNode)||[],b=endpoints.get(e.toNode)||[];
+    let i=0;
+    while(i<a.length&&a[i]===b[i])i++;
+    const n=a[i-1],mode=layoutOf(n);
+    const axis=mode==='network'?(n.direction==='down'?'vertical':'horizontal'):
+      mode==='row'||implicitNetwork?'horizontal':mode==='stack'?'vertical':'auto';
+    if(!own(e,'route') && axis!=='auto'){
+      const projected={...e,route:axis};
+      flat.edges[j]=projected;outMarks.set(projected,{line:loc(e)});
+    }
+    if(e.route==='direct')continue;
+    const label=typeof e.text==='string'?textInfo(e.text,15):{w:0,h:0};
+    if(n&&['row','stack','grid'].includes(mode)&&!n.size&&!n.in&&n.gap===undefined){
+      const g=axis==='vertical'?Math.max(62,label.h+56):Math.max(86,label.w+(label.w?115:0));
+      channels.set(n,Math.max(channels.get(n)||0,g));
+    }
+    for(const id of [e.fromNode,e.toNode]){
+      const q=portNeeds.get(id)||{w:0,h:0};
+      if(axis==='vertical')q.w+=Math.max(label.w+24,25);
+      else q.h+=Math.max(20,label.h+12);
+      portNeeds.set(id,q);
+    }
+  }
+  // A nested zone occupies one vertex of its enclosing network. Each wire
+  // still refers to its exact leaf in the stored tree and in the SVG.
+  function arrange(n,items,frame){
+    const kind=layoutOf(n),rule=rules(n);
+    const def={...n,type:kind,gap:n.gap??Math.max(channels.get(n)??0,rule?.gap??0),equal:rule?.equal,cols:n.cols??rule?.cols};
+    if(n.gap===undefined&&!channels.has(n)&&rule?.gap===undefined)delete def.gap;
+    if(kind==='network'){
+      const projection=new Map();
+      function attach(c,parent){
+        if(c.children)c.children.forEach(ch=>attach(ch,parent));
+        else projection.set(c.id,parent);
+      }
+      for(const c of n.children)attach(c,c.id);
+      const edges=flat.edges.map(e=>({...e,fromNode:projection.get(e.fromNode),toNode:projection.get(e.toNode)}));
+      def.children=n.children.map(c=>({id:c.id}));
+      return networkPlan(def,items,edges);
+    }
+    if(n.type==='zone'&&def.gap===undefined)def.gap=22;
+    return layoutPlan(def,items,frame);
+  }
+  function planZone(n,items) {
+    const main=arrange(n,items),caption=textInfo(n.text,16,340);
+    const pad=n.pad??23, title=caption.h+17;
+    const w=Math.max(main.w,caption.w+12)+2*pad;
+    return {w,h:main.h+title+2*pad,caption,title,pad,
+      slots:main.slots.map(q=>({...q,y:q.y+title/2}))};
+  }
+  function validateBlock(n){
+    const {children,type}=n;
+    const opts=['id','type','text','children','at','in','size','offset','pad'];
+    const rule=rules(n);
+    if(rule&&(children.length<rule.min||children.length>rule.max))
+      bad(n,type+' requires '+(rule.min===rule.max?rule.min:rule.min+' to '+rule.max)+' children.');
+    if(rule?.compiler)opts.push(...rule.options);else opts.push('gap');
+    if(type==='row'||type==='stack')opts.push('weights');
+    if(type==='zone'){
+      opts.push('color','layout','border','fill','dashed');
+      if(!isStr(n.text)||!n.text.trim())bad(n,'Give the zone a quoted title.');
+      if(!['row','stack','grid','network'].includes(layoutOf(n)))bad(n,'Choose layout=row, stack, grid or network.');
+      if(n.layout===null||n.size||n.in)bad(n,'Use a natural zone inside a layout or slide.');
+      if(n.pad!==undefined&&n.pad<10)bad(n,'Use at least 10 units of padding for a zone.');
+      for(const k of ['color','border','fill'])if(own(n,k)&&!(typeof n[k]==='string'&&Core.color(n[k])))bad(n,'Invalid '+k+'.');
+      if(own(n,'dashed')&&typeof n.dashed!=='boolean')bad(n,'dashed must be boolean.');
+    }
+    if(layoutOf(n)==='grid')opts.push('cols');
+    if(layoutOf(n)==='network'){
+      opts.push('direction');
+      if(own(n,'direction')&&!['right','down'].includes(n.direction))bad(n,'Use direction=right or down.');
+      if(n.size||n.in)bad(n,'A network uses intrinsic dimensions. Use a slide to fit it to a page.');
+      if(children.some(c=>blocks.has(c.type)&&c.type!=='zone'))bad(n,'Use primitive children or zones inside a network.');
+    }
+    allowed(n,opts);
+    for(const k of ['text','xLabel','yLabel'])if(own(n,k)&&(!isStr(n[k])||!n[k].trim()))bad(n,'Invalid '+k+'.');
+    if(n.at!==undefined&&(!pair(n.at)||n.in!==undefined))bad(n,'Use either in or at=[x,y].');
+    if(n.in!==undefined&&!doc.slide)bad(n,'in requires a slide.');
+    if(n.size!==undefined&&(!pair(n.size)||n.size.some(v=>v<=0)))bad(n,'Use a positive size=[width,height].');
+    if(n.offset!==undefined&&!pair(n.offset))bad(n,'Expected offset=[dx,dy].');
+    if(!Number.isFinite(n.pad??0)||(n.pad??0)<0)bad(n,'Invalid pad.');
+    if(!Number.isFinite(n.gap??0)||(n.gap??0)<0)bad(n,'Invalid gap.');
+    if(layoutOf(n)==='grid'&&(!Number.isInteger(n.cols??2)||(n.cols??2)<1||n.cols>500))bad(n,'Expected cols from 1 to 500.');
+    if(own(n,'weights')&&(!Array.isArray(n.weights)||n.weights.length!==children.length||n.weights.some(v=>!Number.isFinite(v)||v<=0)))bad(n,'Use one positive weight per child.');
+    if(!rule?.compiler)for(const c of children){
+      if(positioned(c)||own(c,'group'))bad(c,'A managed child inherits its position. Use offset to adjust.');
+      if(own(c,'anchor')&&type!=='overlay')bad(c,'anchor is for overlay children.');
+    }
+  }
+  function measure(n){
+    if(metrics.has(n))return metrics.get(n);
+    let m;
+    if(n.type==='table'){
+      const plan=layoutTable(n,bad);
+      m={w:plan.w,h:plan.h,plan};
+    }else if(!blocks.has(n.type)){
+      if(n.text!==undefined&&!isStr(n.text))bad(n,'Invalid text string.');
+      if(n.font!==undefined&&(!Number.isFinite(n.font)||n.font<6||n.font>160))bad(n,'Invalid font size.');
+      m=checkError(n,()=>intrinsicLeaf(n,assets,excerpt));
+      const need=portNeeds.get(n.id);
+      if(need&&!n.size&&n.type==='box'&&!n.rotate){
+        m.h=m.bodyH=Math.max(m.h,need.h+4);
+        m.w=m.bodyW=Math.max(m.w,need.w+4);
+      }
+    }else{
+      validateBlock(n);
+      let plan;
+      const rule=rules(n);
+      if(rule?.compiler){
+        plan=checkError(n,()=>rule.measure(n,assets,kit));
+        if(!plan||![plan.w,plan.h].every(q=>Number.isFinite(q)&&q>0))bad(n,'Concept measurement needs positive dimensions.');
+      }else{
+        const items=n.children.map(measure);
+        // In a comparison, align corresponding headings/rows across peer stacks.
+        if(rule?.alignRows&&n.children.length===2&&n.children.every(c=>c.type==='stack'&&!c.size&&!c.weights)
+            && n.children[0].children.length===n.children[1].children.length){
+          const rows=n.children.map(c=>c.children.map(measure));
+          const heights=rows[0].map((a,i)=>Math.max(a.h,rows[1][i].h));
+          n.children.forEach((c,i)=>{
+            const p=arrange(c,rows[i].map((r,j)=>({...r,h:heights[j]})));
+            const m=items[i];
+            m.plan=p;m.h=p.h+(c.pad??0)*2;m.alignRows=true;
+          });
+        }
+        plan=checkError(n,()=>n.type==='zone'?planZone(n,items):arrange(n,items));
+      }
+      const pad=n.type==='zone'?0:(n.pad??0);
+      m={w:n.size?.[0]??(plan.w+pad*2),h:n.size?.[1]??(plan.h+pad*2),plan};
+      if(m.w<=pad*2||m.h<=pad*2)bad(n,'Empty inner frame.');
+    }
+    if(![m.w,m.h].every(Number.isFinite)||m.w<=0||m.h<=0)bad(n,'Invalid natural size.');
+    metrics.set(n,m);return m;
+  }
+  function slideBox(n,area){
+    const probe={id:'frame',type:'box',in:area};
+    return Core.compile({version:1,slide:doc.slide,nodes:[probe]}, {}, new Map([[probe,{line:loc(n)}]])).scene.shapes[0];
+  }
+  // Unplaced roots form a document flow. Anchored marks are not separate rows.
+  const free=drawn.filter(n=>!positioned(n)&&n.type!=='focus'&&n.type!=='table');
+  let fitPage=null;
+  if(free.length){
+    const sizes=free.map(measure);
+    // Consecutive, independent compare blocks act as rows of a common table.
+    for(let i=0;i<free.length;){
+      const compatible=q=>q?.type===free[i].type&&rules(q)?.alignRows&&!q.size&&q.gap===undefined&&!q.pad;
+      if(!compatible(free[i])){i++;continue}
+      let j=i+1;
+      while(compatible(free[j]))j++;
+      if(j-i>1){
+        const w=maxOf(sizes.slice(i,j),'w');
+        for(let k=i;k<j;k++){
+          sizes[k].w=w;
+          sizes[k].plan=arrange(free[k],free[k].children.map(measure),sizes[k]);
+        }
+      }
+      i=j;
+    }
+    const compounds=free.some(n=>blocks.has(n.type));
+    const cascade=implicitNetwork?networkPlan({id:'page',children:free},sizes,doc.edges):compounds?layoutPlan({type:'stack',gap:doc.edges.length?64:32},sizes):wrapPlan(sizes,Math.max(maxOf(sizes,'w'),760),40);
+    let cx=0,cy=0;
+    if(doc.slide){
+      const page=slideBox(free[0],'page');
+      const headline=doc.nodes.some(n=>['title','subtitle'].includes(n.in));
+      const top=page.h*(headline ? .24 : .055);
+      const room=page.h-top-page.h*.055;
+      cx=page.w/2;cy=top+room/2;
+      const k=Math.min(1,(page.w*.91)/cascade.w,room/cascade.h);
+      if(k<1)fitPage={cx,cy,k};
+    }else{
+      const fixed=drawn.filter(n=>pair(n.at)||n.type==='table');
+      if(fixed.length)cy=Math.max(...fixed.map(n=>n.type==='table'?(n.at?.[1]??0)+measure(n).h:n.at[1]+(n.offset?.[1]||0)+measure(n).h/2))+32+cascade.h/2;
+    }
+    free.forEach((n,i)=>{
+      const p=cascade.slots[i],m=sizes[i];
+      roots.set(n,{x:cx+p.x,y:cy+p.y,w:m.w,h:m.h});
+    });
+  }
+  function prepareBlock(n,slot,parent){
+    const m=measure(n);
+    let base=slot;
+    if(!base&&doc.slide&&!n.at)base=slideBox(n,n.in??'body');
+    const [x,y]=n.at??[base?.x??0,base?.y??0], [dx,dy]=n.offset??[0,0];
+    const [w,h]=n.size??[base?.w??m.w,base?.h??m.h], pad=n.type==='zone'?0:(n.pad??0);
+    if(Math.min(w,h)<=pad*2)bad(n,'Invalid pad or empty inner frame.');
+    const frame={x:x+dx,y:y+dy,w:w-2*pad,h:h-2*pad};
+    emit({id:n.id,label:n.text??n.id},'groups',n);
+    if(parent)relation(n.id,'partOf',parent,n);
+    const {type,id,children}=n;
+    const s={id,type,children:children.map(c=>c.id)};
+    if(n.text)s.label=n.text;
+    const rule=rules(n);
+    if(rule){
+      if(rule.metadata)Object.assign(s,checkError(n,()=>rule.metadata(n)));
+      s.provider={name:rule.name,version:rule.version};
+      if(rule.layout)s.layout=rule.layout;
+      if(rule.relation)for(let j=1;j<children.length;j++)
+        relation(children[j-1].id,rule.relation,children[j].id,n);
+    }
+    if(layoutOf(n)==='network')s.direction=n.direction??'right';
+    if(type==='zone'){
+      s.layout=layoutOf(n);
+      s.members=children.map(c=>c.id);
+    }
+    if(layoutOf(n)==='grid')s.cols=n.cols??rule?.cols??2;
+    if(type==='overlay')s.anchors=Object.fromEntries(children.map(c=>[c.id,c.anchor??'c']));
+    if(type==='radial')s.hub=children[0].id;
+    if(type==='orbit')s.order='clockwise';
+    hierarchy.push(s);
+    return frame;
+  }
+  function visit(n,slot=null,parent=null,auto=false){
+    if(n.type==='table'){
+      const {w,h,rows,nodes}=measure(n).plan,[x,y]=n.at??[0,0];
+      emit({id:n.id,label:n.text??n.id},'groups',n);
+      for(const row of n.children){
+        emit({id:row.id,label:row.id},'groups',row);
+        relation(row.id,'partOf',n.id,row);
+      }
+      for(const t of nodes)emit(t,'nodes',registered.get(t.group)||n);
+      hierarchy.push({id:n.id,type:'table',...(n.text?{label:n.text}:{}),
+        children:rows.map(row=>row.id),widths:n.widths.slice(),rows,bounds:[r(x+w/2),r(y+h/2),w,h]});
+      return;
+    }
+    if(blocks.has(n.type)){
+      const {type,id,children}=n, frame=prepareBlock(n,slot,parent),m=measure(n);
+      const natural=auto&&!n.size&&!n.in;
+      if(type==='zone'){
+        const {w,h,x,y}=frame;
+        const {pad,caption,slots}=m.plan, hue=n.color??'blue';
+        if(w+.01<m.w||h+.01<m.h)bad(n,'The enclosing frame cannot hold this zone.');
+        const outline={id:id+'__frame',group:id,type:'box',frameFor:id,decorative:true,
+          at:[r(x),r(y)],size:[r(w),r(h)],color:hue,border:n.border??hue,stroke:1.65,radius:16,
+          tint:n.fill?100:39,...(n.fill?{fill:n.fill}:{}),...(n.dashed?{dashed:true}:{})};
+        const title={id:id+'__title',group:id,type:'text',text:caption.display,ink:hue,bold:true,
+          align:'left',font:16,decorative:true,at:[r(x-w/2+pad),r(y-h/2+18+caption.h/2)]};
+        emit(outline,'nodes',n);emit(title,'nodes',n);
+        children.forEach((c,i)=>{
+          const q=slots[i];
+          visit(c,{...q,x:x+q.x,y:y+q.y},id,true);
+        });
+        return;
+      }
+      const rule=rules(n);
+      if(rule?.compiler){
+        const node=natural?(m.plan.model??n):n;
+        const result=checkError(n,()=>rule.compose(node,frame,assets,kit));
+        if(!Array.isArray(result?.nodes)||!result.nodes.length)bad(n,'A concept compiler must return a nonempty nodes array.');
+        for(const item of result.nodes)emit({...item,group:id},'nodes',registered.get(item.id)||registered.get(item.id.split('__')[0])||n);
+        for(const rel of result.relations||[])relation(rel.from,rel.kind,rel.to,n);
+        for(const edge of result.edges||[])emit(edge,'edges',n);
+        return;
+      }
+      if(type==='radial'){
+        const hub=children[0];
+        for(const c of children.slice(1)){
+          projections.push({from:c.id,kind:'spokeOf',to:hub.id});
+          if(!blocks.has(hub.type)&&!blocks.has(c.type)&&!flat.edges.some(e=>e&&
+             (e.fromNode===hub.id&&e.toNode===c.id||e.toNode===hub.id&&e.fromNode===c.id)))
+            emit({fromNode:hub.id,kind:'--',toNode:c.id,color:'#89A6B6',stroke:2,route:'direct'},'edges',n);
+        }
+      }
+      if(natural||['wrap','overlay','network'].includes(type)||polarTypes.has(type)||(rule?.layout&&!rule.alignRows)){
+        let plan=m.plan;
+        if(!natural||type==='overlay'||(type==='stack'&&!m.alignRows&&frame.w>m.w+.001)){
+          plan=checkError(n,()=>arrange(n,children.map(measure),frame));
+        }
+        children.forEach((c,i)=>{
+          const rect=plan.slots[i];
+          visit(c,{...rect,x:frame.x+rect.x,y:frame.y+rect.y},id,true);
+        });
+        return;
+      }
+      // Explicit frames retain the equal-track layout of 0.4.
+      const count=children.length,gap=n.gap??16;
+      const cols=type==='grid'?n.cols??2:type==='stack'?1:count;
+      const rows=Math.ceil(count/cols);
+      const aw=frame.w-(cols-1)*gap, ah=frame.h-(rows-1)*gap;
+      if(aw<=0||ah<=0)bad(n,'Not enough room for gaps.');
+      const weights=n.weights??children.map(()=>1);
+      const total=sum(weights);
+      let cursor=0;
+      children.forEach((c,i)=>{
+        const w=type==='row'?aw*weights[i]/total:aw/cols,h=type==='stack'?ah*weights[i]/total:ah/rows;
+        const x=frame.x-frame.w/2+w/2+(type==='row'?cursor:i%cols*(w+gap));
+        const y=frame.y-frame.h/2+h/2+(type==='stack'?cursor:Math.floor(i/cols)*(h+gap));
+        if(type==='row'||type==='stack')cursor+=(type==='row'?w:h)+gap;
+        visit(c,{x,y,w,h},id,false);
+      });
+      return;
+    }
+    let t={...n};
+    if(parent)delete t.anchor;
+    if(n.type==='code'){
+      allowed(t,['id','type','of','at','in','offset','font','ink','bold','align','decorative','group']);
+      delete t.of; Object.assign(t,{type:'text',text:excerpt(n),mono:true,align:n.align??'left',font:n.font??16});
+      projections.push({from:n.id,kind:'sourceOf',to:n.of});
+    }
+    if(slot){
+      if(typeof t.size==='string'||Array.isArray(t.size)&&!pair(t.size))bad(n,'Managed sizes must be numeric.');
+      const {x,y,w,h}=slot;
+      if(parent)t.group=parent;
+      t.at=[r(x+(t.align==='left'?-w/2:t.align==='right'?w/2:0)),r(y)];
+      if(auto){
+        const m=measure(n);
+        if(t.text!==undefined&&n.type!=='code')t.text=m.display;
+        if(t.type!=='text'&&t.size===undefined){
+          const flex=['box','chevron','ellipse','trapezoid','parallelogram'].includes(t.type)&&!t.rotate;
+          t.size=squareTypes.has(t.type)?r(m.bodyW):
+            flex?[r(w),r(h)]:[r(m.bodyW),r(m.bodyH)];
+        }
+      }else if(t.type!=='text'&&t.size===undefined)t.size=squareTypes.has(t.type)?r(Math.min(w,h)):[r(w),r(h)];
+    }
+    emit(t,'nodes',n);
+  }
+  for(const n of drawn){
+    const first=flat.nodes.length;
+    visit(n,roots.get(n)??null,null,roots.has(n)||(!doc.slide&&blocks.has(n.type)&&!n.size));
+    if(fitPage&&roots.has(n))for(let j=first;j<flat.nodes.length;j++)autoItems.add(flat.nodes[j]);
+  }
+  if(fitPage){
+    const {k,cx,cy}=fitPage;
+    const scale=x=>r(Math.max(1,x*k));
+    for(const t of autoItems){
+      if(pair(t.at))t.at=[r(cx+(t.at[0]-cx)*k),r(cy+(t.at[1]-cy)*k)];
+      if(pair(t.size))t.size=t.size.map(scale);
+      else if(Number.isFinite(t.size))t.size=scale(t.size);
+      if(t.offset)t.offset=t.offset.map(v=>r(v*k));
+      if(t.text){
+        const fs=t.font??18;
+        t.font=Math.max(6,r(fs*k));
+        if(t.wrap)t.wrap=r(t.wrap*t.font/fs);
+      }
+      for(const key of ['radius','stroke'])if(t[key])t[key]=r(t[key]*k);
+    }
+  }
+  const annotations=notes.length?annotate():[];
+  if(!flat.groups.length)delete flat.groups;
+  if(!flat.relations.length)delete flat.relations;
+  const {scene}=Core.compile(flat,assets,outMarks);
+  return {doc,flat,scene,hierarchy,projections,annotations};
+
+  // Annotations are placed last, against the finished layout and wiring. They
+  // never move what they describe. A frame on an image becomes a focus region
+  // first, so a zoom can magnify it.
+  function annotate(){
+    const ids=new Set(notes.map(n=>n.id)),verb=n=>annotationSpec[n.type].verb;
+    const picture=id=>registered.get(id)?.type==='image';
+    for(const e of flat.edges)for(const id of [e.fromNode,e.toNode])if(ids.has(id))
+      bad(e,'Connect shapes, not the annotation '+id+'. It already points to its target.');
+    for(const n of notes){
+      const v=verb(n),to=n[v],spec=annotationSpec[n.type];
+      if(typeof to!=='string'||!/^[A-Za-z_]\w*(?:->[A-Za-z_]\w*)?(?:#[1-9]\d*)?$/.test(to))bad(n,n.type+' needs '+v+' and the id of its target.');
+      if(to===n.id)bad(n,'An annotation cannot refer to itself.');
+      allowed(n,['id','type','text',v,...spec.keys]);
+      if(n.text!==undefined&&!isStr(n.text))bad(n,'Invalid text string.');
+      const msg=annotationError(n,Core.color,picture(to));
+      if(msg)bad(n,msg);
+      if(!to.includes('->')&&!registered.has(to)&&!(doc.groups||[]).some(g=>g.id===to))bad(n,'No shape or annotation has the id '+to+'.');
+    }
+    const tone=n=>n.color??(n.type==='image'?'gray':'red');
+    const region=n=>n.type==='frame'&&picture(n.labels);
+    for(const n of notes)if(region(n))emit({id:n.id,type:'focus',ref:n.labels,at:n.at??['50%','50%'],
+      size:n.size??annotationStyle.frame.region,border:tone(n),stroke:3,dim:0,radius:2,...(n.dashed?{dashed:true}:{})},'nodes',n);
+    // Measure without relations. They may refer to annotations not placed yet.
+    const base=Core.compile({...flat,relations:flat.relations.filter(q=>!ids.has(q?.from)&&!ids.has(q?.to))},assets,outMarks).scene;
+    Core.route(base.shapes,base.edges);
+    const boxes=new Map(),shapes=new Map(base.shapes.map(s=>[s.id,s]));
+    const visible=s=>s.photo&&s.type==='image'?{x:s.photo.x,y:s.photo.y,w:s.photo.w,h:s.photo.h,image:true}:{x:s.x,y:s.y,w:s.w,h:s.h};
+    for(const s of base.shapes)boxes.set(s.id,visible(s));
+    const members=new Map();
+    for(const n of flat.nodes)for(let g=n.group;g;g=flat.relations.find(q=>q.kind==='partOf'&&q.from===g)?.to){
+      if(!members.has(g))members.set(g,[]);
+      members.get(g).push(boxes.get(n.id));
+    }
+    for(const [id,list] of members){
+      const x=[Math.min(...list.map(b=>b.x-b.w/2)),Math.max(...list.map(b=>b.x+b.w/2))];
+      const y=[Math.min(...list.map(b=>b.y-b.h/2)),Math.max(...list.map(b=>b.y+b.h/2))];
+      boxes.set(id,{x:(x[0]+x[1])/2,y:(y[0]+y[1])/2,w:x[1]-x[0],h:y[1]-y[0]});
+    }
+    function wire(n,to){
+      const [,from,end,k]=to.match(/^(\w+)->(\w+?)(?:#(\d+))?$/);
+      const e=base.edges.filter(q=>q.from===from&&q.to===end)[(k??1)-1];
+      if(!e)bad(n,'No connector '+to+'. Write the ids in the order of the connector line.');
+      if(e.caption)return {...e.caption,caption:true};
+      const a=shapes.get(from),b=shapes.get(end),l=Math.hypot(b.x-a.x,b.y-a.y)||1,u=(b.x-a.x)/l,v=(b.y-a.y)/l;
+      const p=e.points??[[a.x+u*Core.reach(a,u,v),a.y+v*Core.reach(a,u,v)],[b.x-u*Core.reach(b,-u,-v),b.y-v*Core.reach(b,-u,-v)]];
+      let half=0;
+      for(let i=1;i<p.length;i++)half+=Math.hypot(p[i][0]-p[i-1][0],p[i][1]-p[i-1][1])/2;
+      for(let i=1;i<p.length;i++){
+        const d=Math.hypot(p[i][0]-p[i-1][0],p[i][1]-p[i-1][1]);
+        if(d>=half&&d>0)return {x:p[i-1][0]+(p[i][0]-p[i-1][0])*half/d,y:p[i-1][1]+(p[i][1]-p[i-1][1])*half/d,w:0,h:0};
+        half-=d;
+      }
+      return {x:p[0][0],y:p[0][1],w:0,h:0};
+    }
+    const area=base.slide?{x:base.slide.w/2,y:base.slide.h/2,w:base.slide.w,h:base.slide.h}:null;
+    // Prefer spots that leave wires and their captions readable.
+    const wires=base.edges.flatMap(e=>{
+      const a=shapes.get(e.from),b=shapes.get(e.to),p=e.points??[[a.x,a.y],[b.x,b.y]];
+      const thin=p.slice(1).map(([x,y],i)=>({x:(x+p[i][0])/2,y:(y+p[i][1])/2,w:Math.abs(x-p[i][0]),h:Math.abs(y-p[i][1]),weight:120}));
+      return e.caption?[...thin,{...e.caption,weight:500}]:thin;
+    });
+    const report=[];
+    for(const n of annotationOrder(notes,q=>bad(q,'Annotations refer to each other in a circle.'))){
+      const to=n[verb(n)],connector=to.includes('->');
+      const target=connector?wire(n,to):boxes.get(to);
+      if(!target)bad(n,'No shape or annotation has the id '+to+'.');
+      const entry={id:n.id,type:n.type,...(n.text?{text:n.text}:{}),kind:verb(n),to,...(n.at?{at:n.at}:{})};
+      report.push(entry);
+      if(!connector)relation(n.id,verb(n),to,n);
+      if(region(n))continue;
+      const asset=n.type==='image'&&own(assets,n.src)&&Core.assetOK(assets[n.src])?assets[n.src]:null;
+      const blocked=[...boxes].filter(([id])=>id!==to&&!members.has(id)).map(([,b])=>b).filter(b=>b!==target).concat(wires);
+      const box=annotationBox(n,target,blocked,area,asset);
+      const c=tone(n),place={at:[r(box.x),r(box.y)],size:[r(box.w),r(box.h)],mark:true};
+      const p=annotationPoint(n,target);
+      if(n.type!=='frame')entry.offset=[r(box.x-p.x),r(box.y-p.y)];
+      boxes.set(n.id,{...box,image:n.type==='image'});
+      if(n.type==='frame'){
+        emit({id:n.id,type:'box',...place,outline:true,color:c,border:c,stroke:3,radius:10,...(n.dashed?{dashed:true}:{})},'nodes',n);
+        continue;
+      }
+      if(n.type==='badge'){
+        emit({id:n.id,type:'box',text:n.text,...place,font:annotationStyle.badge.font,color:c,solid:true,bold:true,border:'white',stroke:2,radius:r(box.h/2)},'nodes',n);
+        continue;
+      }
+      if(n.type==='note')emit({id:n.id,type:'box',text:box.display,...place,font:annotationStyle.note.font,color:c,fill:'white',border:c,ink:c,stroke:2,radius:6,bold:true},'nodes',n);
+      else emit({id:n.id,type:'image',src:n.src,...(n.alt?{alt:n.alt}:{}),...place,border:c,stroke:1.5},'nodes',n);
+      const shape=shapes.get(to),tip=annotationTip(n,target,box,shape&&!shape.rotate&&!target.image?(u,v)=>Core.reach(shape,u,v):null);
+      if(!annotationLeader(box,tip)&&n.at===undefined)continue;
+      const dot=n.id+'__point';
+      emit({id:dot,type:'circle',at:[r(tip.x),r(tip.y)],size:n.type==='image'?6:9,color:c,solid:true,border:'white',stroke:1.5,decorative:true,mark:true},'nodes',n);
+      if(annotationLeader(box,tip))emit({fromNode:n.id,kind:'--',toNode:dot,color:c,stroke:n.type==='image'?1.5:2,route:'direct',...(n.type==='image'?{dashed:true}:{})},'edges',n);
+    }
+    return report;
+  }
+}
+function render(s,a={}){return Core.render(lower(s,a).flat,a)}
+function describe(s,a={}){
+  const {flat,hierarchy,projections,doc,annotations,scene:geometry}=lower(s,a);
+  const report=Core.describe(flat,a);
+  if(flat.edges.length){
+    Core.route(geometry.shapes,geometry.edges);
+    for(const e of geometry.edges){
+      if(e.route==='ortho'&&!e.points)report.warnings.push('No room for orthogonal routing. Using a straight line: '+e.from+' '+e.kind+' '+e.to);
+      if(e.obstructed)report.warnings.push('Connector may pass behind a shape: '+e.from+' '+e.kind+' '+e.to);
+      if(e.crowded)report.warnings.push('Check clearance for the connector label: '+e.from+' '+e.kind+' '+e.to);
+    }
+  }
+  // Record transitions without asking a reader to infer containment from pixels.
+  const lookup=new Map(geometry.shapes.map(s=>[s.id,s]));
+  const boundaries=geometry.shapes.filter(s=>s.frameFor).map(s=>({
+    id:s.frameFor,label:flat.groups.find(g=>g.id===s.frameFor)?.label,
+    bounds:[s.x,s.y,s.w,s.h],members:geometry.shapes.filter(q=>q.zones?.includes(s.frameFor)&&!q.decorative).map(q=>q.id)
+  }));
+  if(boundaries.length)report.zones=boundaries;
+  const bundles=new Map();
+  for(const [i,e] of report.edges.entries()){
+    const from=lookup.get(e.fromNode)?.zones||[],to=lookup.get(e.toNode)?.zones||[];
+    const exit=from.filter(id=>!to.includes(id)),enter=to.filter(id=>!from.includes(id)).reverse();
+    if(exit.length||enter.length)e.boundaries={exit,enter};
+    if(e.bundle){
+      if(!bundles.has(e.bundle))bundles.set(e.bundle,[]);
+      bundles.get(e.bundle).push(i);
+    }
+  }
+  if(bundles.size)report.bundles=Array.from(bundles,([id,indices])=>{
+    const shared=indices.every(i=>geometry.edges[i]?.joined);
+    if(!shared)report.warnings.push('No clear shared channel for '+id+'. Using separate paths.');
+    return {id,indices,shared};
+  });
+  report.structure.push(...projections);
+  if(annotations.length)report.annotations=annotations;
+  const byId=new Map(report.nodes.map(n=>[n.id,n]));
+  function restoreText(n){
+    const copy=byId.get(n.id);
+    if(copy&&n.text!==undefined&&copy.text!==undefined)copy.text=n.rich?paragraphInfo(n.text,n.font??18,n).plain:n.text;
+    n.children?.forEach(restoreText);
+  }
+  doc.nodes.forEach(restoreText);
+  if(!doc.edges.length&&projections.some(r=>r.kind==='spokeOf'))
+    report.warnings=report.warnings.filter(w=>!w.startsWith('Unlabelled connectors'));
+  return {figure:report.figure,hierarchy,...report};
+}
+function run(root=document,assets={}){
+  const results=[];
+  for(const el of root.querySelectorAll('pre.orbfin,pre > code.language-orbfin,pre.draw,pre > code.language-draw')){
+    const pre=el.tagName==='PRE'?el:el.parentElement;
+    if(!root.contains(pre))continue;
+    const container=pre.ownerDocument.createElement('div');
+    container.className='orbfin-figure';
+    container.innerHTML=pages(pre.textContent).map(p=>render(p,assets)).join('');
+    for(const svg of container.children)svg.style.cssText='max-width:100%;height:auto;display:block';
+    pre.replaceWith(container); results.push(container);
+  }
+  return results;
+}
+const parse=(s,a={})=>{
+  const scene=lower(s,a).scene;
+  Core.route(scene.shapes,scene.edges);
+  return scene;
+};
+const toJSON=s=>lower(s).doc;
+const format=s=>{
+  // Formatting a deck must never inline its shared definitions.
+  if(hasMaster(s)){
+    const deck=readDeck(s);
+    deck.resolved.forEach(toJSON);
+    return [deck.preamble,deck.pages.join('\n\n---\n\n')].join('\n\n');
+  }
+  return printTree(toJSON(s));
+};
+const expand=(s,a={})=>Core.serialize(lower(s,a).flat);
+return Object.freeze({version:'0.10.0',packages,use,render,parse,describe,readDeck,pages,expand,format,toJSON,run,
+  types:Object.freeze([...Core.types,'code','note','badge','frame','tr','head',...blocks]),assetOK:Core.assetOK});
+}
+return createEngine({registry:new Map(),packages:Object.freeze([])});
+
+})();
+export default OrbfinCore;
+export const {render,parse,describe,readDeck,pages,toJSON,format,expand,run,version,types,assetOK,use,packages}=OrbfinCore;

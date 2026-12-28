@@ -1,0 +1,24 @@
+// Atlas case 07. Endpoints stay nodes. Clip the arrows to the cluster borders.
+digraph network {
+  graph [compound=true, rankdir=LR, ranksep=1.1, nodesep=0.24, pad=0.08,
+         fontname="Noto Sans CJK JP", fontsize=14, fontcolor="#0e2640", bgcolor="white"];
+  node [shape=box, style="rounded,filled", fillcolor="white", margin="0.18,0.10",
+        fontname="Noto Sans CJK JP", fontsize=13, fontcolor="#102d47"];
+  edge [dir=both, fontname="Noto Sans CJK JP", fontsize=12, arrowsize=0.8, penwidth=1.7];
+  subgraph cluster_hub {
+    label="ハブ"; style="rounded,filled"; color="#324960"; fillcolor="#f0f4f8"; margin=16;
+    node [color="#324960"]; vpn [label="VPN"]; net [label="ハブ VNet"]; fw [label="Firewall"];
+  }
+  subgraph cluster_prod {
+    label="本番"; style="rounded,filled"; color="#008573"; fillcolor="#edfaf7"; margin=16;
+    node [color="#008573"]; app1 [label="VNet 1"]; vm1 [label="VM 群"];
+    app1 -> vm1 [style=invis];
+  }
+  subgraph cluster_test {
+    label="検証"; style="rounded,filled"; color="#285dd3"; fillcolor="#edf5fe"; margin=16;
+    node [color="#285dd3"]; app2 [label="VNet 2"]; vm2 [label="VM 群"];
+    app2 -> vm2 [style=invis];
+  }
+  net -> app1 [ltail=cluster_hub, lhead=cluster_prod, label="対等接続", color="#008573"];
+  net -> app2 [ltail=cluster_hub, lhead=cluster_test, label="対等接続", color="#285dd3"];
+}

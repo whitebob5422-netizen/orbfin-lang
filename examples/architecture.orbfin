@@ -1,0 +1,18 @@
+figure structure "アプリが必要な構図を登録し、同じ原稿から図と構造情報を生成する"
+diagram: row {
+  inputs: stack {
+    std: box "標準構図　Standard\ncompare・matrix など" color=blue bold
+    opt: box "追加構図　Extensions\ninspectionLine など" color=mint bold
+    source: box "図の原稿と画像\n.orbfin ＋ 素材" color=amber bold
+  }
+  core: box "Orbfin Core\n\n記法の解析\n図形の配置と配線\n描画と構造の出力" color=navy solid bold
+  outputs: stack {
+    svg: box "SVG\n人が見る図" color=blue bold
+    description: box "構造 JSON\nAI が読む情報" color=mint bold
+  }
+}
+std -> core "登録" color=blue route=ortho
+opt -> core "登録" color=mint route=ortho
+source -> core "入力" color=amber route=ortho
+core -> svg "描画" color=blue route=ortho
+core -> description "記述" color=mint route=ortho

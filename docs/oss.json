@@ -1,0 +1,56 @@
+[
+  {
+    "name":"D2", "license":"MPL-2.0", "case":"01・02・07",
+    "fact":"箱を入れ子にして自動配置でき、境界上の端子に名前を付けて外部と内部を接続できます。画像の挿入にも対応しています。",
+    "idea":"検査PCに「画像入力」を定義すると、内部の処理を入れ替えても外側の接続を保てます。Orbfin の zone にはまだ端子がありません。",
+    "links":{"境界の端子":"https://www.d2lang.com/tour/ports/","入れ子":"https://d2lang.com/tour/containers/","自動配置":"https://d2lang.com/tour/positions/","画像":"https://d2lang.com/tour/icons","本体":"https://github.com/d2lang/d2"}
+  },
+  {
+    "name":"Graphviz / DOT", "license":"EPL-2.0", "case":"02・07・17",
+    "fact":"dot では内部ノードへの線をグループの外周で止められます。concentrate は複数の線に経路を共有させる指定です。",
+    "idea":"矢印を枠で止める表示と、接続相手を枠そのものにする意味は区別できます。束ねる対象を著者が選ぶ Orbfin の bundle とも使い分けられます。",
+    "links":{"枠で止める":"https://www.graphviz.org/docs/attrs/lhead/","線の集約":"https://graphviz.org/docs/attrs/concentrate/","ライセンス":"https://graphviz.org/license/"}
+  },
+  {
+    "name":"LikeC4", "license":"MIT", "case":"03・05・08",
+    "fact":"システムのモデルを一度記述し、対象を選んで構成・振る舞い・配備などの図を作れます。直交配線も選べます。",
+    "idea":"設備全体図とセルの詳細図を同じモデルから生成できれば、機器を追加したときに複数の図を別々に修正する手間を減らせます。",
+    "links":{"複数のビュー":"https://likec4.dev/dsl/views/","配線":"https://likec4.dev/dsl/views/layout/","本体":"https://github.com/likec4/likec4"}
+  },
+  {
+    "name":"Mermaid", "license":"MIT", "case":"18・20〜22",
+    "fact":"フローチャートにグループや画像を置けます。グループ内の要素から外部へ線を引くと、内部の配置方向が親の指定に従う場合があります。",
+    "idea":"ER 図の多重度、ガント図の日付、メッセージの順序は専用記法に任せ、Orbfin 側では図を補足する説明や強調箇所を扱う案が有力です。",
+    "links":{"フロー":"https://mermaid.js.org/syntax/flowchart","ER 図":"https://mermaid.js.org/syntax/entityRelationshipDiagram.html","時系列":"https://mermaid.js.org/syntax/sequenceDiagram.html","ライセンス":"https://github.com/mermaid-js/mermaid/blob/develop/LICENSE"}
+  },
+  {
+    "name":"AntV Infographic", "license":"MIT", "case":"10〜14・27",
+    "fact":"比較は compares、順序は sequences、関係は nodes と relations に記述し、テンプレートに渡して描画します。",
+    "idea":"比較と単なる横並びを区別する設計が Orbfin に近い例です。構図を変えても元の関係を保ち、表示しきれない要素を通知する仕組みが参考になります。",
+    "links":{"データ仕様":"https://github.com/antvis/infographic/blob/main/site/src/content/learn/data.en.md","作例集":"https://infographic.antv.vision/gallery","本体":"https://github.com/antvis/Infographic"}
+  },
+  {
+    "name":"Open Presentation Format", "license":"MIT", "case":"25〜29",
+    "fact":"JSON や YAML でスライドを記述し、内容に応じてレイアウトを決めます。対応する図を編集可能な PowerPoint 図形として書き出せます。",
+    "idea":"説明資料を丸ごと作る場合の比較対象です。Orbfin は単独で貼れる図を中心に据え、将来のスライド出力と作図機能を分ける余地があります。",
+    "links":{"図の仕様":"https://www.openpresentation.org/docs/diagrams","PPTX":"https://www.openpresentation.org/docs/powerpoint","YAML":"https://www.openpresentation.org/docs/yaml","本体":"https://github.com/OpenPresentation/opf"}
+  },
+  {
+    "name":"Meltemi Diagrams", "license":"MIT", "case":"01・25・26",
+    "fact":"フローの自動配置と、画像・テキスト・図形を重ねる自由作図を同じ言語の別モードで扱います。コードとキャンバスを相互に編集できます。",
+    "idea":"自動配置から一部の図形だけを手で移すとき、原稿に戻す差分を小さく保つ設計が参考になります。Orbfin のエディタは現在コード編集が中心です。",
+    "links":{"作図モード":"https://meltemi.dev/diagrams/","本体":"https://github.com/askenaz-dev/meltemi-diagrams"}
+  },
+  {
+    "name":"Penrose", "license":"MIT", "case":"10・11・33",
+    "fact":"分野の型と述語を Domain、個々の対象と関係を Substance、見せ方を Style に分けます。既存の定義を再利用できます。",
+    "idea":"画像を見ない読み手にも関係を残すには、比較や包含の意味を色や距離から推測させず、明示的に記録する設計が役立ちます。",
+    "links":{"言語の構造":"https://penrose.ink/docs/ref/","本体":"https://github.com/penrose/penrose"}
+  },
+  {
+    "name":"Pikchr", "license":"0BSD", "case":"15・19・23",
+    "fact":"直前の図形からの向き、基準点、相対位置を使って図を組み立てます。複数の部品をまとめ、外枠や説明も付けられます。",
+    "idea":"線上の点や部品の端を基準にできれば、特性要因図の小骨やラダー図の接点に必要な絶対座標を減らせます。",
+    "links":{"記法":"https://pikchr.org/home/doc/trunk/doc/userman.md","本体":"https://pikchr.org/home/doc/trunk/homepage.md"}
+  }
+]

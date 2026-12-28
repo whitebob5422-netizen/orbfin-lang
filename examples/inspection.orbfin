@@ -1,0 +1,12 @@
+figure annotation "金属リングの表面を見比べ、線傷が疑われる箇所を記録する"
+sheet: zone "外観検査　／　リングの端面" color=navy {
+  inspection: annotate {
+    rings: image src="parts" alt="金属リングが左右に並ぶ説明用の画像"
+    scratch: detail "右上の線傷を確認" region=ne
+  }
+  checks: compare {
+    normal: box "左　基準リング" color=mint bold
+    candidate: box "右　線傷の疑い" color=amber bold
+  }
+}
+rel candidate pointsTo scratch

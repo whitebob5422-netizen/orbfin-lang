@@ -1,0 +1,82 @@
+[
+  {
+    "id": "ingress",
+    "title": "URL ごとに接続先を変える",
+    "category": "システム構成",
+    "tip": "ラベル付きの矢印3本が振り分け規則です。サービスを追加すると、転送先が一列に並び直します。",
+    "source": "figure structure \"Ingress が URL のパスで転送先を決める\"\n\nsite: network {\n  client: box \"ブラウザー\" color=blue bold\n  entry: box \"Ingress\\nfoo.bar.com\" color=navy solid bold\n  foo: box \"service1\\n4200\" color=mint bold\n  bar: box \"service2\\n8080\" color=amber bold\n}\n\nclient -> entry \"HTTP\" color=blue\nentry -> foo \"/foo\" color=mint\nentry -> bar \"/bar\" color=amber",
+    "action": "/news を追加",
+    "variant": "figure structure \"Ingress が URL のパスで転送先を決める\"\n\nsite: network {\n  client: box \"ブラウザー\" color=blue bold\n  entry: box \"Ingress\\nfoo.bar.com\" color=navy solid bold\n  foo: box \"service1\\n4200\" color=mint bold\n  bar: box \"service2\\n8080\" color=amber bold\n  news: box \"service3\\n3000\" color=purple bold\n}\n\nclient -> entry \"HTTP\" color=blue\nentry -> foo \"/foo\" color=mint\nentry -> bar \"/bar\" color=amber\nentry -> news \"/news\" color=purple",
+    "ref": {
+      "org": "Kubernetes",
+      "title": "Ingress",
+      "url": "https://kubernetes.io/docs/concepts/services-networking/ingress/#simple-fanout",
+      "where": "Simple fanout 節の Ingress Fan Out 図と直下の設定例",
+      "change": "Ingress とロードバランサーの働きを1箱で表し、パスとポートは掲載例の値を使用。/news は実験用に追加した架空の経路です。"
+    }
+  },
+  {
+    "id": "zones",
+    "title": "2つのゾーンをまたぐ負荷分散",
+    "category": "システム構成",
+    "tip": "実線は同じゾーン、破線は別ゾーンへの転送です。交差部は接続点ではありません。",
+    "source": "figure structure \"2つの負荷分散ノードが両方のゾーンへ転送する\"\n\nelb: network direction=down {\n  clients: box \"クライアント\" color=navy solid bold\n  a: box \"LB ノード A\" color=blue bold\n  b: box \"LB ノード B\" color=mint bold\n  azA: box \"ゾーン A ｜ 2台\\n1台あたり 10%\" color=blue bold\n  azB: box \"ゾーン B ｜ 8台\\n1台あたり 10%\" color=mint bold\n}\n\nclients -> a \"50%\" color=blue\nclients -> b \"50%\" color=mint\na -> azA color=blue\na -> azB color=blue dashed\nb -> azA color=mint dashed\nb -> azB color=mint\n\nrel a movesTo azA \"域内\"\nrel a movesTo azB \"他ゾーン\"\nrel b movesTo azA \"他ゾーン\"\nrel b movesTo azB \"域内\"",
+    "action": "ゾーン間転送をオフ",
+    "variant": "figure structure \"各ノードは自ゾーンだけに転送する\"\n\nelb: network direction=down {\n  clients: box \"クライアント\" color=navy solid bold\n  a: box \"LB ノード A\" color=blue bold\n  b: box \"LB ノード B\" color=mint bold\n  azA: box \"ゾーン A ｜ 2台\\n1台あたり 25%\" color=blue bold\n  azB: box \"ゾーン B ｜ 8台\\n1台あたり 6.25%\" color=mint bold\n}\n\nclients -> a \"50%\" color=blue\nclients -> b \"50%\" color=mint\na -> azA color=blue\nb -> azB color=mint\n\nrel a movesTo azA \"域内\"\nrel b movesTo azB \"域内\"",
+    "ref": {
+      "org": "AWS",
+      "title": "How Elastic Load Balancing works",
+      "url": "https://docs.aws.amazon.com/elasticloadbalancing/latest/userguide/how-elastic-load-balancing-works.html#cross-zone-load-balancing",
+      "where": "Cross-zone load balancing 節の有効時と無効時の2図",
+      "change": "2台と8台のターゲットをゾーン単位でまとめ、DNS 参照を省略しました。比率は原図のラウンドロビンの例に限った値で、コード中の数値は固定です。"
+    }
+  },
+  {
+    "id": "aurora",
+    "title": "複数の DB がひとつのストレージを共有",
+    "category": "システム構成",
+    "tip": "矢印はアクセス要求の向きです。Reader を増やしても、接続先は共通のままです。",
+    "source": "figure structure \"3台の DB インスタンスが同じクラスターボリュームを使う\"\n\ndatabase: network direction=down {\n  writer: box \"Writer\" color=navy solid bold\n  one: box \"Reader 1\" color=mint bold\n  two: box \"Reader 2\" color=mint bold\n  volume: cylinder \"共有ボリューム\" color=blue bold\n}\nwriter -> volume \"読み書き\" color=navy\none -> volume \"読み込み\" color=mint\ntwo -> volume \"読み込み\" color=mint",
+    "action": "Reader を追加",
+    "variant": "figure structure \"4台の DB インスタンスが同じクラスターボリュームを使う\"\n\ndatabase: network direction=down {\n  writer: box \"Writer\" color=navy solid bold\n  one: box \"Reader 1\" color=mint bold\n  two: box \"Reader 2\" color=mint bold\n  three: box \"Reader 3\" color=mint bold\n  volume: cylinder \"共有ボリューム\" color=blue bold\n}\nwriter -> volume \"読み書き\" color=navy\none -> volume \"読み込み\" color=mint\ntwo -> volume \"読み込み\" color=mint\nthree -> volume \"読み込み\" color=mint",
+    "ref": {
+      "org": "AWS",
+      "title": "Amazon Aurora DB clusters",
+      "url": "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/Aurora.Overview.html",
+      "where": "冒頭の Aurora DB クラスター構成図",
+      "change": "Writer と Reader がボリュームを共有する関係だけを抽出。DB の台数は説明用で、クライアント、ゾーン、内部の複製を省略しています。"
+    }
+  },
+  {
+    "id": "pubsub",
+    "title": "ブローカー経由で3者に配信する",
+    "category": "システム構成",
+    "tip": "direction を1か所変えると、同じ6本の接続を保ったまま図の向きが変わります。",
+    "source": "figure structure \"発行者はブローカーを通じて3つの購読先に通知する\"\n\nevents: network {\n  send: box \"発行者\" color=blue bold\n  incoming: box \"入力\" color=blue\n  bus: box \"ブローカー\" color=navy solid bold\n  outgoing: box \"出力\" color=mint\n  one: box \"購読者 A\" color=mint bold\n  two: box \"購読者 B\" color=mint bold\n  three: box \"購読者 C\" color=mint bold\n}\nsend -> incoming color=blue\nincoming -> bus color=blue\nbus -> outgoing color=mint\noutgoing -> one color=mint\noutgoing -> two color=mint\noutgoing -> three color=mint\n\nrel send movesTo incoming \"通知\"\nrel incoming movesTo bus \"通知\"\nrel bus movesTo outgoing \"配信\"\nrel outgoing movesTo one \"配信\"\nrel outgoing movesTo two \"配信\"\nrel outgoing movesTo three \"配信\"",
+    "action": "縦に配置",
+    "variant": "figure structure \"発行者はブローカーを通じて3つの購読先に通知する\"\n\nevents: network direction=down {\n  send: box \"発行者\" color=blue bold\n  incoming: box \"入力\" color=blue\n  bus: box \"ブローカー\" color=navy solid bold\n  outgoing: box \"出力\" color=mint\n  one: box \"購読者 A\" color=mint bold\n  two: box \"購読者 B\" color=mint bold\n  three: box \"購読者 C\" color=mint bold\n}\nsend -> incoming color=blue\nincoming -> bus color=blue\nbus -> outgoing color=mint\noutgoing -> one color=mint\noutgoing -> two color=mint\noutgoing -> three color=mint\n\nrel send movesTo incoming \"通知\"\nrel incoming movesTo bus \"通知\"\nrel bus movesTo outgoing \"配信\"\nrel outgoing movesTo one \"配信\"\nrel outgoing movesTo two \"配信\"\nrel outgoing movesTo three \"配信\"",
+    "ref": {
+      "org": "Microsoft",
+      "title": "Publisher-Subscriber pattern",
+      "url": "https://learn.microsoft.com/en-us/azure/architecture/patterns/publisher-subscriber#solution",
+      "where": "Solution 節の論理構成図",
+      "change": "出力チャネル群を原図のように1箱で表し、各購読者を A〜C としました。実装上の購読フィルターは省略しています。"
+    }
+  },
+  {
+    "id": "online-bank",
+    "title": "ネット銀行の接続をたどる",
+    "category": "システム構成",
+    "tip": "バックエンドを選ぶと、画面からの入力と4つの接続先を確認できます。メール通知は破線で利用者に戻ります。",
+    "source": "figure structure \"ネット銀行の利用者から各サービスへの接続と通知\"\n\nbank: stack {\n  user: box \"利用者\" color=mint solid bold\n  client: row {\n    files: box \"静的ファイル\" color=blue\n    ui: box \"Web UI\" color=blue bold\n  }\n  api: box \"バックエンド\" color=navy solid bold\n  services: row {\n    reports: cylinder \"取引明細\\nS3\" color=blue\n    db: cylinder \"顧客 DB\\nMySQL\" color=blue\n    core: box \"勘定系\" color=amber\n    mail: box \"メール\\nAmazon SES\" color=amber\n  }\n}\n\nuser -> files color=mint\nuser -> ui color=mint\nfiles -> ui color=blue\nui -> api \"JSON\" color=navy\napi -> reports color=blue\napi -> db color=blue\napi -> core color=amber\napi -> mail color=amber\nmail -> user color=amber dashed\n\nrel user requires files \"画面を取得\"\nrel user requires ui \"残高照会\"\nrel files movesTo ui \"配信\"\nrel api requires reports \"読み書き\"\nrel api requires db \"読み書き\"\nrel api requires core \"API 呼び出し\"\nrel api requires mail \"通知を依頼\"\nrel mail movesTo user \"メール送信\"",
+    "action": "メール系統を外す",
+    "variant": "figure structure \"ネット銀行の利用者から各サービスへの接続\"\n\nbank: stack {\n  user: box \"利用者\" color=mint solid bold\n  client: row {\n    files: box \"静的ファイル\" color=blue\n    ui: box \"Web UI\" color=blue bold\n  }\n  api: box \"バックエンド\" color=navy solid bold\n  services: row {\n    reports: cylinder \"取引明細\\nS3\" color=blue\n    db: cylinder \"顧客 DB\\nMySQL\" color=blue\n    core: box \"勘定系\" color=amber\n  }\n}\n\nuser -> files color=mint\nuser -> ui color=mint\nfiles -> ui color=blue\nui -> api \"JSON\" color=navy\napi -> reports color=blue\napi -> db color=blue\napi -> core color=amber\n\nrel user requires files \"画面を取得\"\nrel user requires ui \"残高照会\"\nrel files movesTo ui \"配信\"\nrel api requires reports \"読み書き\"\nrel api requires db \"読み書き\"\nrel api requires core \"API 呼び出し\"",
+    "ref": {
+      "org": "Simon Brown · C4 model",
+      "title": "Container diagram",
+      "url": "https://c4model.com/diagrams/container#example",
+      "where": "Example の Internet Banking System 図（CC BY 4.0）",
+      "change": "8要素と9本の接続を保ち、枠や技術説明を省いて日本語で再構成。外部システムは橙で表しました。変更例は独自の仮定です。出典の利用条件は https://creativecommons.org/licenses/by/4.0/ を参照してください。"
+    }
+  }
+]

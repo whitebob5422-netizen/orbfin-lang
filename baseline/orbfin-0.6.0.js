@@ -1,0 +1,2300 @@
+globalThis.Orbfin=/* Orbfin 0.6.0 draft */
+(()=>{
+'use strict';
+// Flat Orbfin model, text reader, placement and SVG renderer.
+const Core = (() => {
+  'use strict';
+  // Light fill, contour / solid fill, text.
+  const palette = {
+    blue:   ['#e2edff','#386fd9','#1c4a9a'],
+    navy:   ['#dfe6f1','#203855','#1b324e'],
+    mint:   ['#d8f5ef','#118476','#096559'],
+    amber:  ['#fff1cf','#d88b16','#915006'],
+    red:    ['#ffebe6','#e45142','#b72e22'],
+    purple: ['#ede8ff','#7853d3','#5837a8'],
+    gray:   ['#f1f4f8','#8b9aae','#465872'],
+    yellow: ['#fff7bb','#ffdf50','#654600'],
+    pink:   ['#fee2f4','#ed70b5','#9e2266'],
+    black:  ['#222222','#111111','#111111'],
+    white:  ['#ffffff','#ffffff','#162943']
+  };
+  const anchors = {c:[0,0],n:[0,-1],ne:[1,-1],e:[1,0],se:[1,1],s:[0,1],sw:[-1,1],w:[-1,0],nw:[-1,-1]};
+  const dirs = {left:[-1,0],right:[1,0],above:[0,-1],below:[0,1]};
+  const extraTypes = ['triangle','pentagon','hexagon','octagon','polygon','trapezoid','parallelogram','arrow','doubleArrow','corner','star','burst','cross','heart','lightning','cloud','callout','cylinder','ring','flag'];
+  function extraShape(s) {
+    // Template points use a 0–100 local coordinate system. Convert the points,
+    // rather than scaling the SVG element, to retain a uniform stroke width.
+    const num = x => Math.round(x*1000)/1000;
+    const xy = (x,y) => num((x-50)*s.w/100)+','+num((y-50)*s.h/100);
+    const poly = pts => '<polygon points="'+pts.map(([x,y])=>xy(x,y)).join(' ')+'"/>';
+    const d = data => data.replace(/(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/g,(_,x,y)=>xy(+x,+y));
+    const path = data => '<path d="'+d(data)+'"/>';
+    function radial(n,inner=0,angle=-Math.PI/2) {
+      n=Math.max(3,Math.min(360,Math.trunc(n)||6));
+      const count=inner?n*2:n;
+      const points=Array.from({length:count},(_,i)=>{
+        const a=angle+2*Math.PI*i/count, r=inner&&i%2?inner:1;
+        return [r*Math.cos(a), r*Math.sin(a)];
+      });
+      const xs=points.map(p=>p[0]),ys=points.map(p=>p[1]);
+      const l=Math.min(...xs),t=Math.min(...ys),w=Math.max(...xs)-l,h=Math.max(...ys)-t;
+      // Equal width and height request a regular polygon. Non-square frames stretch it.
+      if (!inner && s.w===s.h) {
+        const k=100/Math.max(w,h);
+        return poly(points.map(([x,y])=>[50+(x-l-w/2)*k,50+(y-t-h/2)*k]));
+      }
+      return poly(points.map(([x,y])=>[(x-l)*100/w,(y-t)*100/h]));
+    }
+    switch(s.type) {
+      case 'triangle': return poly([[50,0],[100,100],[0,100]]);
+      case 'pentagon': return radial(5);
+      case 'hexagon': return radial(6,0,0);
+      case 'octagon': return radial(8,0,Math.PI/8);
+      case 'polygon': return s.points?.length>=3?poly(s.points):radial(s.sides||6);
+      case 'trapezoid': return poly([[20,0],[80,0],[100,100],[0,100]]);
+      case 'parallelogram': return poly([[22,0],[100,0],[78,100],[0,100]]);
+      case 'arrow': return poly([[0,26],[64,26],[64,0],[100,50],[64,100],[64,74],[0,74]]);
+      case 'doubleArrow': return poly([[0,50],[26,0],[26,26],[74,26],[74,0],[100,50],[74,100],[74,74],[26,74],[26,100]]);
+      case 'corner': return poly([[0,0],[32,0],[32,68],[100,68],[100,100],[0,100]]);
+      case 'star': return radial(s.sides||5,0.45);
+      case 'burst': return radial(s.sides||12,0.72);
+      case 'cross': return poly([[34,0],[66,0],[66,34],[100,34],[100,66],[66,66],[66,100],[34,100],[34,66],[0,66],[0,34],[34,34]]);
+      case 'heart': return path('M50,100 C40,90 0,61 0,31 C0,12 11,0 27,0 C39,0 46,8 50,17 C54,8 61,0 73,0 C89,0 100,12 100,31 C100,61 60,90 50,100 Z');
+      case 'lightning': return poly([[42,0],[96,0],[59,39],[100,39],[20,100],[40,57],[0,57]]);
+      case 'cloud': return path('M22,100 C8,100 0,89 0,72 C0,57 5,46 15,42 C15,24 25,14 37,18 C45,-7 74,-9 80,33 C92,35 100,47 100,67 C100,86 91,100 79,100 Z');
+      case 'callout': return path('M12,0 L88,0 Q100,0 100,14 L100,66 Q100,80 88,80 L47,80 L21,100 L26,80 L12,80 Q0,80 0,66 L0,14 Q0,0 12,0 Z');
+      case 'cylinder': return path('M0,16 C0,-5.333 100,-5.333 100,16 L100,84 C100,105.333 0,105.333 0,84 Z')+'<path fill="none" d="'+d('M0,16 C0,37.333 100,37.333 100,16')+'"/>';
+      case 'ring': {
+        const loop = r => {
+          const arc=' A'+num(s.w*r/100)+' '+num(s.h*r/100)+' 0 1 0 ';
+          return 'M'+xy(50-r,50)+arc+xy(50+r,50)+arc+xy(50-r,50)+'Z';
+        };
+        return '<path fill-rule="evenodd" d="'+loop(50)+' '+loop(31)+'"/>';
+      }
+      case 'flag': return path('M0,11 C33,-26 66,48 100,11 L100,89 C66,126 33,52 0,89 Z');
+      default: return '';
+    }
+  }
+
+  const types = ['box','circle','ellipse','text','diamond','chevron','image','pin','focus','zoom',...extraTypes];
+  const arrows = ['->','--','<->'];
+  const numeric = /^[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?$/;
+  const own = (o,k) => Object.prototype.hasOwnProperty.call(o,k);
+  const color = k => own(palette,k) || /^#[a-f\d]{6}$/i.test(k);
+  const idPattern = /^[\p{L}_][\p{L}\p{N}_\p{M}-]*$/u;
+  const round = x => Math.round(x*100)/100;
+  function fail(line, message) {
+    const error = new SyntaxError('Line '+line+': '+englishMessage(message));
+    error.line = line;
+    throw error;
+  }
+  // Tokens keep source spans, so dragging can patch only the position.
+  function scan(raw,line) {
+    const tokens = [];
+    const token = /"(?:\\.|[^"\\])*"|\/\/.*|<->|->|--|(?:(?!\/\/|->|--|<->)[^\s"])+/gy;
+    let i = 0;
+    while(i < raw.length) {
+      if (/\s/.test(raw[i])) { i++; continue; }
+      token.lastIndex = i;
+      const m = token.exec(raw);
+      if (!m) fail(line,'文字列を半角の " で閉じてください。');
+      if (m[0].startsWith('//')) break;
+      tokens.push({v:m[0], start:i, end:token.lastIndex});
+      i = token.lastIndex;
+    }
+    return tokens;
+  }
+  function measure(t,fs) {
+    let units = 0;
+    for(const c of t) units += c.charCodeAt(0) < 128 ? 0.60 : 1;
+    return Math.ceil(units*fs);
+  }
+  const checkedURLs=new WeakMap();
+  function assetOK(a) {
+    if(!a || typeof a.url!=='string'||a.url.length>=18000000)return false;
+    if(checkedURLs.get(a)===a.url&&Number.isInteger(a.w)&&Number.isInteger(a.h)&&a.w>0&&a.h>0&&a.w*a.h<=48000000)return true;
+    const ok=
+      /^data:image\/(?:png|jpeg|webp);base64,[a-zA-Z0-9+/]+=*$/.test(a.url) &&
+      Number.isInteger(a.w) && Number.isInteger(a.h) && a.w>0 && a.h>0 && a.w*a.h<=48000000;
+    if(ok)checkedURLs.set(a,a.url);
+    return ok;
+  }
+  function parse(source,assets={},authored=null) {
+    let slide=null;
+    const good=new Map();
+    const pct=v=>/^(?:[0-9]+\.?[0-9]*|\.[0-9]+)%$/.test(v);
+
+    if (typeof source !== 'string') throw new TypeError('図のソースを文字列で渡してください。');
+    if(source.length > (authored?500000:100000)) fail(1,'入力は10万文字までです。');
+    const byId = new Map(), shapes = [], edges = [];
+    const lines = source.split(/\r\n?|\n/);
+    lines.forEach((raw,index) => {
+      const line = index+1;
+      const bad = msg => fail(line,msg);
+      const t = scan(raw,line);
+      if (!t.length) return;
+      if (shapes.length + edges.length >= 500) bad('要素数は500個までです。');
+      let i=0;
+      const peek = () => t[i]?.v;
+      const get = () => t[i++]?.v;
+      function number(min=-100000,max=100000) {
+        const s=get();
+        if(!numeric.test(s) || +s < min || +s > max) bad(min+'〜'+max+' の数値を指定してください。');
+        return +s;
+      }
+      function id() {
+        const name=get();
+        if(!name || !idPattern.test(name)) bad('図形名は文字か _ で始めてください。');
+        return name;
+      }
+      function label() {
+        if (!peek()?.startsWith('"')) return '';
+        let v;
+        try { v=JSON.parse(get()); } catch { bad('文字列のエスケープを確認してください。'); }
+        if(/[\u0000-\u0009\u000b-\u001f\ufffe\uffff]/.test(v) || v.length>500) bad('ラベルは制御文字を除く500文字以内にしてください。');
+        return v;
+      }
+      function percent(min=0){
+        const v=get();
+        if(!pct(v)|| +v.slice(0,-1)<min || +v.slice(0,-1)>100)bad('割合は '+min+'% から 100% で指定してください。');
+        return +v.slice(0,-1)/100;
+      }
+      function paint(){
+        const v=get();
+        if(!color(v))bad('色名か #rrggbb で色を指定してください。');
+        return v;
+      }
+      if(peek()==='slide' && !arrows.includes(t[1]?.v)){
+        if(slide||shapes.length||edges.length)bad('slide は先頭に1回だけ書いてください。');
+        get();
+        const ratio={'16:9':[960,540],'4:3':[720,540],square:[720,720],'1:1':[720,720],'9:16':[540,960]};
+        const [w,h]=own(ratio,peek())?ratio[get()]:numeric.test(peek())?[number(1,5000),number(1,5000)]:[960,540];
+        slide={w,h,bg:peek()?paint():'white'};
+        if(peek())bad('slide は縦横比または幅と高さ、背景色の順に指定します。');
+        return;
+      }
+      if (arrows.includes(t[1]?.v)) {
+        const from=id(), kind=get(), to=id(), text=label();
+        if(from===to) bad('接続先は別の図形を選んでください。');
+        const edge={from,to,kind,text,line,color:'gray',dashed:false};
+        while(peek()) {
+          const key=get();
+          if(color(key)) edge.color=key;
+          else if (key==='dashed') edge.dashed=true;
+          else if (key==='route') edge.route=get();
+          else if (key==='stroke') edge.stroke=number(0.1,32);
+          else bad('線の指定「'+key+'」を確認してください。');
+        }
+        edges.push(edge);
+        return;
+      }
+      const type=get();
+      if(!types.includes(type)) bad('図形「'+type+'」は未対応です。図形一覧をご覧ください。');
+      const name=id();
+      if(byId.has(name)) bad('図形名「'+name+'」が重複しています。');
+      const s={id:name,type,line,text:label(),x:0,y:0,dx:0,dy:0,fs:18,
+        color:type==='text'?'navy':'blue',end:t[t.length-1].end};
+      s.spans={};
+      if(type==='image'){
+        s.asset=s.text||name; s.text='';
+        if(!good.has(s.asset))good.set(s.asset,own(assets,s.asset)&&assetOK(assets[s.asset])?assets[s.asset]:null);
+        const a=good.get(s.asset);
+        s.iw=a?.w||600; s.ih=a?.h||400; s.missing=!a;s.fit='contain';
+      }
+      if(type==='pin'){s.solid=true; s.color='red';}
+      if(type==='focus'){s.outline=true;s.color='yellow';s.stroke=4;s.dim=55;}
+      const used=new Set();
+      while(peek()){
+        const tokenStart=t[i].start;
+        const key=get();
+        const group=key==='at'||key==='in'||own(dirs,key)?'位置':color(key)?'色':key;
+        if(used.has(group)) bad('「'+group+'」の指定が重複しています。');
+        used.add(group);
+        if (key==='in') {
+          if(!slide)bad('in を使うには先頭に slide が必要です。');
+          const part=get(), w=slide.w,h=slide.h,margin=w*.046875,gap=w*.025;
+          let col=0,total=0;
+          if(part==='left'||part==='right'){col=part==='left'?1:2;total=2;}
+          else if(/^[1-6]\/[1-6]$/.test(part))[col,total]=part.split('/').map(Number);
+          else if(part==='body'){col=1;total=1;}
+          else if(part==='page')s.slot={x:w/2,y:h/2,w,h};
+          else if((part==='title'||part==='subtitle')&&type==='text'){
+            s.heading=part;
+            s.slot={x:margin,y:h*(part==='title'?.1:.18),w:w-2*margin,h:h*.085};
+          } else bad('in の後に title、subtitle、left、right、body、page、または 1/3 等を指定してください。');
+          if(total){
+            if(col>total)bad('列番号は総列数以下にしてください。');
+            const cw=(w-2*margin-gap*(total-1))/total;
+            s.slot={x:margin+cw/2+(col-1)*(cw+gap),y:h*.55,w:cw,h:h*.60};
+          }
+          s.x=s.slot.x; s.y=s.slot.y;
+        } else if (key==='at') {
+          if(pct(peek())){
+            if(!slide)bad('画面上の割合を使うときは先頭に slide を書きます。');
+            s.percentStart=t[i].start;s.fx=percent();s.fy=percent();s.percentEnd=t[i-1].end;
+          } else if(numeric.test(peek())) {
+            const start=t[i].start;
+            s.x=number(); s.y=number();
+            s.xySpan=[start,t[i-1].end];
+          } else {
+            const [ref,anchor='c',extra]=(get()||'').split('.');
+            if (!idPattern.test(ref)||!own(anchors,anchor)||extra!==undefined) bad('at には座標か図形名を指定します。例　at A.ne');
+            s.ref=ref; s.anchor=anchor;
+            if(pct(peek())){
+              if(anchor!=='c')bad('割合の前には図形名だけを書きます。');
+              s.percentStart=t[i].start;s.fx=percent();s.fy=percent();s.percentEnd=t[i-1].end;
+            }
+          }
+        } else if(own(dirs,key)) {
+          s.dir=key; s.ref=id(); s.gap=numeric.test(peek())?number(0):48;
+        } else if(key==='offset') {
+          const start=t[i-1].start;
+          s.dx=number(); s.dy=number(); s.offsetSpan=[start,t[i-1].end];
+        } else if(key==='size' && type!=='text') {
+          const square=['circle','pin','ring','star','burst'].includes(type);
+          if(pct(peek())){
+            s.fw=percent(.01);s.fh=square?s.fw:percent(.01);
+          } else {
+            s.w=number(1); s.h=square && !numeric.test(peek())?s.w:number(1);
+          }
+        } else if(key==='from' && type==='zoom') s.from=id();
+        else if(key==='sides'&&['polygon','star','burst'].includes(type)){
+          s.sides=number(3,64);if(!Number.isInteger(s.sides))bad('辺の数は整数で指定してください。');
+        } else if(key==='points'&&type==='polygon'){
+          s.points=[];
+          while(peek()?.includes(',')){
+            const pair=get().split(',');
+            if(pair.length!==2||pair.some(n=>!numeric.test(n)||+n<0||+n>100))bad('頂点は 0〜100 の x,y で指定してください。');
+            s.points.push(pair.map(Number));
+          }
+          if(s.points.length<3||s.points.length>128)bad('頂点は3〜128個です。');
+        } else if(key==='align'&&type==='text'){
+          s.align=get();if(!['left','center','right'].includes(s.align))bad('align は left、center、right から選びます。');
+        } else if(key==='border') {s.border=paint(); if(numeric.test(peek()))s.stroke=number(0,80);}
+        else if(key==='stroke') s.stroke=number(0,80);
+        else if(key==='alpha'||key==='tint'||(key==='dim'&&type==='focus')) s[key]=number(0,100);
+        else if(key==='ink'||key==='fill'||key==='highlight') s[key]=paint();
+        else if(key==='rotate'&&!['image','focus','zoom'].includes(type)) s.rotate=number(-360,360);
+        else if(key==='outline'||key==='flat'||key==='shadow') s[key]=true;
+        else if(['contain','cover'].includes(key)&&type==='image')s.fit=key;
+        else if(key==='round'&&['image','zoom','focus'].includes(type))s.radius=10000;
+        else if(key==='font') s.fs=number(6,160);
+        else if(key==='radius' && ['box','image','zoom','focus'].includes(type)) s.radius=number(0);
+        else if(key==='solid'||key==='dashed'||key==='bold'||key==='mono'&&type==='text') s[key]=true;
+        else if(color(key)) s.color=key;
+        else bad('指定「'+key+'」を確認してください。文字列は " " で囲みます。');
+        s.spans[group]=[tokenStart,t[i-1].end];
+      }
+      if(s.heading){
+        if(!s.align)s.align='left';
+        if(s.align==='center')s.x=slide.w/2;
+        if(s.align==='right')s.x=slide.w-s.x;
+        if(!used.has('font'))s.fs=s.heading==='title'?30:18;
+        if(s.heading==='title')s.bold=true;
+      }
+      if(s.slot&&!used.has('size')&&['image','box','zoom'].includes(type)){
+        s.w=s.slot.w;s.h=s.slot.h;
+      }
+      if(s.points&&s.sides)bad('points と sides は片方だけ指定できます。');
+      if(type==='zoom'&&!s.from)bad('zoom は from で写真上の枠を選んでください。');
+      if(type==='focus'&&!s.ref)bad('focus には at で画像を指定します。');
+      if(s.fit&&used.has('contain')&&used.has('cover'))bad('contain と cover は両方使えません。');
+      const rows=s.text.split('\n'), tw=Math.max(...rows.map(v=>measure(v,s.fs))), th=Math.ceil(rows.length*s.fs*1.35);
+      if(!s.w){
+        if(type==='text') {s.w=tw+4;s.h=th;}
+        else if(type==='image'){const scale=Math.min(540/s.iw,360/s.ih);s.w=round(s.iw*scale);s.h=round(s.ih*scale);}
+        else if(type==='focus') {s.w=108;s.h=80;}
+        else if(type==='zoom') {s.w=s.h=170;}
+        else if(type==='pin')s.w=s.h=34;
+        else if(extraTypes.includes(type)) {s.w=s.h=100;}
+        else if(type==='circle') s.w=s.h=Math.max(82,tw+28,th+28);
+        else if(type==='diamond') {s.w=Math.max(132,tw*2+24); s.h=Math.max(100,th*2+24);}
+        else {s.w=Math.max(144,tw+(type==='chevron'?76:40));s.h=Math.max(66,th+28);}
+      }
+      if(!used.has('位置')&&shapes.length) {
+        s.ref=shapes[shapes.length-1].id; s.dir='right'; s.gap=48;
+      }
+      if(!used.has('位置')&&!shapes.length&&slide){s.x=slide.w/2;s.y=slide.h/2;}
+      const original=authored?.[shapes.length];
+      if(original)for(const key of flags)if(original[key]===false)s[key]=false;
+      shapes.push(s);
+      byId.set(name,s);
+    });
+    // Resolve relative positions, including forward references, exactly once.
+    const visiting=new Set(), ready=new Set();
+    function place(s) {
+      if(ready.has(s)) return;
+      if(visiting.has(s)) fail(s.line,'図形「'+s.id+'」の位置指定が循環しています。');
+      visiting.add(s);
+      const p=s.ref?byId.get(s.ref):null;
+      if(s.ref&&!p)fail(s.line,'図形「'+s.ref+'」が見つかりません。');
+      if(p)place(p);
+      if(s.type==='focus'&&p?.type!=='image')fail(s.line,'focus は画像の上に置いてください。');
+      const basis=p?.photo||p||s.slot||(slide&&{w:slide.w,h:slide.h,x:slide.w/2,y:slide.h/2});
+      if(s.fw!==undefined){
+        if(!basis)fail(s.line,'割合サイズには基準の図形か slide が必要です。');
+        s.w=s.fw*basis.w;
+        s.h=['circle','pin','ring','star','burst'].includes(s.type)?s.w:s.fh*basis.h;
+      }
+      if(s.fx!==undefined){
+        s.baseW=basis.w; s.baseH=basis.h;
+        s.x=basis.x+(s.fx-.5)*basis.w;
+        s.y=basis.y+(s.fy-.5)*basis.h;
+      } else if(p) {
+        if(s.dir) {
+          const [u,v]=dirs[s.dir];
+          s.x=p.x+u*((p.w+s.w)/2+s.gap);
+          s.y=p.y+v*((p.h+s.h)/2+s.gap);
+        } else {
+          const [u,v]=anchors[s.anchor];
+          s.x=p.x+u*p.w/2; s.y=p.y+v*p.h/2;
+        }
+      }
+      s.x+=s.dx; s.y+=s.dy;
+      s.anchorX=s.x;s.anchorY=s.y;
+      if(s.align==='left')s.x+=s.w/2;
+      if(s.align==='right')s.x-=s.w/2;
+      if(s.type==='image'){
+        const factor=(s.fit==='cover'?Math.max:Math.min)(s.w/s.iw,s.h/s.ih);
+        s.photo={x:s.x,y:s.y,w:s.iw*factor,h:s.ih*factor};
+      }
+      if(s.type==='zoom'){
+        const target=byId.get(s.from);
+        if(!target)fail(s.line,'拡大する枠「'+s.from+'」が見つかりません。');
+        place(target);
+        const img=byId.get(target.ref);
+        if(!img||img.type!=='image')fail(s.line,'拡大する枠を at で画像上に置いてください。');
+        const k=Math.max(s.w/target.w,s.h/target.h);
+        s.asset=img.asset; s.missing=img.missing;
+        s.photo={x:s.x+(img.x-target.x)*k,y:s.y+(img.y-target.y)*k,w:img.photo.w*k,h:img.photo.h*k};
+      }
+      if(![s.x,s.y,s.w,s.h].every(Number.isFinite)||s.w<=0||s.h<=0)fail(s.line,'サイズまたは位置を確認してください。');
+      visiting.delete(s); ready.add(s);
+    }
+    shapes.forEach(place);
+    for(const e of edges) for(const key of [e.from,e.to]) {
+      if(!byId.has(key)) fail(e.line,'図形「'+key+'」が見つかりません。');
+    }
+    return {shapes,edges,slide};
+  }
+
+  const esc = v => String(v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  const colors = name => own(palette,name)?palette[name]:[name,name,name];
+  function contrast(hex){
+    const [r,g,b]=hex.slice(1).match(/../g).map(v=>parseInt(v,16));
+    return r*.299+g*.587+b*.114>161?'#152a43':'#ffffff';
+  }
+  function textAt(v,x,y,fs,ink,weight) {
+    if(!v) return '';
+    const rows=v.split('\n');
+    return '<text text-anchor="middle" fill="'+ink+'" font-size="'+fs+'" font-weight="'+weight+'">'+rows.map((row,j)=>
+      '<tspan x="'+round(x)+'" y="'+round(y+(j-(rows.length-1)/2)*fs*1.35+fs*.35)+'">'+esc(row)+'</tspan>'
+    ).join('')+'</text>';
+  }
+  const pigment=c=>colors(c)[1];
+  const labelColor=c=>['white','yellow','pink','black'].includes(c)?pigment(c):colors(c)[2];
+  function shapeSVG(s,ctx){
+    const [light,strong,ink]=colors(s.color);
+    const w=s.w,h=s.h,x=w/2,y=h/2,r=Math.min(24,w*.2,h*.32);
+    const pic=s.type==='image'||s.type==='zoom';
+    const stroke=s.border?pigment(s.border):pic||s.flat?'none':strong;
+    const sw=s.stroke??(s.border?3:2);
+    const radius=Math.min(s.radius??(s.type==='box'?12:0),x,y);
+    const rect='<rect x="'+(-x)+'" y="'+(-y)+'" width="'+w+'" height="'+h+'" rx="'+radius+'"/>';
+    let body='',before='';
+    switch (s.type){
+      case 'focus': case 'box': case 'image': case 'zoom': body=rect;break;
+      case 'pin': case 'circle': case 'ellipse': body='<ellipse rx="'+x+'" ry="'+y+'"/>';break;
+      case 'diamond': body='<polygon points="0,'+(-y)+' '+x+',0 0,'+y+' '+(-x)+',0"/>';break;
+      case 'chevron': body='<polygon points="'+[-x,-y,x-r,-y,x,0,x-r,y,-x,y,r-x,0].join(' ')+'"/>';break;
+      case 'text':break;
+      default: body=extraShape(s);
+    }
+    if(pic){
+      const p=s.photo;
+      const clip=ctx.prefix+'c'+s.line;
+      ctx.defs.push('<clipPath id="'+clip+'">'+rect+'</clipPath>');
+      ctx.clip.set(s.id,clip);
+      if(s.missing){
+        before='<g fill="#e7eef8">'+rect+'</g>'+textAt(englishMessage('画像を選択　'+s.asset),0,0,16,'#395679',550);
+      } else {
+        if(!ctx.pictures.has(s.asset)){
+          const key=ctx.prefix+'p'+s.line;
+          ctx.pictures.set(s.asset,key);
+          ctx.defs.push('<image id="'+key+'" xlink:href="'+ctx.assets[s.asset].url+'" width="1" height="1" preserveAspectRatio="none"/>');
+        }
+        before='<g clip-path="url(#'+clip+')"><use xlink:href="#'+ctx.pictures.get(s.asset)+'" transform="translate('+
+          [p.x-s.x-p.w/2,p.y-s.y-p.h/2].map(round).join(' ')+') scale('+[p.w,p.h].map(round).join(' ')+')"/></g>';
+      }
+      // Keep the white space of contain frames draggable.
+      before+='<g fill="white" fill-opacity="0" pointer-events="all">'+rect+'</g>';
+    }
+    if(s.type==='focus' && s.dim){
+      const img=ctx.index.get(s.ref),p=img.photo, a=img.x-s.x,b=img.y-s.y;
+      const fw=Math.min(img.w,p.w),fh=Math.min(img.h,p.h);
+      const k=ctx.prefix+'s'+s.line;
+      ctx.defs.push('<clipPath id="'+k+'"><rect x="'+(a-fw/2)+'" y="'+(b-fh/2)+'" width="'+fw+'" height="'+fh+'" rx="'+Math.min(img.radius||0,fw/2,fh/2)+'"/></clipPath>');
+      const d='M'+(a-fw/2)+' '+(b-fh/2)+' h'+fw+' v'+fh+' h-'+fw+' Z '+
+        'M'+(-x+radius)+' '+(-y)+' H'+(x-radius)+' Q'+x+' '+(-y)+' '+x+' '+(-y+radius)+' V'+(y-radius)+' Q'+x+' '+y+' '+(x-radius)+' '+y+' H'+(-x+radius)+' Q'+(-x)+' '+y+' '+(-x)+' '+(y-radius)+' V'+(-y+radius)+' Q'+(-x)+' '+(-y)+' '+(-x+radius)+' '+(-y)+' Z';
+      before='<path pointer-events="none" clip-path="url(#'+k+')" fill="#0b192b" fill-opacity="'+(s.dim/100)+'" fill-rule="evenodd" d="'+d+'"/>';
+    }
+    const fill=pic||s.outline?'none':s.fill?pigment(s.fill):s.solid?strong:light;
+    const textInk=s.ink?labelColor(s.ink):s.type==='text'?labelColor(s.color):s.highlight?'#192d40':s.outline?ink:(s.fill||s.solid||s.color[0]==='#'?contrast(fill):ink);
+    const ty=s.type==='callout'?-h*.09:s.type==='triangle'?h*.115:0;
+    const rows=s.text.split('\n');
+    const marker=!s.highlight||!s.text?'':rows.map((row,j)=>{
+      const ww=measure(row,s.fs)+s.fs*.45;
+      const mx=s.align==='left'?-x-s.fs*.17:s.align==='right'?x-ww+s.fs*.17:-ww/2;
+      return '<rect x="'+mx+'" y="'+round(ty+(j-(rows.length-1)/2)*s.fs*1.35-s.fs*.45)+'" width="'+ww+'" height="'+(s.fs*1.08)+'" rx="2" fill="'+pigment(s.highlight)+'"/>';
+    }).join('');
+    const label=s.align&&s.align!=='center'?
+      '<text text-anchor="'+(s.align==='left'?'start':'end')+'" fill="'+textInk+'" font-size="'+s.fs+'" font-weight="'+(s.bold?750:500)+'">'+
+       rows.map((row,j)=>'<tspan x="'+(s.align==='left'?-x:x)+'" y="'+round((j-(rows.length-1)/2)*s.fs*1.35+s.fs*.35)+'">'+esc(row)+'</tspan>').join('')+'</text>':
+      textAt(s.text,0,ty,s.fs,textInk,s.bold?750:550);
+    const shade=s.shadow?'<g fill="#18283e" opacity=".14" transform="translate(4 6)" pointer-events="none">'+body+'</g>':'';
+    return '<g data-id="'+esc(s.id)+'" data-node="'+esc(s.id)+'" transform="translate('+round(s.x)+' '+round(s.y)+')'+(s.rotate?' rotate('+s.rotate+')':'')+'" opacity="'+((s.alpha??100)/100)+'">'+
+      shade+before+'<g stroke="'+stroke+'" fill="'+fill+'" fill-opacity="'+((s.tint??100)/100)+'" stroke-width="'+sw+'" stroke-linejoin="round"'+
+      (s.dashed?' stroke-dasharray="8 6"':'')+(s.outline?' pointer-events="all"':'')+'>'+body+'</g>'+marker+(s.mono?'<g font-family="DejaVu Sans Mono, Menlo, Consolas, Noto Sans CJK JP, monospace" xml:space="preserve">'+label+'</g>':label)+'</g>';
+  }
+  function distance(s,u,v) {
+    const ax=2*Math.abs(u)/s.w, ay=2*Math.abs(v)/s.h;
+    if(['circle','pin','ellipse','ring'].includes(s.type)) return 1/Math.hypot(ax,ay);
+    if(s.type==='diamond') return 1/(ax+ay);
+    if(s.type==='chevron'){
+      const w=s.w/2,h=s.h/2,r=Math.min(24,s.w*.2,s.h*.32);
+      const k=u+r*Math.abs(v)/h;
+      return 1/Math.max(ay,k/w,-k/(w-r));
+    }
+    const d=1/Math.max(ax,ay);
+    if(s.type==='box'){
+      const radius=Math.min(s.radius??12,s.w/2,s.h/2);
+      const cx=s.w/2-radius, cy=s.h/2-radius;
+      if(Math.abs(u)*d>cx && Math.abs(v)*d>cy) {
+        const dot=cx*Math.abs(u)+cy*Math.abs(v);
+        return dot+Math.sqrt(Math.max(0,dot*dot+radius*radius-cx*cx-cy*cy));
+      }
+    }
+    return d;
+  }
+  function edgeSVG(e,a,b,include){
+    const len=Math.hypot(b.x-a.x,b.y-a.y);
+    if(!len) return '';
+    const u=(b.x-a.x)/len,v=(b.y-a.y)/len;
+    const start=distance(a,u,v)+4,end=len-distance(b,-u,-v)-4;
+    if(end<=start) return '';
+    const col=colors(e.color)[1], headSize=Math.min(10,(end-start)*.33);
+    function point(t,perp=0){return [round(a.x+t*u-perp*v),round(a.y+t*v+perp*u)];}
+    function head(t,dir){
+      return '<polygon fill="'+col+'" points="'+[point(t),point(t+dir*headSize,headSize*.5),point(t+dir*headSize,-headSize*.5)].join(' ')+'"/>';
+    }
+    const left=e.kind==='<->',right=e.kind!=='--';
+    let result='<path fill="none" stroke="'+col+'" stroke-width="'+(e.stroke||2.2)+'" '+(e.dashed?'stroke-dasharray="6 4" ':'')+
+      'd="M '+point(start+(left?headSize*.75:0))+' L '+point(end-(right?headSize*.75:0))+'"/>';
+    if(left) result+=head(start,1);
+    if(right) result+=head(end,-1);
+    if(e.text) {
+      const rows=e.text.split('\n'),w=Math.max(...rows.map(t=>measure(t,15)))+6,h=rows.length*21;
+      const [cx,cy]=point((start+end)/2);
+      const horizontal=Math.abs(u)>=Math.abs(v);
+      const x=horizontal?cx:cx+w/2+9,y=horizontal?cy-h/2-6:cy;
+      include(x,y,w,h);
+      result+=textAt(e.text,x,y,15,colors(e.color)[2],550);
+    }
+    return result;
+  }
+  // Port assignment and layered wiring. Work in rendered coordinates so the
+// compact, expanded and JSON representations can share exactly the same pass.
+function route(shapes,edges){
+  if(!edges.length)return;
+  const byId=new Map(shapes.map(s=>[s.id,s])),ports=new Map(),jobs=[];
+  const rect=(x,y,w,h,air=0)=>[x-w/2-air,y-h/2-air,x+w/2+air,y+h/2+air];
+  const obstacles=shapes.map(s=>{
+    const a=(s.rotate||0)*Math.PI/180,c=Math.abs(Math.cos(a)),d=Math.abs(Math.sin(a));
+    return rect(s.x,s.y,s.w*c+s.h*d,s.w*d+s.h*c,5);
+  });
+  const boxes=new Map(shapes.map((s,i)=>[s,obstacles[i]]));
+  const along=(s,k)=>k?s.y:s.x;
+  const span=(s,k)=>k?s.h:s.w;
+  const abs=Math.abs,min=Math.min,max=Math.max;
+  for(const [i,e] of edges.entries()){
+    const a=byId.get(e.from),b=byId.get(e.to);
+    if(!a||!b||e.route==='direct'||['focus','zoom'].includes(a.type)||['focus','zoom'].includes(b.type))continue;
+    const gaps=[0,1].map(k=>abs(along(a,k)-along(b,k))-(span(a,k)+span(b,k))/2);
+    let axis=e.route==='horizontal'?0:e.route==='vertical'?1:+(gaps[1]>gaps[0]);
+    if(gaps[axis]<12&&gaps[1-axis]>gaps[axis])axis=1-axis;
+    if(gaps[axis]<7)continue;
+    const sign=along(a,axis)<along(b,axis)?1:-1;
+    const job={i,e,a,b,axis,sign,gap:gaps[axis]};
+    for(const [j,s] of [a,b].entries()){
+      const side=j?-sign:sign, key=[s.id,axis,side].join(':');
+      if(!ports.has(key))ports.set(key,[]);
+      ports.get(key).push({s,side,j,job,target:along(j?a:b,1-axis)});
+    }
+    jobs.push(job);
+  }
+  // Every wire has an independent port. Preserve author order on ties,
+  // even for arrows that run in opposite directions between a pair.
+  for(const list of ports.values()){
+    list.sort((a,b)=>a.target-b.target||a.job.i-b.job.i);
+    list.forEach(({s,side,j,job},i)=>{
+      const k=job.axis,half=span(s,1-k)/2;
+      const space=min(k?84:42,max(0,2*half-30)/max(1,list.length-1));
+      const shift=(i-(list.length-1)/2)*space;
+      let d=span(s,k)/2;
+      if(['circle','ellipse','ring','pin'].includes(s.type))d*=Math.sqrt(max(0,1-(shift/half)**2));
+      if(s.type==='diamond')d*=1-abs(shift/half);
+      if(s.type==='cylinder'&&k)d-=s.h*.16*(1-Math.sqrt(max(0,1-(shift/half)**2)));
+      job[j]=[along(s,k)+side*(d+3.5),along(s,1-k)+shift];
+    });
+  }
+  for(const j of jobs)j.crossed=jobs.some(o=>o!==j&&o.axis===j.axis&&j.sign===o.sign&&
+    Math.abs(j[0][0]-o[0][0])<2&&Math.abs(j[1][0]-o[1][0])<2&&
+    (j[0][1]-o[0][1])*(j[1][1]-o[1][1])<0);
+  // Segment against an axis-aligned obstacle. Also used for diagonal runs.
+  function hit([x,y],[u,v],r){
+    let lo=0,hi=1;
+    if(max(x,u)<r[0]||min(x,u)>r[2]||max(y,v)<r[1]||min(y,v)>r[3])return false;
+    if(u!==x){const a=(r[0]-x)/(u-x),b=(r[2]-x)/(u-x);lo=max(lo,min(a,b));hi=min(hi,max(a,b))}
+    if(v!==y){const a=(r[1]-y)/(v-y),b=(r[3]-y)/(v-y);lo=max(lo,min(a,b));hi=min(hi,max(a,b))}
+    return hi>=lo;
+  }
+  const overlap=(a,b)=>a[0]<b[2]&&b[0]<a[2]&&a[1]<b[3]&&b[1]<a[3];
+  const lines=[],labels=[];
+  function cost(p,q){
+    let penalty=0;
+    const dx=q[0]-p[0],dy=q[1]-p[1];
+    for(const [a,b] of lines){
+      const ux=b[0]-a[0],uy=b[1]-a[1],det=dx*uy-dy*ux;
+      const x=a[0]-p[0],y=a[1]-p[1];
+      if(abs(det)<.001){
+        if(abs(x*dy-y*dx)<5*Math.hypot(dx,dy)){
+          const k=abs(dx)>abs(dy)?0:1;
+          if(min(max(p[k],q[k]),max(a[k],b[k]))-max(min(p[k],q[k]),min(a[k],b[k]))>2)penalty+=4600;
+        }
+      }else{
+        const s=(x*uy-y*ux)/det,t=(x*dy-y*dx)/det;
+        if(s>=0&&s<=1&&t>=0&&t<=1)penalty+=s<.02||s>.98||t<.02||t>.98?120:40;
+      }
+    }
+    for(const l of labels)if(hit(p,q,l))penalty+=6000;
+    return penalty;
+  }
+  // Give short connections the first choice of channels. Long skip-links
+  // can take an outer lane if an intervening layer blocks the direct path.
+  jobs.sort((p,q)=>p.gap-q.gap||p.i-q.i);
+  for(const job of jobs){
+    const {a,b,e,axis:k,sign}=job;
+    const [u,v]=job[0],[x,y]=job[1],dist=abs(x-u);
+    const lead=min(20,dist*.21),p=u+lead*sign,q=x-lead*sign;
+    const swap=([a,b])=>k?[b,a]:[a,b];
+    const clean=arr=>arr.filter(([x,y],j)=>!j||abs(x-arr[j-1][0])+abs(y-arr[j-1][1])>.001);
+    const candidates=[];
+    const add=(penalty,...stops)=>candidates.push({penalty,pts:clean([job[0],...stops,job[1]]).map(swap)});
+    const horizontal=abs(v-y)<.01;
+    if(horizontal)add(0);
+    else{
+      add(e.text||job.crossed?0:12,[p,v],[q,y]);
+      for(const t of [.50,.32,.68,.21,.79]){
+        const bend=u+(x-u)*t;
+        add((e.text||job.crossed?25:0)+abs(.5-t)*20,[bend,v],[bend,y]);
+      }
+    }
+    const other=obstacles.filter(o=>o!==boxes.get(a)&&o!==boxes.get(b));
+    const rows=e.text?e.text.split('\n'):[];
+    const w=max(0,...rows.map(r=>measure(r,15)))+15,h=rows.length*21+3;
+    let best;
+    function assess({pts,penalty}){
+      let collisions=0;
+      const segs=[];
+      for(let j=1;j<pts.length;j++){
+        const A=pts[j-1],B=pts[j];
+        const d=Math.hypot(B[0]-A[0],B[1]-A[1]);
+        segs.push([A,B,d]);
+        penalty+=cost(A,B)+d*.017;
+        for(const o of other)if(hit(A,B,o))collisions++;
+      }
+      penalty+=collisions*1e6;
+      if(best&&penalty>=best.penalty)return;
+      let label=null,crowded=false;
+      if(rows.length){
+        let bestLabel=Infinity;
+        for(const [A,B,d] of segs){
+          const vertical=abs(B[0]-A[0])<.01;
+          for(const t of [.5,.35,.65,.21,.79]){
+            const cx=A[0]+(B[0]-A[0])*t,cy=A[1]+(B[1]-A[1])*t;
+            for(const offset of vertical?[0,1,-1]:[0]){
+              const x=cx+offset*(w/2+7),y=cy,r=rect(x,y,w,h,2);
+              let value=abs(t-.5)*25+abs(offset)*6+(d*min(t,1-t)<(vertical?h:w)/2+6?65:0);
+              if(obstacles.some(o=>overlap(r,o)))value+=50000;
+              if(labels.some(o=>overlap(r,o)))value+=50000;
+              if(lines.some(([a,b])=>hit(a,b,r)))value+=8000;
+              if(value<bestLabel){bestLabel=value;label={x,y,w,h}}
+            }
+          }
+        }
+        crowded=bestLabel>=8000;
+        penalty+=bestLabel;
+      }
+      if(!best||penalty<best.penalty)best={pts,penalty,label,collisions,crowded};
+    }
+    candidates.forEach(assess);
+    if(best.penalty>=4500||(!horizontal&&best.penalty>90)){
+      const bounds=other.filter(o=>o[k]<max(u,x)&&o[k+2]>min(u,x));
+      const around=new Set();
+      for(const o of bounds){around.add(o[1-k]-18);around.add(o[3-k]+18)}
+      around.add(min(v,y)-45);around.add(max(v,y)+45);
+      const lanes=Array.from(around).sort((a,b)=>abs(a-v)+abs(a-y)-abs(b-v)-abs(b-y));
+      const shortlist=new Set([...lanes.slice(0,12),min(...lanes),max(...lanes)]);
+      for(const z of shortlist){
+        if(abs(v-z)<9||abs(y-z)<9)continue;
+        const r=min(38,dist*.36);
+        for(const run of [lead,r]){
+          const g=u+run*sign,f=x-run*sign;
+          add(44+run*.25,[g,v],[g,z],[f,z],[f,y]);
+          assess(candidates.pop());
+        }
+      }
+    }
+    e.points=best.pts;
+    if(best.label){
+      e.caption=best.label;
+      const {x,y,w,h}=best.label;
+      labels.push(rect(x,y,w,h,3));
+    }
+    if(best.collisions)e.obstructed=true;
+    if(best.crowded)e.crowded=true;
+    for(let i=1;i<best.pts.length;i++)lines.push([best.pts[i-1],best.pts[i]]);
+  }
+}
+function wireSVG(e,include){
+  const col=colors(e.color)[1],width=e.stroke||2.25,pts=e.points.map(p=>p.slice());
+  const pos=p=>p.map(round).join(',');
+  for(const [x,y] of pts)include(x,y,width+10,width+10);
+  function head(i,j){
+    const [x,y]=pts[i],[a,b]=pts[j],d=Math.hypot(a-x,b-y);
+    if(!d)return '';
+    const h=Math.min(10,d*.76,Math.max(4,Math.hypot(...pts[0].map((v,k)=>v-pts.at(-1)[k]))*.38));
+    const dx=(a-x)/d*h,dy=(b-y)/d*h;
+    pts[i]=[x+dx*.75,y+dy*.75];
+    return '<polygon fill="'+col+'" points="'+[[x,y],[x+dx-dy*.49,y+dy+dx*.49],[x+dx+dy*.49,y+dy-dx*.49]].map(pos).join(' ')+'"/>';
+  }
+  let heads=e.kind==='<->'?head(0,1):'';
+  if(e.kind!=='--')heads+=head(pts.length-1,pts.length-2);
+  const d='M'+pts.map(pos).join(' L');
+  const wire='<path d="'+d+'" fill="none" stroke-linejoin="round" ';
+  let out=wire+'stroke="white" stroke-width="'+(width+4.5)+'"/>'+
+    wire+'stroke="'+col+'" stroke-width="'+width+'"'+(e.dashed?' stroke-dasharray="6 5"':'')+'/>'+heads;
+  if(e.caption){
+    const {x,y,w,h}=e.caption;
+    include(x,y,w,h);
+    out+='<rect x="'+round(x-w/2)+'" y="'+round(y-h/2)+'" width="'+w+'" height="'+h+'" rx="6" fill="white"/>'+
+      textAt(e.text,x,y,15,colors(e.color)[2],650);
+  }
+  return out;
+}
+
+  let serial=0;
+  function render(source,assets={},authored=null) {
+    const {shapes,edges,slide}=parse(source,assets,authored), index=new Map();
+    const ctx={index,assets,defs:[],pictures:new Map(),clip:new Map(),prefix:'od'+(++serial)+'_'};
+    let l=Infinity,t=Infinity,r=-Infinity,b=-Infinity;
+    function include(x,y,w,h){l=Math.min(l,x-w/2);r=Math.max(r,x+w/2);t=Math.min(t,y-h/2);b=Math.max(b,y+h/2);}
+    if(!shapes.length) include(0,0,160,76);
+    for(const s of shapes) {
+      index.set(s.id,s);
+      const angle=(s.rotate||0)*Math.PI/180, ca=Math.abs(Math.cos(angle)),sa=Math.abs(Math.sin(angle));
+      const ext=(s.stroke??3)+(s.shadow?12:0), rows=s.text.split('\n');
+      const w=Math.max(s.w,Math.max(...rows.map(v=>measure(v,s.fs)))+(s.highlight?s.fs*.45:0));
+      const h=Math.max(s.h,s.fs*(s.text?rows.length:0)*1.35);
+      include(s.x,s.y,w*ca+h*sa+ext,w*sa+h*ca+ext);
+    }
+    route(shapes,edges);
+    const lines=edges.map((e,i)=>'<g data-edge="'+i+'" data-from="'+esc(e.from)+'" data-to="'+esc(e.to)+'">'+
+      (e.points?wireSVG(e,include):edgeSVG(e,index.get(e.from),index.get(e.to),include))+'</g>').join('');
+    const width=slide?slide.w:Math.ceil(r-l)+50,height=slide?slide.h:Math.ceil(b-t)+50;
+    const content=shapes.map(s=>shapeSVG(s,ctx)).join('')+lines;
+    const area=slide?[0,0,width,height]:[Math.floor(l)-25,Math.floor(t)-25,width,height];
+    const frame='<rect width="'+width+'" height="'+height+'"/>';
+    if(slide)ctx.defs.push('<clipPath id="'+ctx.prefix+'page">'+frame+'</clipPath>');
+    return '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="'+area.join(' ')+
+      '" width="'+width+'" height="'+height+'" role="img" aria-label="'+esc(shapes.map(s=>s.text||s.id).join('、').slice(0,500))+
+      '" font-family="system-ui, Yu Gothic, Hiragino Sans, Noto Sans CJK JP, sans-serif">'+
+      '<defs>'+ctx.defs.join('')+'</defs>'+(slide?'<g clip-path="url(#'+ctx.prefix+'page)"><g fill="'+pigment(slide.bg)+'">'+frame+'</g>'+content+'</g>':content)+'</svg>';
+  }
+// The caller formats the line number. Keep user-supplied IDs and unknown
+// diagnostics intact, including errors already written in English.
+function englishMessage(msg) {
+  const fixed = {
+    '文字列を半角の " で閉じてください。': 'Close the string with a straight double quote (").',
+    '図のソースを文字列で渡してください。': 'Pass the drawing source as a string.',
+    '入力は10万文字までです。': 'The drawing source may contain up to 100,000 characters.',
+    '要素数は500個までです。': 'Use at most 500 shapes and connections in total.',
+    '図形名は文字か _ で始めてください。': 'Start the shape ID with a letter or underscore. Example: item: box size=[100,80].',
+    '文字列のエスケープを確認してください。': 'Check the escape sequences inside the quoted string.',
+    'ラベルは制御文字を除く500文字以内にしてください。': 'Use at most 500 characters per label and remove control characters.',
+    '色名か #rrggbb で色を指定してください。': 'Use a named color or a six-digit hex value such as #84ABED.',
+    'slide は先頭に1回だけ書いてください。': 'Declare slide once, before any shapes or connections.',
+    'slide は縦横比または幅と高さ、背景色の順に指定します。': 'Choose a slide aspect ratio or specify both width and height, then set the background color.',
+    '接続先は別の図形を選んでください。': 'Connect two different shapes.',
+    'in を使うには先頭に slide が必要です。': 'Declare slide before using a layout slot such as in=left.',
+    'in の後に title、subtitle、left、right、body、page、または 1/3 等を指定してください。': 'Choose a slot for in. Use title, subtitle, left, right, body, page, or a column such as in=1/3.',
+    '列番号は総列数以下にしてください。': 'The column number cannot exceed the number of columns.',
+    '画面上の割合を使うときは先頭に slide を書きます。': 'Declare slide before using percentage coordinates on the page.',
+    'at には座標か図形名を指定します。例　at A.ne': 'Specify coordinates or a shape reference, such as at=[100,80] or at=photo.ne.',
+    '割合の前には図形名だけを書きます。': 'Use a shape ID without a compass point for percentage positions. Example: ref=photo at=[25%,50%].',
+    '辺の数は整数で指定してください。': 'Use a whole number for sides.',
+    '頂点は 0〜100 の x,y で指定してください。': 'Set both x and y of each vertex to a value between 0 and 100.',
+    '頂点は3〜128個です。': 'Specify between 3 and 128 vertices.',
+    'align は left、center、right から選びます。': 'Use align=left, align=center, or align=right.',
+    'points と sides は片方だけ指定できます。': 'Choose either points or sides for this polygon.',
+    'zoom は from で写真上の枠を選んでください。': 'Set from to the ID of a frame on the image. Example: detail: zoom from=frame.',
+    'focus には at で画像を指定します。': 'Set the image for this focus frame with ref=photo.',
+    'contain と cover は両方使えません。': 'Choose either contain or cover for the image.',
+    'focus は画像の上に置いてください。': 'A focus frame must reference an image. Example: ref=photo.',
+    '割合サイズには基準の図形か slide が必要です。': 'Percentage sizes require a reference shape or a slide.',
+    '拡大する枠を at で画像上に置いてください。': 'Place the frame to magnify on an image with ref=photo.',
+    'サイズまたは位置を確認してください。': 'Check the position and use positive dimensions, such as size=[100,80].',
+    '図形が見つかりません。': 'Shape not found.',
+    '移動量が不正です。': 'Use finite numbers for both movement offsets.',
+    '移動範囲を超えました。': 'The move exceeds the allowed range of -10,000 to 10,000.',
+    '設定名が不正です。': 'Unknown property name.',
+    '図形を選択してください。': 'Select a shape first.',
+    '設定値が不正です。': 'Invalid property value.',
+    'PNG、JPEG、WebPを選択してください。': 'Choose a PNG, JPEG, or WebP image.',
+    '画像は25 MB以内にしてください。': 'Choose an image of 25 MB or less.',
+    '画像データが大きすぎます。サイズを下げてください。': 'The image data is too large. Try a smaller image.',
+    '画像を開けませんでした。': 'Could not open the image.',
+    'ファイルの大きさをご確認ください。': 'Check the file size.',
+    'この形式のファイルは開けません。': 'This file format is not supported.',
+    '使えない画像データが含まれています。': 'The file contains invalid image data.',
+    'PNGを作成できません。': 'Could not create a PNG image.',
+    'PNGへの変換に失敗しました。': 'PNG conversion failed.'
+  };
+  if (Object.prototype.hasOwnProperty.call(fixed, msg)) return fixed[msg];
+  let m;
+  if ((m = /^(-?[\d.]+)〜(-?[\d.]+) の数値を指定してください。$/.exec(msg)))
+    return 'Enter a number between ' + m[1] + ' and ' + m[2] + '.';
+  if ((m = /^割合は ([\d.]+%) から (100%) で指定してください。$/.exec(msg)))
+    return 'Enter a percentage between ' + m[1] + ' and ' + m[2] + '.';
+  if ((m = /^線の指定「(.*)」を確認してください。$/u.exec(msg)))
+    return 'Check the connection property "' + m[1] + '".';
+  if ((m = /^図形「(.*)」は未対応です。図形一覧をご覧ください。$/u.exec(msg)))
+    return 'Unknown shape type "' + m[1] + '". Choose a type from the shape list.';
+  if ((m = /^図形名「(.*)」が重複しています。$/u.exec(msg)))
+    return 'Shape ID "' + m[1] + '" is already in use. Choose a unique ID.';
+  if ((m = /^「(.*)」の指定が重複しています。$/u.exec(msg))) {
+    const prop = m[1] === '位置' ? 'position' : m[1] === '色' ? 'color' : m[1];
+    return 'Set "' + prop + '" only once per shape.';
+  }
+  if ((m = /^指定「(.*)」を確認してください。文字列は " " で囲みます。$/u.exec(msg)))
+    return 'Check "' + m[1] + '". Use key=value properties and enclose strings in double quotes.';
+  if ((m = /^図形「(.*)」の位置指定が循環しています。$/u.exec(msg)))
+    return 'The position of "' + m[1] + '" depends on itself. Break the circular reference.';
+  if ((m = /^図形「(.*)」が見つかりません。$/u.exec(msg)))
+    return 'No shape has the ID "' + m[1] + '".';
+  if ((m = /^拡大する枠「(.*)」が見つかりません。$/u.exec(msg)))
+    return 'Cannot magnify the frame "' + m[1] + '". Check the frame ID.';
+  if ((m = /^画像を選択　(.*)$/u.exec(msg))) return 'Choose image: ' + m[1];
+  if ((m = /^読み込みエラー　(.*)$/u.exec(msg))) return 'Could not open the file. ' + englishMessage(m[1]);
+  return msg;
+}
+  // Orbfin source and portable JSON share one small, declarative model.
+  const figureKinds='annotation comparison layout structure concept report slide'.split(' ');
+  const predicates='labels compares partOf causes prevents requires shows movesTo changesTo represents pointsTo overlaps contains'.split(' ');
+  const flags='solid outline flat bold dashed shadow round decorative mono'.split(' ');
+  const colorsKeys='fill color border ink highlight'.split(' ');
+  const numericKeys='gap stroke font sides rotate radius alpha tint dim'.split(' ');
+  const directions=Object.keys(dirs);
+  const refKeys=['group','from','ref',...directions];
+  const propertyOrder='src from in ref at left right above below gap offset size points sides fit radius align font color fill ink border stroke highlight rotate alpha tint dim bold solid outline flat dashed shadow round group alt decorative mono'.split(' ');
+  const ID=/^[A-Za-z_][A-Za-z0-9_]*$/;
+  const isPct=v=>typeof v==='string'&&/^(?:[0-9]+\.?[0-9]*|\.[0-9]+)%$/.test(v);
+  const isID=v=>typeof v==='string'&&ID.test(v);
+  const isObj=v=>v&&typeof v==='object'&&!Array.isArray(v);
+  const isPair=(v,test)=>Array.isArray(v)&&v.length===2&&v.every(test);
+  const isNum=Number.isFinite;
+  const isStr=v=>typeof v==='string'&&v.length<=500&&!/[\u0000-\u0009\u000b-\u001f\ufffe\uffff]/.test(v);
+  const quote=JSON.stringify;
+  const repeated=(k,l)=>fail(l,'Duplicate field "'+k+'".');
+  function allowed(o,keys,l) {
+    if(!isObj(o))fail(l,'Expected an object.');
+    for(const k of Object.keys(o))if(!keys.includes(k))fail(l,'Unknown field "'+k+'".');
+  }
+  // No eval or expression language. A string uses JSON escaping, arrays are
+  // bounded to two dimensions, percentages keep their units.
+  function readOrbfin(source){
+    const doc={version:1,nodes:[],edges:[]}, marks=new Map(),lines=source.split(/\r\n?|\n/);
+    const add=(bucket,o,line)=>{
+      if(bucket==='slide'||bucket==='figure'){
+        if(doc[bucket])repeated(bucket,line);
+        if(doc.nodes.length||doc.edges.length)fail(line,'Place the header before the drawing.');
+        doc[bucket]=o;
+      }else (doc[bucket]??=[]).push(o);
+      const mark={line,last:line,comments:[],bucket};marks.set(o,mark);return mark;
+    };
+    let prev=null;
+    for(let i=0;i<lines.length;i++){
+      const raw=lines[i],line=i+1;
+      let p=0;
+      const bad=m=>fail(line,m+' (column '+(p+1)+')');
+      const space=()=>{while(p<raw.length&&/\s/.test(raw[p]))p++};
+      const take=re=>{re.lastIndex=p;const m=re.exec(raw);if(m){p=re.lastIndex;return m[0]}return ''};
+      const word=()=>{space();return take(/[A-Za-z_][A-Za-z0-9_]*/y)||bad('Expected an ASCII identifier. Put display text in double quotes.')};
+      function string(){
+        space();const s=take(/"(?:\\.|[^"\\])*"/y);
+        if(!s)bad('Expected a double-quoted string.');
+        try{return JSON.parse(s)}catch{bad('Invalid escape sequence.')}
+      }
+      function value(depth=0){
+        space();
+        if(raw[p]==='"')return string();
+        if(raw[p]==='['){
+          if(depth>1)bad('Expected a number or percentage.');
+          p++;space();const a=[];
+          if(raw[p]!==']'){
+            for(;;){
+              a.push(value(depth+1));space();
+              if(raw[p]!==',')break;
+              p++;
+            }
+          }
+          if(raw[p++]!==']')bad('Expected ] or comma.');
+          return a;
+        }
+        const t=take(/(?:(?!\/\/)[^ \t\r\n,\[\]"=])+/y);
+        if(!t)bad('Missing value.');
+        return numeric.test(t)?Number(t):t;
+      }
+      space();if(p===raw.length||raw.startsWith('//',p)){prev=null;continue}
+      let obj,mark;
+      if(p>0&&prev&&/^[A-Za-z_]\w*\s*=/.test(raw.slice(p))){
+        obj=prev;mark=marks.get(obj);mark.last=line;
+      }else{
+        const name=word();space();
+        if(raw[p]===':'){
+          p++;obj={id:name,type:word()};space();
+          if(raw[p]==='"')obj.text=string();
+          mark=add('nodes',obj,line);
+        } else if(arrows.some(a=>raw.startsWith(a,p))){
+          const kind=take(/<->|--|->/y);obj={fromNode:name,kind,toNode:word()};space();
+          if(raw[p]==='"')obj.text=string();
+          mark=add('edges',obj,line);
+        } else if(name==='slide'){
+          obj={};const ratio=take(/[0-9]+:[0-9]+/y);
+          if(ratio)obj.ratio=ratio;
+          mark=add('slide',obj,line);
+        } else if(name==='figure'){
+          obj={kind:word(),summary:string()};mark=add('figure',obj,line);
+        } else if(name==='group'){
+          obj={id:word(),label:string()};mark=add('groups',obj,line);
+        } else if(name==='rel'){
+          obj={from:word(),kind:word(),to:word()};space();
+          if(raw[p]==='"')obj.text=string();
+          mark=add('relations',obj,line);
+        } else bad('Expected "id: type" or "id -> id".');
+      }
+      space();
+      while(p<raw.length&&!raw.startsWith('//',p)){
+        const k=word();space();
+        if(own(obj,k))repeated(k,line);
+        if(!['nodes','edges','slide'].includes(mark.bucket)||['__proto__','constructor','prototype','text'].includes(k))
+          bad('Unexpected property "'+k+'".');
+        if(raw[p]==='='){
+          p++;space();
+          if((k==='alt'||k==='src'||k==='xLabel'||k==='yLabel')&&raw[p]!=='"')bad('Use double quotes for '+k+'.');
+          const v=value();
+          obj[k]=flags.includes(k)&&['true','false'].includes(v)?v==='true':v;
+        }else if(flags.includes(k))obj[k]=true;
+        else bad('Use '+k+'=value.');
+        space();
+      }
+      if(raw.startsWith('//',p))mark.comments.push(raw.slice(p));
+      prev=obj;
+    }
+    return {doc,marks,lines};
+  }
+
+
+  function checkModel(state){
+    const {doc,marks}=state;
+    const loc=o=>marks.get(o)?.line||1;
+    const err=(o,msg)=>fail(loc(o),msg);
+    allowed(doc,['version','figure','slide','nodes','edges','groups','relations'],1);
+    if(doc.version!==1||!Array.isArray(doc.nodes))fail(1,'Expected Orbfin JSON with version 1 and a nodes array.');
+    for(const k of ['groups','relations','edges'])if(own(doc,k)&&(!Array.isArray(doc[k])||doc[k].length>500))fail(1,'Expected '+k+' to be an array of at most 500 items.');
+    const {slide,figure,groups=[],nodes,relations=[],edges=[]}=doc;
+    if(nodes.length+edges.length>500)fail(1,'At most 500 nodes and edges combined.');
+    const all=new Set(),gids=new Set(),byID=new Map(),refs=new Set(),lines=[],renderLines=[];
+    function add(o,row){lines.push(row);renderLines.push(loc(o))}
+    if(own(doc,'figure')){
+      allowed(figure,['kind','summary'],loc(figure));
+      if(!figureKinds.includes(figure.kind)||!isStr(figure.summary)||!figure.summary.trim())err(figure,'Use figure '+figureKinds.join(' | ')+' followed by a quoted summary.');
+    }
+    if(own(doc,'slide')){
+      allowed(slide,['ratio','size','background'],loc(slide));
+      if(own(slide,'ratio')&&!['16:9','1:1','9:16','4:3'].includes(slide.ratio))err(slide,'Unknown slide ratio.');
+      if(own(slide,'size')&&(slide.ratio||!isPair(slide.size,isNum)))err(slide,'Choose a ratio or size=[width,height].');
+      if(own(slide,'background')&&!(typeof slide.background==='string'&&color(slide.background)))err(slide,'Invalid slide background.');
+      add(slide,'slide '+(slide.size?slide.size.join(' '):slide.ratio||'16:9')+' '+(slide.background||'white'));
+    }
+    function register(o){
+      if(!isID(o.id))err(o,'Use an ASCII id starting with a letter or _.');
+      if(all.has(o.id))err(o,'Duplicate id "'+o.id+'".');all.add(o.id);
+    }
+    for(const g of groups){
+      allowed(g,['id','label'],loc(g));register(g);gids.add(g.id);
+      if(!isStr(g.label)||!g.label.trim())err(g,'Give the group a quoted label.');
+    }
+    for(const n of nodes){
+      allowed(n,['id','type','text',...propertyOrder],loc(n));register(n);byID.set(n.id,n);
+      const bad=msg=>err(n,n.id+' — '+msg),has=k=>own(n,k);
+      if(!types.includes(n.type))bad('Unknown shape type "'+n.type+'".');
+      if(has('group')&&!gids.has(n.group))bad('Undefined group "'+n.group+'".');
+      for(const k of ['text','alt','src'])if(has(k)&&!isStr(n[k]))bad('Invalid '+k+' string.');
+      if(n.type==='image'?has('text'):has('src')||has('fit'))bad('Use src and fit only on images, and quoted labels on other shapes.');
+      if(has('src')&&!n.src.trim())bad('Empty asset name.');
+      if(has('from')!==(n.type==='zoom'))bad('Only zoom requires from=frame.');
+      if(has('fit')&&!['cover','contain'].includes(n.fit))bad('Use fit=cover or fit=contain.');
+      for(const k of flags)if(has(k)&&typeof n[k]!=='boolean')bad(k+' must be a boolean.');
+      for(const k of numericKeys)if(has(k)&&!isNum(n[k]))bad(k+' must be numeric.');
+      for(const k of colorsKeys)if(has(k)&&!(typeof n[k]==='string'&&color(n[k])))bad('Invalid '+k+' color.');
+      for(const k of refKeys)if(has(k)&&!isID(n[k]))bad(k+' must be an id.');
+      if(has('round')&&!['image','zoom','focus'].includes(n.type))bad('round is available for image, focus and zoom.');
+      if(n.type==='focus'&&!(n.ref||typeof n.at==='string'))bad('A focus requires an image reference.');
+      if(has('align')&&!['left','center','right'].includes(n.align))bad('Invalid text alignment.');
+      if(has('in')&&!(typeof n.in==='string'&&/^(?:title|subtitle|body|left|right|page|[1-6]\/[1-6])$/.test(n.in)))bad('Invalid layout slot.');
+      if(has('points')&&(!Array.isArray(n.points)||n.points.length>128||n.points.length<3||!n.points.every(a=>isPair(a,isNum))))bad('Expected points=[[x,y],[x,y],[x,y],...].');
+      if(has('offset')&&!isPair(n.offset,isNum))bad('Use offset=[dx,dy].');
+      const dir=directions.find(has);
+      if(has('gap')&&!dir)bad('gap requires a relative direction.');
+      if([...directions,'in'].filter(has).length+Number(has('at')||has('ref'))>1)bad('Use one position per node.');
+      if(has('ref')&&has('at')&&!isPair(n.at,isPct))bad('Use ref=parent with at=[x%,y%].');
+      if(has('at')&&!isPair(n.at,isNum)&&!isPair(n.at,isPct)&&!(typeof n.at==='string'&&/^[A-Za-z_]\w*(?:\.(?:n|s|e|w|ne|nw|se|sw|c))?$/.test(n.at)))bad('Use at=[x,y], at=[x%,y%] or at=id.ne.');
+      const row=[n.type,n.id];
+      if(has('text')||has('src'))row.push(quote(n.src??n.text));
+      if(has('ref'))row.push('at',n.ref,...(n.at||[]));
+      else if(has('at'))row.push('at',...[n.at].flat());
+      else if(dir)row.push(dir,n[dir],n.gap??'');
+      else if(has('in'))row.push('in',n.in);
+      if(has('from'))row.push('from',n.from);
+      if(has('size')){
+        const single=['pin','circle','star','burst','ring'].includes(n.type);
+        let v=n.size;
+        if(isNum(v)||isPct(v))v=single?[v]:[v,v];
+        else if(!isPair(v,isNum)&&!(isPair(v,isPct)&&!single))bad('Expected a scalar size or a matching [width,height] pair.');
+        row.push('size',...v);
+      }
+      if(has('offset'))row.push('offset',...n.offset);
+      if(has('fit'))row.push(n.fit);
+      if(has('points'))row.push('points',...n.points.map(a=>a.join(',')));
+      if(has('color'))row.push(n.color);
+      for(const k of ['align',...colorsKeys,...numericKeys])if(has(k)&&k!=='gap'&&k!=='color')row.push(k,n[k]);
+      for(const k of flags)if(n[k]===true&&k!=='decorative')row.push(k);
+      add(n,row.join(' '));
+    }
+    for(const e of edges){
+      allowed(e,['fromNode','toNode','kind','text','stroke','color','dashed','route'],loc(e));
+      if(!isID(e.fromNode)||!isID(e.toNode)||!arrows.includes(e.kind))err(e,'Invalid connector.');
+      const row=[e.fromNode,e.kind,e.toNode];
+      if(own(e,'text')){if(!isStr(e.text))err(e,'Invalid edge label.');row.push(quote(e.text))}
+      if(own(e,'color')){if(typeof e.color!=='string'||!color(e.color))err(e,'Invalid connector color.');row.push(e.color)}
+      if(own(e,'stroke')){if(!isNum(e.stroke))err(e,'Expected a numeric stroke.');row.push('stroke',e.stroke)}
+      if(own(e,'dashed')&&typeof e.dashed!=='boolean')err(e,'dashed must be a boolean.');
+      if(own(e,'route')){
+        if(!['direct','horizontal','vertical','auto'].includes(e.route))err(e,'Expected route=auto, horizontal, vertical or direct.');
+        row.push('route',e.route);
+      }
+      if(e.dashed)row.push('dashed');add(e,row.join(' '));
+    }
+    for(const r of relations){
+      allowed(r,['from','kind','to','text'],loc(r));
+      if(!predicates.includes(r.kind))err(r,'Unknown relation. Use '+predicates.join(', ')+'.');
+      if(!all.has(r.from)||!all.has(r.to)||r.from===r.to)err(r,'Relation endpoints must reference two different nodes or groups.');
+      if(own(r,'text')&&!isStr(r.text))err(r,'Invalid relation text.');
+      refs.add(r.from);refs.add(r.to);
+    }
+    for(const n of nodes)if(n.decorative&&refs.has(n.id))err(n,'A decorative node cannot be a semantic endpoint.');
+    // Only composition is acyclic. A process or feedback loop may have cycles.
+    const parents=new Map();
+    const parent=(child,id)=>{if(!parents.has(child))parents.set(child,new Set());parents.get(child).add(id)};
+    for(const n of nodes)if(n.group)parent(n.id,n.group);
+    for(const r of relations){
+      if(r.kind==='partOf')parent(r.from,r.to);
+      if(r.kind==='contains')parent(r.to,r.from);
+    }
+    const inPath=new Set(),done=new Set();
+    const visit=id=>{
+      if(done.has(id))return;
+      if(inPath.has(id))fail(loc(relations.find(r=>r.from===id||r.to===id)),'Circular containment at '+id+'.');
+      inPath.add(id);for(const p of parents.get(id)||[])visit(p);inPath.delete(id);done.add(id);
+    };
+    for(const id of parents.keys())visit(id);
+    Object.assign(state,{raw:lines.join('\n'),renderLines,byID});
+    return state;
+  }
+
+  function compile(s,assets={},marks=new Map()){
+    const state=checkModel({doc:s,marks});
+    try{state.scene=parse(state.raw,assets,state.doc.nodes)}
+    catch(e){if(e.line)fail(state.renderLines[e.line-1]||1,e.message.replace(/^Line \d+: /,''));throw e}
+    for(const el of [...state.scene.shapes,...state.scene.edges])el.line=state.renderLines[el.line-1]||el.line;
+    return state;
+  }
+  function renderDoc(s,a={}){
+
+    const state=compile(s,a);
+    const data=render(state.raw,a,state.doc.nodes);
+    if(!state.doc.figure)return data;
+    return data.replace(/aria-label="[^"]*"/,()=> 'aria-label="'+esc(state.doc.figure.summary)+'"');
+  }
+  function literal(v){
+    if(Array.isArray(v))return '['+v.map(literal).join(',')+']';
+    return String(v);
+  }
+  function settings(o,keys){
+    return keys.filter(k=>own(o,k)).map(k=>{
+      const v=o[k];
+      return v===true?k:k+'='+(['src','alt','xLabel','yLabel'].includes(k)?quote(v):literal(v));
+    });
+  }
+  function statement(o,kind){
+    const text=own(o,'text')?' '+quote(o.text):'';
+    if(kind==='figure')return 'figure '+o.kind+' '+quote(o.summary);
+    if(kind==='groups')return 'group '+o.id+' '+quote(o.label);
+    if(kind==='relations')return ['rel',o.from,o.kind,o.to].join(' ')+text;
+    if(kind==='slide')return ['slide',...(o.ratio?[o.ratio]:[]),...settings(o,['size','background'])].join(' ');
+    if(kind==='edges')return [[o.fromNode,o.kind,o.toNode].join(' ')+text,...settings(o,['color','stroke','dashed','route'])].join(' ');
+    const first=o.id+': '+o.type+text,parts=settings(o,propertyOrder);
+    const rows=[first];
+    for(const p of parts){
+      // A continued line starts with a property assignment, never a bare flag.
+      if(p.includes('=') && (rows.at(-1).length+p.length>68 || p.startsWith('alt=')&&p.length>28))
+        rows.push('  '+p);
+      else rows[rows.length-1]+=' '+p;
+    }
+    return rows.join('\n');
+  }
+  function serialize(doc){
+    const chunks=[];
+    const header=[];
+    if(doc.figure)header.push(statement(doc.figure,'figure'));
+    if(doc.slide)header.push(statement(doc.slide,'slide'));
+    if(header.length)chunks.push(header.join('\n'));
+    for(const k of ['groups','nodes','edges','relations']){
+      if(doc[k]?.length)chunks.push(doc[k].map(o=>statement(o,k)).join('\n'));
+    }
+    return chunks.join('\n\n');
+  }
+  function describe(src,a={}){
+
+    const {doc,scene}=compile(src,a);
+    const warnings=[],structure=[],nodes=[],unverified=[];
+    if(!doc.figure)warnings.push('Figure purpose is unspecified.');
+    const groups=(doc.groups||[]).map(g=>({...g,members:doc.nodes.filter(n=>n.group===g.id).map(n=>n.id)}));
+    const named=new Set((doc.relations||[]).filter(r=>r.kind==='labels').map(r=>r.to));
+    const endpoints=new Set([...(doc.edges||[]).flatMap(e=>[e.fromNode,e.toNode]),...scene.shapes.flatMap(n=>[n.ref,n.from])]);
+    for(const [i,n] of doc.nodes.entries()){
+      const q=scene.shapes[i];
+      if(n.decorative&&!endpoints.has(n.id))continue;
+      const v={id:n.id,type:n.type};
+      for(const k of ['text','alt','group','decorative'])if(n[k])v[k]=n[k];
+      if(n.type==='image'){
+        unverified.push(n.id);
+        if(!n.alt?.trim())warnings.push(n.id+': image content unknown. Supply alt text.');
+        if(q.missing)warnings.push(n.id+': no image supplied to layout. Bounds use placeholder proportions.');
+      }else if(['focus','box','ellipse','circle','polygon','pin'].includes(n.type)&&
+         scene.shapes.some(p=>p.id===q.ref&&p.type==='image')&&!n.alt&&!n.text&&!named.has(n.id)&&!n.decorative)
+        warnings.push(n.id+': the marked feature is unnamed.');
+      v.bounds=[q.x,q.y,q.w,q.h].map(round);
+      if(n.rotate)v.rotation=n.rotate;
+      if(n.type==='polygon'&&n.points)v.points=n.points;
+      if(n.sides)v.sides=n.sides;
+      for(const k of ['highlight','border','fill','dashed','color'])if(n[k])v[k]=n[k];
+      if(n.in)v.slot=n.in;
+      if(n.type==='zoom')structure.push({from:n.id,kind:'magnifies',to:n.from});
+      if(q.ref){
+        const e={from:n.id,kind:q.dir||'anchoredTo',to:q.ref};
+        if(q.fx!=null)e.at=n.at;
+        if(q.anchor&&q.anchor!=='c')e.anchor=q.anchor;
+        if(n.size)e.size=n.size;
+        if(n.offset)e.offset=n.offset;
+        structure.push(e);
+      }
+      nodes.push(v);
+    }
+    const present=new Set(nodes.map(n=>n.id));
+    for(const g of groups)g.members=g.members.filter(id=>present.has(id));
+    const edges=(doc.edges||[]).map(e=>({...e}));
+    const relations=(doc.relations||[]).map(r=>({...r}));
+    if(edges.some(e=>!e.text&&!structure.some(s=>s.kind==="magnifies"&&s.from===e.toNode&&s.to===e.fromNode)&&!relations.some(r=>r.from===e.fromNode&&r.to===e.toNode)))
+      warnings.push('Unlabelled connectors have no declared semantic meaning.');
+    return {figure:doc.figure||null,groups,relations,structure,nodes,edges,
+      reading:'Figure, labels, alt text and relations are author statements. Structure records geometric references. Edges are drawn connectors only. No pixels were analyzed.',
+      coordinates:'bounds=[centerX,centerY,width,height], origin top left on slides, +y down. Percentages refer to the parent image or shape.',
+      slide:scene.slide,unverifiedImages:unverified,warnings};
+  }
+
+
+  return { route, readOrbfin, fail, compile, render:renderDoc, statement, describe, serialize, settings,
+    assetOK, types, propertyOrder, isStr, isID, isPair, color };
+})();
+
+function layoutConcept(n, frame) {
+  const { x, y, w, h } = frame;
+  const nodes = [], relations = [], items = n.children;
+  const navy = '#122D43', teal = '#087E72', mint = '#5EE0C0', blue = '#4176E0', amber = '#F1AB53';
+  const error = msg => { throw new Error(n.id + ' — ' + msg); };
+  if (![x, y, w, h].every(Number.isFinite) || w <= 0 || h <= 0) error('Expected a positive frame.');
+  if (!Array.isArray(items)) error('Expected a list of children.');
+  const validFont = f => Number.isInteger(f) && f >= 6 && f <= 160;
+  if (n.font !== undefined && !validFont(n.font)) error('Use an integer font from 6 to 160.');
+  for (const c of items) {
+    const key = Object.keys(c).find(k => !['id','type','text','fill','ink','font','alt'].includes(k));
+    if (key) error(c.id + ' does not accept ' + key + '.');
+    if (typeof c.text !== 'string' || !c.text.trim()) error(c.id + ' needs a label.');
+    if (c.font !== undefined && !validFont(c.font)) error(c.id + ' needs an integer font from 6 to 160.');
+  }
+  // Estimate glyph widths without a browser. An explicit font is never reduced.
+  function label(c, at, width, height, ink) {
+    const rows = c.text.split('\n');
+    const units = rows.reduce((longest, row) => {
+      let em = 0;
+      for (const ch of row) em += /[MW@%]/.test(ch) ? 1.03 : /[A-Z]/.test(ch) ? .8 : ch.charCodeAt(0) < 128 ? .65 : 1.04;
+      return Math.max(em, longest);
+    }, 1);
+    const limit = Math.floor(Math.min(width / units, height / (1.35 * rows.length)));
+    const font = c.font ?? n.font ?? Math.min(20, limit);
+    if (font < 6 || font > limit) error(c.id + ' label does not fit. Break the line, reduce font or enlarge the frame.');
+    const node = { id:c.id, type:'text', text:c.text, at, font, bold:true };
+    if (c.ink ?? ink) node.ink = c.ink ?? ink;
+    if (c.alt !== undefined) node.alt = c.alt;
+    return node;
+  }
+  const gap = Math.min(8, Math.min(w,h) * .022);
+  if (n.type === 'venn') {
+    const sets = items.filter(c => c.type === 'set');
+    const common = items.find(c => c.type === 'intersection');
+    if (sets.length !== 2 || !common || items.length !== 3) error('A venn needs two sets and one intersection.');
+    const r = Math.min((w-2)/3, (h-2)/2);
+    sets.forEach((c, i) => {
+      const fill = c.fill ?? [blue, teal][i];
+      nodes.push({ id:n.id+'__disc'+i, type:'circle', decorative:true, at:[x+(i-.5)*r, y],
+        size:2*r, fill, tint:19, border:fill, stroke:2 });
+      relations.push({ from:c.id, kind:'contains', to:common.id });
+    });
+    sets.forEach((c,i) => nodes.push(label(c, [x+(2*i-1)*r,y], .84*r, .75*r, navy)));
+    const middle = label(common, [x,y], .76*r, .57*r);
+    nodes.push({ ...middle, type:'box', fill:common.fill ?? teal, flat:true, radius:.09*r,
+      size:[.91*r, middle.font*1.35*common.text.split('\n').length + .12*r] });
+  } else if(n.type==='rings'){
+    if(items.length<2||items.length>6||items.some(c=>c.type!=='layer'))
+      error('rings needs two to six layers in outer-to-inner order.');
+    const palette=['#E1F0F9','#B3DEEB','#87DBC8','#52BDAA','#087E72',navy];
+    const data=items.map(c=>textInfo(c.text,c.font??n.font??20));
+    let r=0;
+    const radii=[],positions=[];
+    for(let j=items.length-1;j>=0;j--){
+      const t=data[j];
+      positions[j]=j===items.length-1?0:r+t.h/2+13;
+      radii[j]=r=Math.ceil(Math.hypot(t.w/2+12,positions[j]+t.h/2+9)+5);
+    }
+    const scale=Math.min(w,h)/(2*r);
+    if(scale<.99)error('The rings need more room for these labels.');
+    items.forEach((c,i)=>{
+      const tone=Math.round(i*5/(items.length-1));
+      nodes.push({id:c.id,type:'circle',at:[x,y],size:2*radii[i]*scale,flat:true,fill:c.fill??palette[tone],alt:c.alt??c.text});
+      const v=label(c,[x,y-positions[i]*scale],data[i].w+8,data[i].h+5,tone>=4?'white':navy);
+      v.id=c.id+'__caption';
+      nodes.push(v);
+      relations.push({from:v.id,kind:'labels',to:c.id});
+      if(i>0)relations.push({from:items[i-1].id,kind:'contains',to:c.id});
+    });
+  } else if(n.type==='funnel'){
+    if(items.length<2||items.length>6||items.some(c=>c.type!=='stage'))
+      error('funnel needs two to six stages, ordered from top to bottom.');
+    const colors=[navy,'#255AA4','#317DB4','#087E72','#45B79C','#9FEACE'];
+    const step=h/items.length;
+    items.forEach((c,i)=>{
+      const a=w*(1-.60*i/items.length),b=w*(1-.60*(i+1)/items.length);
+      const bh=step-gap*.75,dx=50*(1-b/a);
+      const text=label(c,[x,y-h/2+(i+.5)*step],b*.98,bh-4);
+      const fill=c.fill??colors[Math.round(i*5/(items.length-1))];
+      nodes.push({...text,type:'polygon',size:[a,bh],points:[[0,0],[100,0],[100-dx,100],[dx,100]],fill,flat:true});
+    });
+  } else if (n.type === 'pyramid') {
+    if (items.length < 2 || items.length > 6 || items.some(c => c.type !== 'tier'))
+      error('A pyramid needs two to six tiers, ordered from top to bottom.');
+    const colors = [navy, teal, mint, '#DCF4EF', '#FFE8C6', amber];
+    const step = h / (items.length+1), top = y-h/2;
+    // A slight overlap with the top tier prevents a hairline at fractional pixels.
+    const cap = step + Math.min(1, step / 20);
+    nodes.push({ id:n.id+'__cap', type:'polygon', decorative:true, at:[x,top+cap/2], flat:true,
+      points:[[50,0],[100,100],[0,100]], size:[w*cap/h,cap], fill:items[0].fill ?? navy });
+    items.forEach((c,i) => {
+      const start = (i+1)*step + (i ? gap : 0), end = (i+2)*step;
+      const inset = 50*(1-start/end);
+      const text = label(c, [x,top+(start+end)/2], .95*w*start/h, .9*(end-start));
+      nodes.push({ ...text, type:'polygon', size:[w*end/h,end-start], fill:c.fill ?? colors[i], flat:true,
+        points:[[inset,0],[100-inset,0],[100,100],[0,100]] });
+    });
+  } else if (n.type === 'matrix') {
+    if (items.length !== 4 || items.some(c => c.type !== 'cell')) error('A matrix needs four cells in row-major order.');
+    const reserve = key => {
+      if (n[key] === undefined) return 0;
+      if (typeof n[key] !== 'string' || !n[key].trim()) error(key + ' needs a label.');
+      return n[key].split('\n').length * (n.font ?? 20) * 1.35 + gap * 2;
+    };
+    const left = reserve('yLabel'), bottom = reserve('xLabel');
+    const cx = x+left/2, cy = y-bottom/2, cw = (w-left-gap)/2, ch = (h-bottom-gap)/2;
+    const colors = ['#DBE7FB', mint, '#EAF0F4', '#FFE8C6'];
+    items.forEach((c,i) => {
+      const at = [cx+(i%2-.5)*(cw+gap),cy+(Math.floor(i/2)-.5)*(ch+gap)];
+      const text = label(c, at, .9*cw, .86*ch, c.fill ? undefined : navy);
+      nodes.push({ ...text, type:'box', size:[cw,ch], radius:gap, fill:c.fill ?? colors[i], flat:true });
+    });
+    if (bottom) nodes.push(label({id:n.id+'__x',text:n.xLabel}, [cx,y+(h-bottom)/2], w-left, bottom, navy));
+    if (left) nodes.push({ ...label({id:n.id+'__y',text:n.yLabel}, [x-(w-left)/2,cy], h-bottom, left, navy), rotate:-90 });
+  } else error('Unknown concept ' + n.type + '.');
+  return {nodes, relations};
+}
+
+// Position natural rectangles. The optional frame supplies a center, not a
+// scale factor: text stays readable even when the host asks for a small box.
+function polarPlan(n, sizes, frame=null) {
+  const isHub = n.type==='radial', packed = n.type==='cluster';
+  const error = s => { throw new Error(n.id+' — '+s); };
+  if(!packed && !isHub && n.type!=='orbit')error('Unknown layout.');
+  const count = sizes.length, minimum = packed ? 1 : isHub ? 3 : 2;
+  if(count<minimum)error(isHub ? 'radial needs a hub followed by at least two items.' :
+    packed ? 'cluster needs at least one item.' : 'orbit needs at least two items.');
+  const gap = n.gap ?? (packed ? 14 : isHub ? 32 : 20);
+  if(!Number.isFinite(gap) || gap<0)error('gap must be a nonnegative number.');
+  if(sizes.some(s=>![s.w,s.h].every(v=>Number.isFinite(v)&&v>0)))error('Expected positive item dimensions.');
+  const cx = frame?.x ?? 0, cy = frame?.y ?? 0;
+  const avg = k => sizes.reduce((sum,s)=>sum+s[k],0)/count;
+  const mw = avg('w'), mh = avg('h');
+  let best, cost = Infinity;
+  // Center the actual bounds rather than the mathematical hub. Odd numbers
+  // of satellites and mixed label lengths need different margins per side.
+  function consider(points,preferred,penalty,weight=1) {
+    let l=Infinity,t=Infinity,r=-Infinity,b=-Infinity;
+    points.forEach(({x,y},i)=>{
+      const {w,h}=sizes[i];
+      l=Math.min(l,x-w/2); r=Math.max(r,x+w/2);
+      t=Math.min(t,y-h/2); b=Math.max(b,y+h/2);
+    });
+    const w=r-l,h=b-t;
+    const score=weight*Math.sqrt(w*h)*Math.exp(penalty*Math.abs(Math.log(w/h/preferred)));
+    if(score>=cost)return;
+    cost=score;
+    best={w,h,slots:points.map(({x,y},i)=>({
+      x:cx+x-(l+r)/2,y:cy+y-(t+b)/2,w:sizes[i].w,h:sizes[i].h
+    }))};
+  }
+  if(packed) {
+    // Approximate a disk with horizontal rows sampled at their midpoints.
+    // Adjacent equal-length rows are staggered to avoid a rectangular grid.
+    const expected=Math.sqrt(count*(mw+gap)/(mh+gap)/1.48);
+    const low=count<=20 ? 1 : Math.max(1,Math.floor(expected*.6));
+    const high=Math.min(count, Math.max(low,Math.ceil(expected*1.5)+1));
+    for(let rows=Math.min(low,count);rows<=high;rows++) {
+      const chord=Array.from({length:rows},(_,i)=>Math.sqrt(1-((2*i+1)/rows-1)**2));
+      const total=chord.reduce((a,b)=>a+b,0);
+      const lengths=chord.map(v=>1+(count-rows)*v/total);
+      const sizesByRow=lengths.map(Math.floor);
+      const remainder=count-sizesByRow.reduce((a,b)=>a+b,0);
+      lengths.map((v,i)=>({i,f:v-sizesByRow[i]}))
+        .sort((a,b)=>b.f-a.f||a.i-b.i)
+        .slice(0,remainder).forEach(({i})=>sizesByRow[i]++);
+      // Score a symmetric honeycomb candidate too. With eight items,
+      // for example, three, two and three keep both outer rows balanced.
+      const variants=[sizesByRow];
+      if(count%rows===Math.ceil(rows/2)&&rows%2===1&&rows>1)
+        variants.push(Array.from({length:rows},(_,j)=>Math.floor(count/rows)+(j%2===0?1:0)));
+      for(const sizesByRow of variants) {
+        const positions=[];
+        let y=0;
+        sizesByRow.forEach((len,j)=>{
+          const row=sizes.slice(positions.length,positions.length+len);
+          const height=Math.max(...row.map(s=>s.h));
+          const width=row.reduce((acc,s)=>acc+s.w,0)+(len-1)*gap;
+          const stagger=len===sizesByRow[j-1]||len===sizesByRow[j+1];
+          let x=-width/2+(stagger ? (j%2?1:-1)*Math.min((mw+gap)/4,height*.46) : 0);
+          for(const item of row) {
+            positions.push({x:x+item.w/2,y:y+height/2});
+            x+=item.w+gap;
+          }
+          y+=height+gap;
+        });
+        const unequal=sizesByRow.reduce((sum,len,j)=>sum+Math.abs(len-sizesByRow[rows-1-j]),0);
+        consider(positions,1.56,.43,1+.04*unequal/rows);
+      }
+    }
+    return best;
+  }
+
+  const satellites=count-(isHub?1:0);
+  const unit=sizes.map((s,i)=>{
+    if(isHub&&i===0)return {x:0,y:0};
+    const index=i-(isHub?1:0);
+    if(satellites===2)return {x:index?1:-1,y:0};
+    const theta=index*2*Math.PI/satellites - Math.PI/2;
+    const snap=v=>Math.abs(v)<1e-10 ? 0 : v;
+    return {x:snap(Math.cos(theta)),y:snap(Math.sin(theta))};
+  });
+  // For a chosen ellipse ratio, a single scale controls all positions.
+  // Each pair contributes a lower bound on that scale. One separated axis
+  // suffices. Testing several ratios avoids waste with long horizontal labels.
+  const preferred=Math.max(.88,Math.min(2.1,Math.sqrt(mw/mh)*1.12));
+  const ratios=count>128||satellites===2 ? [preferred] :
+    [1,1.12,1.25,1.4,1.55,1.7,1.85,2,2.2,2.5,2.8,preferred];
+  const ratioFor=(d,extent)=>d<1e-10 ? Infinity : extent/d;
+  for(const aspect of ratios) {
+    const p=unit.map(u=>({x:u.x*aspect,y:u.y}));
+    let radius=0;
+    for(let i=0;i<count;i++){
+      for(let j=0;j<i;j++){
+        const xgap=ratioFor(Math.abs(p[i].x-p[j].x),(sizes[i].w+sizes[j].w)/2+gap);
+        const ygap=ratioFor(Math.abs(p[i].y-p[j].y),(sizes[i].h+sizes[j].h)/2+gap);
+        radius=Math.max(radius,Math.min(xgap,ygap));
+      }
+    }
+    if(isHub){
+      // A spoke must also miss every unrelated label. Test separation along
+      // X, Y or the normal of the spoke, using a small allowance for ink.
+      const span=(u,v)=>Math.max(0,Math.min(0,u)-v,v-Math.max(0,u));
+      for(let i=1;i<count;i++){
+        const a=p[i];
+        for(let j=1;j<count;j++){
+          if(j===i)continue;
+          const b=p[j], x=sizes[j].w/2+5, y=sizes[j].h/2+5;
+          const outside=Math.min(ratioFor(span(a.x,b.x),x),ratioFor(span(a.y,b.y),y),
+            ratioFor(Math.abs(a.x*b.y-a.y*b.x),Math.abs(a.y)*x+Math.abs(a.x)*y));
+          radius=Math.max(radius,outside);
+        }
+      }
+    }else if(satellites>2){
+      // Preserve visible negative space at the middle of an orbit.
+      for(let j=0;j<count;j++)radius=Math.max(radius,Math.min(
+        ratioFor(Math.abs(p[j].x),sizes[j].w/2+mw*.28+gap/2),
+        ratioFor(Math.abs(p[j].y),sizes[j].h/2+mh*.28+gap/2)));
+    }
+    radius+=.001;
+    consider(p.map(v=>({x:v.x*radius,y:v.y*radius})),preferred,.32);
+  }
+  return best;
+}
+
+// Intrinsic sizing is independent of a DOM, device pixel ratio and available fonts.
+// It deliberately leaves a little room for cross-platform text metrics.
+const polarTypes=new Set(['radial','orbit','cluster']);
+const curated=new Set(['matrix','venn','pyramid','rings','funnel']);
+const squareTypes=new Set(['circle','ring','pin','star','burst']);
+const locations=['at','in','ref','left','right','above','below'];
+const positioned=n=>locations.some(k=>own(n,k));
+const sum=a=>a.reduce((t,x)=>t+x,0);
+const maxOf=(a,k)=>Math.max(0,...a.map(v=>v[k]));
+const digit=x=>Math.round(x*10000)/10000;
+function advance(c){
+  if(/[\u0300-\u036f\ufe0e\ufe0f\u200d]/u.test(c))return 0;
+  if(/[MW@%]/.test(c))return 1.04;
+  if(/[A-Z]/.test(c))return .81;
+  return c.charCodeAt(0)<128 ? .66 : 1.06;
+}
+function textInfo(text,fs,limit=Infinity){
+  const lines=[];
+  for(const line of String(text??'').split('\n')){
+    let row='',width=0;
+    for(const token of line.match(/[A-Za-z0-9_.-]+|./gu)||[]){
+      const chars=Array.from(token);
+      const units=sum(chars.map(advance))*fs;
+      if(units<=limit){
+        if(row && width+units>limit){lines.push(row.trimEnd());width=0;row=''}
+        if(!row&&token===' '&&lines.length)continue;
+        row+=token;width+=units;
+      }else for(const ch of chars){
+        const cw=advance(ch)*fs;
+        if(row&&width+cw>limit){lines.push(row);width=0;row=''}
+        row+=ch;width+=cw;
+      }
+    }
+    lines.push(row);
+  }
+  const value=lines.join('\n');
+  return {display:value.length<=500?value:String(text??''),w:Math.ceil(Math.max(...lines.map(t=>sum(Array.from(t).map(advance))))*fs),
+    h:Math.ceil(lines.length*fs*1.35)};
+}
+function intrinsicLeaf(n,assets,excerpt){
+  const fs=n.font??(n.type==='code'?16:18);
+  const txt=n.type==='code'?excerpt(n):n.text;
+  const limit=({code:Infinity,text:540,box:310})[n.type]??210;
+  const m=textInfo(txt,fs,limit);
+  let tw=m.w+(n.highlight?fs*.46:0),th=m.h;
+  let w=Math.max(128,tw+42),h=Math.max(60,th+28);
+  switch(n.type){
+    case 'image':{
+      const a=assets[n.src??n.id], [iw,ih]=Core.assetOK(a)?[a.w,a.h]:[600,400];
+      const k=Math.min(500/iw,320/ih);
+      w=Math.max(1,iw*k);h=Math.max(1,ih*k);break;
+    }
+    case 'zoom': w=h=184;break;
+    case 'pin': w=h=Math.max(34,tw+13);break;
+    case 'text':case 'code': w=tw+8;h=th+4;break;
+    case 'circle':case 'ring': w=h=Math.max(92,Math.hypot(tw,th)+34);break;
+    case 'star':case 'burst':w=h=Math.max(118,Math.hypot(tw,th)*2.35+22);break;
+    case 'pentagon':case 'polygon':case 'octagon':case 'hexagon':
+      w=h=Math.max(104,Math.hypot(tw,th)*((n.sides===3)?2.25:1.36)+30);break;
+    case 'triangle':w=Math.max(136,tw*2.25+36);h=Math.max(108,th*2.8+24);break;
+    case 'diamond':w=Math.max(140,tw*1.95+40);h=Math.max(102,th*2+48);break;
+    case 'cylinder':h=Math.max(94,th*1.75+36);break;
+    case 'ellipse':case 'cloud':w=Math.max(152,tw*1.4+44);h=Math.max(94,th*1.8+34);break;
+    case 'trapezoid':case 'parallelogram':w=Math.max(148,tw*1.5+42);h=Math.max(72,th+34);break;
+    case 'doubleArrow':case 'arrow':w=Math.max(168,tw*1.65+44);h=Math.max(88,th*2.5+28);break;
+    case 'chevron':w=Math.max(148,tw+82);h=Math.max(68,th+34);break;
+    case 'callout':h=Math.max(92,th*1.5+34);break;
+    case 'cross':w=h=Math.max(110,tw+38,3.25*th+15);break;
+    case 'heart':case 'flag':case 'lightning':case 'corner':w=Math.max(112,tw*1.8+46);h=Math.max(104,th*2+40);break;
+  }
+  if(pair(n.size))[w,h]=n.size;
+  else if(Number.isFinite(n.size))w=h=n.size;
+  const rot=Math.abs((n.rotate??0)*Math.PI/180),si=Math.abs(Math.sin(rot)),co=Math.abs(Math.cos(rot));
+  const ext=Math.max(0,(n.stroke??2)-3)+(n.shadow?12:0);
+  return {w:Math.ceil(w*co+h*si+ext),h:Math.ceil(w*si+h*co+ext),bodyW:w,bodyH:h,display:m.display};
+}
+function conceptMeasure(n){
+  const parts=n.children.map(c=>textInfo(c.text,c.font??n.font??20,n.type==='venn'?168:260));
+  const children=n.children.map((c,i)=>({...c,text:parts[i].display}));
+  const fs=n.font??20;
+  let w,h;
+  if(n.type==='venn'){
+    const radius=Math.ceil(Math.max(135,...parts.map((p,i)=>Math.max((p.w+14)/(children[i].type==='set' ? .84 : .76), (p.h+6)/.57))));
+    w=3*radius+2;h=2*radius+2;
+  }else if(n.type==='rings'){
+    let radius=0;
+    for(let j=parts.length-1;j>=0;j--){
+      const p=parts[j], extra=j===parts.length-1?0:radius+p.h/2+13;
+      radius=Math.ceil(Math.hypot(p.w/2+12,extra+p.h/2+9)+5);
+    }
+    w=h=2*Math.max(radius,122);
+  }else if(n.type==='funnel'){
+    h=children.length*Math.max(67,maxOf(parts,'h')+34);
+    w=Math.max(370,...parts.map((p,i)=>(p.w+36)/(1-.60*(i+1)/parts.length)));
+  }else if(n.type==='matrix'){
+    const x=textInfo(n.xLabel,fs), y=textInfo(n.yLabel,fs);
+    w=Math.max(380,maxOf(parts,'w')*2.25+76,x.w+32)+(n.yLabel?y.h+20:0);
+    h=Math.max(220,maxOf(parts,'h')*2.25+88,y.w+32)+(n.xLabel?x.h+20:0);
+  }else{
+    const tiers=children.length+1;
+    h=tiers*Math.max(68,maxOf(parts,'h')*1.25+26);
+    w=Math.max(h*1.44,...parts.map((p,i)=>(p.w+19)*tiers/(i+1)/.94));
+  }
+  return {w:Math.ceil(w),h:Math.ceil(h),model:{...n,children}};
+}
+// Balance wrap lines, keeping source order. A final, very short line is costly too.
+function wrapPlan(items,limit,gap){
+  const count=items.length,best=Array(count+1).fill(Infinity),next=[];
+  best[count]=0;
+  for(let a=count-1;a>=0;a--){
+    let w=0;
+    for(let b=a;b<count;b++){
+      w+=items[b].w+(b===a?0:gap);
+      if(b!==a&&w>limit)break;
+      const cost=(limit-w)**2+best[b+1]+limit*limit*.04;
+      if(cost<best[a]){best[a]=cost;next[a]=b+1}
+    }
+  }
+  const slots=[];
+  let top=0,maxW=0;
+  for(let i=0;i<count;i=next[i]){
+    const line=items.slice(i,next[i]),w=sum(line.map(s=>s.w))+(line.length-1)*gap,h=maxOf(line,'h');
+    let left=-w/2;
+    maxW=Math.max(w,maxW);
+    for(const it of line){
+      slots.push({x:left+it.w/2,y:top+h/2,w:it.w,h:it.h});
+      left+=it.w+gap;
+    }
+    top+=h+gap;
+  }
+  const height=top-gap;
+  for(const s of slots)s.y-=height/2;
+  return {w:maxW,h:height,slots};
+}
+function layoutPlan(n,items,frame=null){
+  const k=n.type, count=items.length, gap=n.gap??16;
+  if(polarTypes.has(k))return polarPlan(n,items);
+  if(k==='wrap')return wrapPlan(items,frame?.w??n.size?.[0]??Math.max(660,maxOf(items,'w')),gap);
+  if(k==='overlay'){
+    const w=frame?.w??maxOf(items,'w'),h=frame?.h??maxOf(items,'h');
+    const slots=items.map((q,i)=>{
+      const anchor=n.children[i].anchor??'c';
+      if(!/^(c|n|s|e|w|ne|nw|se|sw)$/.test(anchor))throw Error(n.children[i].id+' — Unknown anchor.');
+      const dx=anchor.includes('e')?1:anchor.includes('w')?-1:0,dy=anchor.includes('s')?1:anchor.includes('n')?-1:0;
+      const x=dx*Math.max(0,(w-q.w)/2-gap),y=dy*Math.max(0,(h-q.h)/2-gap);
+      return {x,y,w:q.w,h:q.h};
+    });
+    return {w,h,slots};
+  }
+  const cols=k==='grid'?n.cols??2:k==='stack'?1:count,rows=Math.ceil(count/cols);
+  const equal=k==='grid'||k==='compare';
+  const maxW=maxOf(items,'w'),maxH=maxOf(items,'h');
+  let widths=Array.from({length:cols},(_,i)=>equal||cols===1?maxW:items[i].w);
+  let heights=Array.from({length:rows},(_,i)=>equal||rows===1?maxH:items[i].h);
+  const fit=(natural,available,weights)=>{
+    if(weights){
+      const unit=available===undefined?Math.max(...natural.map((x,i)=>x/weights[i])):(available-gap*(weights.length-1))/sum(weights);
+      return weights.map(v=>unit*v);
+    }
+    if(available===undefined)return natural;
+    const spare=(available-sum(natural)-gap*(natural.length-1))/natural.length;
+    return natural.map(d=>d+spare);
+  };
+  widths=fit(widths,frame?.w,k==='row'?n.weights:null);
+  heights=fit(heights,frame?.h,k==='stack'?n.weights:null);
+  const w=sum(widths)+gap*(cols-1),h=sum(heights)+gap*(rows-1);
+  const slots=[];
+  let y=-h/2;
+  for(let row=0;row<rows;row++){
+    let x=-w/2;
+    for(let col=0;col<cols&&slots.length<count;col++){
+      slots.push({x:x+widths[col]/2,y:y+heights[row]/2,w:widths[col],h:heights[row]});
+      x+=widths[col]+gap;
+    }
+    y+=heights[row]+gap;
+  }
+  return {w,h,slots};
+}
+
+// Layer directed networks without altering the authored nodes or connectors.
+// Use u along the flow and v across it. Only the final projection swaps axes.
+function networkPlan(n,items,edges=[]) {
+  const failPlan=msg=>{throw Error(n.id+' — '+msg)};
+  const direction=n.direction??'right', down=direction==='down', gap=n.gap??36;
+  if(!down&&direction!=='right')failPlan('direction must be right or down.');
+  if(!Number.isFinite(gap)||gap<0)failPlan('Expected a nonnegative gap.');
+  if(!items.length||items.length!==n.children.length)failPlan('Expected one measurement per network item.');
+  const vertices=items.map(({w,h},i)=>{
+    if(![w,h].every(v=>Number.isFinite(v)&&v>0))failPlan('Expected positive item dimensions.');
+    if(n.children[i].children)failPlan('Use individual shapes inside a network.');
+    return {i,len:down?h:w,span:down?w:h,incoming:0,out:new Set(),near:new Set(),rank:-1};
+  });
+  const byId=new Map(n.children.map((c,i)=>[c.id,vertices[i]]));
+  // Repeated links need space for labels but must not distort graph ordering.
+  const links=[];
+  for(const e of edges){
+    const a=byId.get(e?.fromNode), b=byId.get(e?.toNode);
+    if(!a||!b||a===b)continue;
+    if(!a.out.has(b)){a.out.add(b);b.incoming++}
+    a.near.add(b);b.near.add(a);
+    const rows=typeof e.text==='string'&&e.text ? e.text.split('\n') : [];
+    const w=Math.max(0,...rows.map(t=>[...t].reduce((u,c)=>u+(c.charCodeAt(0)<128?10:16),0)));
+    links.push({a,b,w,h:rows.length*22});
+  }
+
+  function component(nodes){
+    const layers=[];
+    // Kahn ordering, with a deterministic cycle break when no source remains.
+    // Back links keep their direction and are left to the edge router.
+    const pending=new Set(nodes);
+    while(pending.size){
+      let x;
+      for(const v of pending){
+        if(!x||v.incoming<x.incoming)x=v;
+        if(x.incoming===0)break;
+      }
+      pending.delete(x);
+      x.rank=1+Math.max(-1,...Array.from(x.near,v=>v.rank));
+      (layers[x.rank]??=[]).push(x);
+      for(const y of x.out)y.incoming--;
+    }
+    const pairs=[],members=new Set(nodes);
+    for(const a of nodes)for(const b of a.near)if(a.rank<b.rank)pairs.push([a,b]);
+    const widths=layers.map(row=>Math.max(...row.map(v=>v.len)));
+    const spacing=layers.map(()=>Math.max(gap,down?90:96));
+    const annotations=layers.map(()=>[]);
+    for(const e of links)if(members.has(e.a)&&e.w){
+      const j=Math.min(e.a.rank,e.b.rank);
+      annotations[j].push(e);
+    }
+    annotations.forEach((list,j)=>{
+      for(const e of list)spacing[j]=Math.max(spacing[j],
+        down ? e.h+72 : e.w+(list.length>1?110:72));
+    });
+
+    // Sweep both ways; a later pass may trade one crossing for several others.
+    // Preserve the best ordering found, with edge length as the tiebreaker.
+    const setOrder=row=>row.forEach((v,i)=>v.order=(i+.5)/row.length);
+    layers.forEach(setOrder);
+    let best, least=Infinity;
+    function save(){
+      let score=0;
+      for(let i=0;i<pairs.length;i++){
+        const [a,b]=pairs[i];
+        score+=Math.abs(a.order-b.order)/(pairs.length+1);
+        for(let j=0;j<i;j++){
+          const [c,d]=pairs[j];
+          if(a.rank===c.rank&&b.rank===d.rank&&(a.order-c.order)*(b.order-d.order)<0)score++;
+        }
+      }
+      if(score<least){least=score;best=layers.map(row=>row.slice())}
+    }
+    save();
+    const reverse=layers.slice().reverse();
+    for(let pass=0;pass<6&&least>0;pass++){
+      const forward=pass%2===0;
+      for(const row of forward?layers:reverse){
+        for(const v of row){
+          let sum=0,weight=0;
+          for(const p of v.near)if(forward?p.rank<v.rank:p.rank>v.rank){
+            const f=1/Math.abs(v.rank-p.rank);sum+=p.order*f;weight+=f;
+          }
+          v.key=weight?sum/weight:v.order;
+        }
+        row.sort((a,b)=>a.key-b.key);
+        setOrder(row);
+      }
+      save();
+    }
+
+    // Give parallel chains shared tracks, including where the two ends use
+    // unlike shapes. Only the clearance expands, never the drawn boxes.
+    for(let i=0;i<best.length;){
+      let j=i+1;
+      while(j<best.length&&best[i].length===best[j].length&&
+        best[j].every((v,k)=>v.near.has(best[j-1][k])))j++;
+      if(j>i+1&&best[i].length>1){
+        const group=best.slice(i,j);
+        for(let k=0;k<best[i].length;k++){
+          const lane=Math.max(...group.map(row=>row[k].span));
+          for(const row of group)row[k].span=lane;
+        }
+      }
+      i=j;
+    }
+    const occupied=best.map(row=>row.reduce((t,v)=>t+v.span+gap,-gap));
+    const span=Math.max(...occupied);
+    let length=0;
+    best.forEach((row,j)=>{
+      let edge=-span/2;
+      for(const v of row){
+        v.u=length+widths[j]/2;
+        v.base=edge+v.span/2;
+        v.v=v.base+(span-occupied[j])/2;
+        edge+=v.span+gap;
+      }
+      length+=widths[j]+(j<best.length-1?spacing[j]:0);
+    });
+    // Align chains and branches. Increasing offsets from a packed row preserve
+    // both order and clearance. Pool adjacent offsets that violate that rule.
+    for(let pass=0;pass<20;pass++)for(let r=0;r<best.length;r++){
+      const j=pass%2?best.length-1-r:r,row=best[j],slack=span-occupied[j];
+      if(slack<=0)continue;
+      const pools=[];
+      for(const v of row){
+        let shift=0,weight=0;
+        for(const p of v.near){
+          const f=1/Math.abs(v.rank-p.rank);
+          shift+=f*(p.v-v.base);weight+=f;
+        }
+        const cur={shift,weight:weight||1,count:1};
+        while(pools.length){
+          const last=pools.at(-1);
+          if(last.shift*cur.weight<=cur.shift*last.weight)break;
+          pools.pop();
+          cur.shift+=last.shift;cur.weight+=last.weight;cur.count+=last.count;
+        }
+        pools.push(cur);
+      }
+      let i=0;
+      for(const block of pools){
+        const shift=Math.max(0,Math.min(slack,block.shift/block.weight));
+        for(let k=0;k<block.count;k++,i++)row[i].v=row[i].base+shift;
+      }
+    }
+    return {nodes,length,span};
+  }
+
+  // Separate weak components. Pack many isolated pieces across several bands.
+  const parts=[],seen=new Set();
+  for(const v of vertices)if(!seen.has(v)){
+    const group=[v];seen.add(v);
+    for(const a of group)for(const b of a.near)if(!seen.has(b)){seen.add(b);group.push(b)}
+    parts.push(component(group.sort((a,b)=>a.i-b.i)));
+  }
+  const sep=Math.max(gap,52),area=parts.reduce((s,p)=>s+(p.span+sep)*(p.length+sep),0);
+  const target=Math.max(...parts.map(p=>p.length),Math.sqrt(area*(down ? 0.7 : 1.5))-sep);
+  const bands=[];
+  for(const p of parts){
+    let band=bands.at(-1);
+    if(!band||band.len+sep+p.length>target){
+      band={parts:[],len:0,span:0};bands.push(band);
+    }
+    band.len+=(band.parts.length?sep:0)+p.length;
+    band.span=Math.max(band.span,p.span);band.parts.push(p);
+  }
+  const length=Math.max(...bands.map(b=>b.len)),span=bands.reduce((s,b)=>s+b.span+sep,-sep);
+  let top=-span/2;
+  const slots=items.map(()=>null);
+  for(const band of bands){
+    let left=-band.len/2;
+    for(const p of band.parts){
+      for(const v of p.nodes){
+        const u=v.u+left,t=top+band.span/2+v.v;
+        const {w,h}=items[v.i];
+        slots[v.i]={x:down?t:u,y:down?u:t,w,h};
+      }
+      left+=p.length+sep;
+    }
+    top+=band.span+sep;
+  }
+  return {w:down?span:length,h:down?length:span,slots};
+}
+
+// Annotations refer to the source image, never to a page or a particular asset.
+// A compass direction selects one third along each axis. Long names select halves.
+function photoPlan(n, assets = {}, frame = null) {
+  const error = message => { throw new Error(n.id + ' — ' + message); };
+  const [image, ...items] = n.children;
+  if (image?.type !== 'image' || items.length < 1 || items.length > 4)
+    error('annotate needs an image followed by one to four detail items.');
+  const check = (o, keys) => {
+    const bad = Object.keys(o).find(k => !keys.includes(k));
+    if (bad) error(o.id + ' does not accept ' + bad + '.');
+    if (o.alt !== undefined && !Core.isStr(o.alt)) error(o.id + ' needs valid alt text.');
+  };
+  check(image, ['type','id','src','alt']);
+  if (image.src !== undefined && (!Core.isStr(image.src) || !image.src.trim()))
+    error('An image needs a non-empty asset name.');
+  const key = image.src ?? image.id;
+  const asset = Object.prototype.hasOwnProperty.call(assets, key) && assets[key];
+  const ratio = Core.assetOK(asset) ? asset.w / asset.h : 1.5;
+  const gap = n.gap ?? 52;
+  if (!Number.isFinite(gap) || gap < 0) error('Use a nonnegative gap.');
+  const iw = Math.min(items.length > 1 ? 448 : 504, 330 * ratio), ih = iw / ratio;
+  if (Math.min(iw, ih) < 1) error('The aspect ratio of this photo is too extreme.');
+  const compass = ['nw','n','ne','w','c','e','sw','s','se'];
+  const halves = {left:[25,50,50,100], right:[75,50,50,100], top:[50,25,100,50], bottom:[50,75,100,50]};
+  const pct = v => Math.round(v * 1000000) / 1000000 + '%';
+  const pair = a => Array.isArray(a) && a.length === 2 && a.every(v => typeof v === 'string' && /^(?:\d+(?:\.\d+)?|\.\d+)%$/.test(v));
+  function area(d) {
+    if (d.region === undefined) {
+      if (!pair(d.at) || !pair(d.size)) error(d.id + ' needs a region or percentage pairs for at and size.');
+      const [x,y,w,h] = [...d.at, ...d.size].map(parseFloat);
+      if (![x,y,w,h].every(Number.isFinite) || w < .01 || h < .01 ||
+          x-w/2 < 0 || x+w/2 > 100 || y-h/2 < 0 || y+h/2 > 100)
+        error(d.id + ' must be fully inside the photo.');
+      return [x,y,w,h];
+    }
+    if (d.at !== undefined || d.size !== undefined) error(d.id + ' cannot combine region and coordinates.');
+    if (typeof d.region === 'string' && Object.prototype.hasOwnProperty.call(halves, d.region)) return halves[d.region];
+    const k = compass.indexOf(d.region);
+    if (k < 0) error(d.id + ' region must be nw, n, ne, w, c, e, sw, s, se, left, right, top or bottom.');
+    return [100 * (k%3+.5)/3, 100 * (Math.floor(k/3)+.5)/3, 100/3, 100/3];
+  }
+
+  const notes = items.map((d,i) => {
+    if (d.type !== 'detail' || !Core.isStr(d.text) || !d.text.trim()) error(d.id + ' needs a detail with a quoted label.');
+    check(d, ['id','type','text','region','at','size','alt','border','ink']);
+    const [x,y,w,h] = area(d);
+    const tx = iw * (x/100-.5), ty = ih * (y/100-.5);
+    const tw = iw * w/100, th = ih * h/100;
+    const limit = items.length === 1 ? 326 : 252;
+    const scale = Math.max(1.12, Math.min(limit / tw, (limit * .84) / th));
+    const zw = tw * scale, zh = th * scale;
+    if (Math.min(zw,zh) < 1) error('Detail is too narrow to show.');
+    const rows = d.text.split('\n'), lh = rows.length * 25;
+    const lw = Math.max(...rows.map(row => [...row].reduce((v,c) => v + (/^[a-z0-9 ]$/.test(c) ? 12 : 19),0))) + 12;
+    const border = d.border ?? ['#F2A92D','#18BDA4','#608BF4','#E5758A'][i];
+    return {d, tx, ty, x, y, w, h, zw, zh, lh, bw: Math.max(zw, lw), bh: zh + 13 + lh, border};
+  });
+
+  // Keep a wide, shallow strip above or below the photo. Put other callouts
+  // beside it, sorted in source order along the edge to avoid crossing leaders.
+  const lanes = {left:[], right:[], top:[], bottom:[]};
+  for (const p of notes) {
+    if (p.zw > 340 && p.zh < p.zw/2) lanes[p.y < 50 ? 'top' : 'bottom'].push(p);
+    else if (p.x === 50) lanes[lanes.left.length < lanes.right.length ? 'left' : 'right'].push(p);
+    else lanes[p.x < 50 ? 'left' : 'right'].push(p);
+  }
+  let l = -iw/2, r = iw/2, t = -ih/2, b = ih/2;
+  function record(p, zx, zy, above) {
+    p.zx = zx; p.zy = zy;
+    p.ly = zy + (above ? -1 : 1) * (p.zh/2 + 13 + p.lh/2);
+    l = Math.min(l,zx-p.bw/2); r = Math.max(r,zx+p.bw/2);
+    t = Math.min(t,zy-p.zh/2,p.ly-p.lh/2); b = Math.max(b,zy+p.zh/2,p.ly+p.lh/2);
+  }
+  for (const side of ['left','right','top','bottom']) {
+    const lane = lanes[side];
+    if (!lane.length) continue;
+    const lateral = side === 'left' || side === 'right', sign = side === 'left' ? -1 : 1;
+    lane.sort((u,v) => lateral ? u.ty-v.ty || sign*(u.tx-v.tx) : u.tx-v.tx);
+    const length = lane.reduce((sum,p) => sum + (lateral ? p.bh : p.bw),0) + (lane.length-1)*22;
+    const maxWidth = Math.max(...lane.map(p => p.bw));
+    const yEdge = side === 'top' ? t-gap : b+gap;
+    let cursor = -length/2;
+    for (const p of lane) {
+      if (lateral) {
+        record(p, sign*(iw/2 + gap + maxWidth/2), cursor + p.zh/2, false);
+        cursor += p.bh + 22;
+      } else {
+        record(p, cursor + p.bw/2, yEdge + (side === 'top' ? -1 : 1)*p.zh/2, side === 'top');
+        cursor += p.bw + 22;
+      }
+    }
+  }
+  const dx = (frame?.x ?? 0) - (l+r)/2, dy = (frame?.y ?? 0) - (t+b)/2;
+  const nodes = [{...image, at:[dx,dy], size:[iw,ih], radius:7}], relations = [], edges = [];
+  for (const p of notes) {
+    const {d,border} = p, region = d.id+'__focus', label = d.id+'__label';
+    nodes.push({id:region, type:'focus', ref:image.id, at:[pct(p.x),pct(p.y)], size:[pct(p.w),pct(p.h)],
+      alt:d.alt ?? d.text, border, stroke:3.5, radius:4, dim:notes.length === 1 ? 25 : 0});
+    nodes.push({id:d.id, type:'zoom', from:region, at:[p.zx+dx,p.zy+dy], size:[p.zw,p.zh],
+      border, stroke:3.5, radius:7, alt:d.alt ?? d.text});
+    nodes.push({id:label, type:'text', text:d.text, ink:d.ink ?? '#17394B', at:[p.zx+dx,p.ly+dy], font:18, bold:true});
+    relations.push({from:label,kind:'labels',to:region});
+    edges.push({fromNode:region,kind:'--',toNode:d.id,color:border,stroke:2.5});
+  }
+  return {w:r-l+4,h:b-t+4,nodes,relations,edges};
+}
+
+// Orbfin's public model is a tree. The flat model is a rendering target only.
+const layoutTypes = ['row','stack','grid','network','radial','orbit','wrap','cluster','overlay'];
+const conceptTypes = ['compare','venn','pyramid','matrix','annotate','rings','funnel'];
+const blocks = new Set([...layoutTypes, ...conceptTypes]);
+const {fail,isStr,isPair,isID} = Core;
+const own=(o,k)=>Object.prototype.hasOwnProperty.call(o,k);
+const pair=a=>isPair(a,Number.isFinite);
+const isObject=o=>o!==null && typeof o==='object'&&!Array.isArray(o);
+function pages(deck) {
+  if (typeof deck !== 'string') throw new TypeError('Pass an Orbfin string.');
+  return deck.replace(/^\uFEFF/,'').replace(/\r\n?/g,'\n').split(/^[ \t]*---[ \t]*$/m).map(s=>s.trim());
+}
+function readTree(source) {
+  if(typeof source!=='string'||/^\s*\{/.test(source)){
+    const doc=typeof source==='string'?JSON.parse(source):source;
+    if(!isObject(doc)||![1,2].includes(doc.version)||!Array.isArray(doc.nodes))fail(1,'Expected an Orbfin JSON document.');
+    return {doc:{edges:[],...doc,version:2},marks:new Map()};
+  }
+  if(source.length>500000)fail(1,'Page exceeds 500,000 characters.');
+  const braces=new Map();
+  const clean=source.replace(/^\uFEFF/,'').split(/\r\n?|\n/).map((row,i)=>{
+    const mask=row.replace(/"(?:\\.|[^"\\])*"|\/\/.*/g,m=>m[0]==='"'?'X'.repeat(m.length):' '.repeat(m.length));
+    if(!/[{}]/.test(mask))return row;
+    if(/^\s*}\s*$/.test(mask)){braces.set(i+1,'}');return ''}
+    if(!/^[^{}]+\{\s*$/.test(mask))fail(i+1,'End a block header with { and close with } on its own line.');
+    braces.set(i+1,'{'); const j=mask.indexOf('{');
+    return row.slice(0,j)+' '+row.slice(j+1);
+  });
+  const {doc,marks}=Core.readOrbfin(clean.join('\n'));
+  const events=new Map([...marks].map(([n,m])=>[m.line,n]));
+  const stack=[];
+  doc.nodes=[];doc.version=2;
+  for(let line=1;line<=clean.length;line++){
+    const b=braces.get(line),node=events.get(line);
+    if(b==='}'){
+      if(!stack.length)fail(line,'Unexpected }.');
+      const top=stack.pop();marks.get(top).end=line;continue;
+    }
+    if(!node||marks.get(node).bucket!=='nodes'){
+      if(b)fail(line,'Only a node can open a block.');
+      if(node&&stack.length)fail(line,'Place headers, groups, relations and connectors outside blocks.');
+      continue;
+    }
+    if(own(node,'children'))fail(line,'Use { } for children.');
+    (stack.length?stack.at(-1).children:doc.nodes).push(node);
+    if(b){
+      if(marks.get(node).last!==line)fail(line,'Put block options before { on the same line.');
+      if(stack.length>=8)fail(line,'At most eight nested blocks.');
+      node.children=[]; stack.push(node);
+    }
+  }
+  if(stack.length)fail(marks.get(stack.at(-1)).line,'Missing } for '+stack.at(-1).id+'.');
+  return {doc,marks};
+}
+const blockOrder=['in','at','size','offset','cols','direction','gap','pad','weights','xLabel','yLabel','font'];
+function nodeSource(n, indent='', width=88) {
+  const isBlock=blocks.has(n.type);
+  const first=indent+n.id+': '+n.type+(own(n,'text')?' '+JSON.stringify(n.text):'');
+  const keys=isBlock?blockOrder:['of','anchor','region',...Core.propertyOrder];
+  const rows=[first];
+  for(const p of Core.settings(n,keys)){
+    if(!isBlock && p.includes('=') && rows.at(-1).length+p.length+1>width)rows.push(indent+'  '+p);
+    else rows[rows.length-1]+=' '+p;
+  }
+  if(!isBlock)return rows.join('\n');
+  return rows.join('\n')+' {\n'+n.children.map(c=>nodeSource(c,indent+'  ',width)).join('\n')+'\n'+indent+'}';
+}
+function printTree(d) {
+  const lines=[];
+  for(const k of ['figure','slide'])if(d[k])lines.push(Core.statement(d[k],k));
+  for(const k of ['groups','nodes','edges','relations']){
+    if(d[k]?.length)lines.push(d[k].map(n=>k==='nodes'?nodeSource(n):Core.statement(n,k)).join('\n'));
+  }
+  return lines.join('\n');
+}
+function lower(source,assets={}) {
+  const {doc,marks}=readTree(source);
+  const registered=new Map(),outMarks=new Map(),hierarchy=[],projections=[];
+  const loc=n=>marks.get(n)?.line??1;
+  const bad=(n,msg)=>fail(loc(n),(n?.id?n.id+' — ':'')+msg);
+  function allowed(n,keys){
+    if(!isObject(n))bad(n,'Expected a record.');
+    for(const k of Object.keys(n))if(!keys.includes(k))bad(n,'Unexpected property '+k+'.');
+  }
+  allowed(doc,['version','slide','figure','edges','relations','groups','nodes']);
+  for(const k of ['edges','relations','groups','nodes'])if(own(doc,k)&&(!Array.isArray(doc[k])||doc[k].length>500))fail(1,'Expected up to 500 '+k+'.');
+  const flat={...doc,version:1,nodes:[],edges:doc.edges.slice(),groups:[...(doc.groups||[])],relations:[...(doc.relations||[])]};
+  for(const [item,m] of marks)outMarks.set(item,m);
+  function index(n,depth=0) {
+    if(!isObject(n)||!isID(n.id)||!isID(n.type))bad(n,'Use ASCII identifiers for id and type.');
+    if(registered.has(n.id))bad(n,'Duplicate id.');
+    if(registered.size>=500)bad(n,'At most 500 authored nodes.');
+    registered.set(n.id,n);
+    if(blocks.has(n.type)){
+      if(depth>=8)bad(n,'At most eight nested blocks.');
+      if(!Array.isArray(n.children)||!n.children.length)bad(n,'Expected a non-empty block.');
+      for(const child of n.children)index(child,depth+1);
+    }else if(own(n,'children'))bad(n,'This node cannot have children.');
+  }
+  doc.nodes.forEach(n=>index(n));
+  const hasBlocks=[...registered.values()].some(n=>blocks.has(n.type));
+  if(hasBlocks)for(const n of registered.values())if(n.id.includes('__'))bad(n,'Double underscores are reserved for generated IDs.');
+  function emit(t,key,origin){flat[key].push(t);outMarks.set(t,{line:loc(origin)})}
+  function relation(from,kind,to,origin) {
+    if(!flat.relations.some(r=>r&&r.from===from&&r.kind===kind&&r.to===to))emit({from,kind,to},'relations',origin);
+  }
+  const r=v=>Math.round(v*10000)/10000;
+  const metrics=new Map(), roots=new Map(), autoItems=new Set();
+  const checkError=(n,fn)=>{
+    try{return fn()}catch(e){if(e.line)throw e;fail(loc(n),e.message)}
+  };
+  function excerpt(n){
+    const target=registered.get(n.of);
+    if(!target||target===n)bad(n,'of must name another node.');
+    const text=nodeSource(target,'',38);
+    if(text.length>500)bad(n,'Code excerpt exceeds 500 characters. Select a smaller subtree.');
+    return text;
+  }
+  // Each connector gets its axis from the smallest common layout block.
+  // Store defaults on the projection, never on the author's tree.
+  const implicitNetwork=doc.edges.length>0&&!hasBlocks&&doc.nodes.length>0&&
+    doc.nodes.every(n=>!positioned(n)&&!n.group&&!['focus','zoom'].includes(n.type));
+  const endpoints=new Map(), channels=new Map(),portNeeds=new Map();
+  function trace(n,parents){
+    if(n.children)n.children.forEach(c=>trace(c,parents.concat(n)));
+    else endpoints.set(n.id,parents);
+  }
+  doc.nodes.forEach(n=>trace(n,[]));
+  for(const [j,e] of doc.edges.entries()){
+    if(!isObject(e))bad(e,'Expected a connector.');
+    const a=endpoints.get(e.fromNode)||[],b=endpoints.get(e.toNode)||[];
+    let i=0;
+    while(i<a.length&&a[i]===b[i])i++;
+    const n=a[i-1],mode=n?.type;
+    const axis=mode==='network'?(n.direction==='down'?'vertical':'horizontal'):
+      mode==='row'||mode==='compare'||implicitNetwork?'horizontal':mode==='stack'?'vertical':'auto';
+    if(!own(e,'route') && axis!=='auto'){
+      const projected={...e,route:axis};
+      flat.edges[j]=projected;outMarks.set(projected,{line:loc(e)});
+    }
+    if(e.route==='direct')continue;
+    const label=typeof e.text==='string'?textInfo(e.text,15):{w:0,h:0};
+    if(n&&['row','stack','compare','grid'].includes(n.type)&&!n.size&&!n.in&&n.gap===undefined){
+      const g=axis==='vertical'?Math.max(60,label.h+56):Math.max(78,label.w+(label.w?115:0));
+      channels.set(n,Math.max(channels.get(n)||0,g));
+    }
+    for(const id of [e.fromNode,e.toNode]){
+      const q=portNeeds.get(id)||{w:0,h:0};
+      if(axis==='vertical')q.w+=Math.max(label.w+24,25);
+      else q.h+=Math.max(20,label.h+12);
+      portNeeds.set(id,q);
+    }
+  }
+  const arrange=(n,items,frame)=>n.type==='network'?networkPlan(n,items,doc.edges):
+    layoutPlan(channels.has(n)?{...n,gap:channels.get(n)}:n,items,frame);
+  function validateBlock(n){
+    const {children,type}=n;
+    const opts=['id','type','text','children','at','in','size','offset','pad'];
+    if(curated.has(type))opts.push('font');else opts.push('gap');
+    if(type==='row'||type==='stack')opts.push('weights');
+    if(type==='grid')opts.push('cols');
+    if(type==='network'){
+      opts.push('direction');
+      if(own(n,'direction')&&!['right','down'].includes(n.direction))bad(n,'Use direction=right or down.');
+      if(n.size||n.in)bad(n,'A network uses intrinsic dimensions. Use a slide to fit it to a page.');
+      if(children.some(c=>blocks.has(c.type)))bad(n,'Use primitive children inside a network.');
+    }
+    if(type==='matrix')opts.push('xLabel','yLabel');
+    allowed(n,opts);
+    for(const k of ['text','xLabel','yLabel'])if(own(n,k)&&(!isStr(n[k])||!n[k].trim()))bad(n,'Invalid '+k+'.');
+    if(n.at!==undefined&&(!pair(n.at)||n.in!==undefined))bad(n,'Use either in or at=[x,y].');
+    if(n.in!==undefined&&!doc.slide)bad(n,'in requires a slide.');
+    if(n.size!==undefined&&(!pair(n.size)||n.size.some(v=>v<=0)))bad(n,'Use a positive size=[width,height].');
+    if(n.offset!==undefined&&!pair(n.offset))bad(n,'Expected offset=[dx,dy].');
+    if(!Number.isFinite(n.pad??0)||(n.pad??0)<0)bad(n,'Invalid pad.');
+    if(!Number.isFinite(n.gap??0)||(n.gap??0)<0)bad(n,'Invalid gap.');
+    if(type==='compare'&&children.length!==2)bad(n,'compare needs exactly two children.');
+    if(type==='grid'&&(!Number.isInteger(n.cols??2)||(n.cols??2)<1||n.cols>500))bad(n,'Expected cols from 1 to 500.');
+    if(own(n,'weights')&&(!Array.isArray(n.weights)||n.weights.length!==children.length||n.weights.some(v=>!Number.isFinite(v)||v<=0)))bad(n,'Use one positive weight per child.');
+    if(type!=='annotate'&&!curated.has(type))for(const c of children){
+      if(positioned(c)||own(c,'group'))bad(c,'A managed child inherits its position. Use offset to adjust.');
+      if(own(c,'anchor')&&type!=='overlay')bad(c,'anchor is for overlay children.');
+    }
+  }
+  function measure(n){
+    if(metrics.has(n))return metrics.get(n);
+    let m;
+    if(!blocks.has(n.type)){
+      if(n.text!==undefined&&!isStr(n.text))bad(n,'Invalid text string.');
+      if(n.font!==undefined&&(!Number.isFinite(n.font)||n.font<6||n.font>160))bad(n,'Invalid font size.');
+      m=intrinsicLeaf(n,assets,excerpt);
+      const need=portNeeds.get(n.id);
+      if(need&&!n.size&&n.type==='box'&&!n.rotate){
+        m.h=m.bodyH=Math.max(m.h,need.h+4);
+        m.w=m.bodyW=Math.max(m.w,need.w+4);
+      }
+    }else{
+      validateBlock(n);
+      let plan;
+      if(n.type==='annotate')plan=checkError(n,()=>photoPlan(n,assets));
+      else if(curated.has(n.type)){
+        for(const c of n.children)if(!isStr(c.text))bad(c,'Expected a quoted label.');
+        plan=conceptMeasure(n);
+      }else{
+        const items=n.children.map(measure);
+        // In a comparison, align corresponding headings/rows across peer stacks.
+        if(n.type==='compare'&&n.children.every(c=>c.type==='stack'&&!c.size&&!c.weights)
+            && n.children[0].children.length===n.children[1].children.length){
+          const rows=n.children.map(c=>c.children.map(measure));
+          const heights=rows[0].map((a,i)=>Math.max(a.h,rows[1][i].h));
+          n.children.forEach((c,i)=>{
+            const p=arrange(c,rows[i].map((r,j)=>({...r,h:heights[j]})));
+            const m=items[i];
+            m.plan=p;m.h=p.h+(c.pad??0)*2;m.alignRows=true;
+          });
+        }
+        plan=checkError(n,()=>arrange(n,items));
+      }
+      const pad=n.pad??0;
+      m={w:n.size?.[0]??(plan.w+pad*2),h:n.size?.[1]??(plan.h+pad*2),plan};
+      if(m.w<=pad*2||m.h<=pad*2)bad(n,'Empty inner frame.');
+    }
+    if(![m.w,m.h].every(Number.isFinite)||m.w<=0||m.h<=0)bad(n,'Invalid natural size.');
+    metrics.set(n,m);return m;
+  }
+  function slideBox(n,area){
+    const probe={id:'frame',type:'box',in:area};
+    return Core.compile({version:1,slide:doc.slide,nodes:[probe]}, {}, new Map([[probe,{line:loc(n)}]])).scene.shapes[0];
+  }
+  // Unplaced roots form a document flow. Anchored marks are not separate rows.
+  const free=doc.nodes.filter(n=>!positioned(n)&&!(n.type==='focus'));
+  let fitPage=null;
+  if(free.length){
+    const sizes=free.map(measure);
+    // Consecutive, independent compare blocks act as rows of a common table.
+    for(let i=0;i<free.length;){
+      const compatible=q=>q?.type==='compare'&&!q.size&&q.gap===undefined&&!q.pad;
+      if(!compatible(free[i])){i++;continue}
+      let j=i+1;
+      while(compatible(free[j]))j++;
+      if(j-i>1){
+        const w=maxOf(sizes.slice(i,j),'w');
+        for(let k=i;k<j;k++){
+          sizes[k].w=w;
+          sizes[k].plan=arrange(free[k],free[k].children.map(measure),sizes[k]);
+        }
+      }
+      i=j;
+    }
+    const compounds=free.some(n=>blocks.has(n.type));
+    const cascade=implicitNetwork?networkPlan({id:'page',children:free},sizes,doc.edges):compounds?layoutPlan({type:'stack',gap:doc.edges.length?64:32},sizes):wrapPlan(sizes,Math.max(maxOf(sizes,'w'),760),40);
+    let cx=0,cy=0;
+    if(doc.slide){
+      const page=slideBox(free[0],'page');
+      const headline=doc.nodes.some(n=>['title','subtitle'].includes(n.in));
+      const top=page.h*(headline ? .24 : .055);
+      const room=page.h-top-page.h*.055;
+      cx=page.w/2;cy=top+room/2;
+      const k=Math.min(1,(page.w*.91)/cascade.w,room/cascade.h);
+      if(k<1)fitPage={cx,cy,k};
+    }else{
+      const fixed=doc.nodes.filter(n=>pair(n.at));
+      if(fixed.length)cy=Math.max(...fixed.map(n=>n.at[1]+(n.offset?.[1]||0)+measure(n).h/2))+32+cascade.h/2;
+    }
+    free.forEach((n,i)=>{
+      const p=cascade.slots[i],m=sizes[i];
+      roots.set(n,{x:cx+p.x,y:cy+p.y,w:m.w,h:m.h});
+    });
+  }
+  function prepareBlock(n,slot,parent){
+    const m=measure(n);
+    let base=slot;
+    if(!base&&doc.slide&&!n.at)base=slideBox(n,n.in??'body');
+    const [x,y]=n.at??[base?.x??0,base?.y??0], [dx,dy]=n.offset??[0,0];
+    const [w,h]=n.size??[base?.w??m.w,base?.h??m.h], pad=n.pad??0;
+    if(Math.min(w,h)<=pad*2)bad(n,'Invalid pad or empty inner frame.');
+    const frame={x:x+dx,y:y+dy,w:w-2*pad,h:h-2*pad};
+    emit({id:n.id,label:n.text??n.id},'groups',n);
+    if(parent)relation(n.id,'partOf',parent,n);
+    const {type,id,children}=n;
+    const s={id,type,children:children.map(c=>c.id)};
+    if(n.text)s.label=n.text;
+    if(type==='matrix')Object.assign(s,{xLabel:n.xLabel,yLabel:n.yLabel,order:'top-left, top-right, bottom-left, bottom-right'});
+    if(type==='pyramid'||type==='funnel')s.order='top to bottom';
+    if(type==='rings')s.order='outer to inner';
+    if(type==='venn')s.roles=Object.fromEntries(children.map(c=>[c.id,c.type]));
+    if(type==='network')s.direction=n.direction??'right';
+    if(type==='grid')s.cols=n.cols??2;
+    if(type==='overlay')s.anchors=Object.fromEntries(children.map(c=>[c.id,c.anchor??'c']));
+    if(type==='radial')s.hub=children[0].id;
+    if(type==='orbit')s.order='clockwise';
+    if(type==='annotate'){
+      s.image=children[0].id;
+      s.regions=children.slice(1).map(c=>({id:c.id,region:c.region??{at:c.at,size:c.size}}));
+    }
+    if(type==='compare')relation(children[0].id,'compares',children[1].id,n);
+    hierarchy.push(s);
+    return frame;
+  }
+  function visit(n,slot=null,parent=null,auto=false){
+    if(blocks.has(n.type)){
+      const {type,id,children}=n, frame=prepareBlock(n,slot,parent),m=measure(n);
+      const natural=auto&&!n.size&&!n.in;
+      if(curated.has(type)||type==='annotate'){
+        const result=checkError(n,()=>type==='annotate'?photoPlan(n,assets,frame):layoutConcept(natural?m.plan.model:n,frame));
+        for(const item of result.nodes)emit({...item,group:id},'nodes',registered.get(item.id)||n);
+        for(const rel of result.relations)relation(rel.from,rel.kind,rel.to,n);
+        for(const edge of result.edges||[])emit(edge,'edges',n);
+        return;
+      }
+      if(type==='radial'){
+        const hub=children[0];
+        for(const c of children.slice(1)){
+          projections.push({from:c.id,kind:'spokeOf',to:hub.id});
+          if(!blocks.has(hub.type)&&!blocks.has(c.type)&&!flat.edges.some(e=>e&&
+             (e.fromNode===hub.id&&e.toNode===c.id||e.toNode===hub.id&&e.fromNode===c.id)))
+            emit({fromNode:hub.id,kind:'--',toNode:c.id,color:'#89A6B6',stroke:2,route:'direct'},'edges',n);
+        }
+      }
+      if(natural||['wrap','overlay','network'].includes(type)||polarTypes.has(type)){
+        let plan=m.plan;
+        if(!natural||type==='overlay'||(type==='stack'&&!m.alignRows&&frame.w>m.w+.001)){
+          plan=checkError(n,()=>arrange(n,children.map(measure),frame));
+        }
+        children.forEach((c,i)=>{
+          const rect=plan.slots[i];
+          visit(c,{...rect,x:frame.x+rect.x,y:frame.y+rect.y},id,true);
+        });
+        return;
+      }
+      // Explicit frames retain the equal-track layout of 0.4.
+      const count=children.length,gap=n.gap??16;
+      const cols=type==='grid'?n.cols??2:type==='stack'?1:count;
+      const rows=Math.ceil(count/cols);
+      const aw=frame.w-(cols-1)*gap, ah=frame.h-(rows-1)*gap;
+      if(aw<=0||ah<=0)bad(n,'Not enough room for gaps.');
+      const weights=n.weights??children.map(()=>1);
+      const total=sum(weights);
+      let cursor=0;
+      children.forEach((c,i)=>{
+        const w=type==='row'?aw*weights[i]/total:aw/cols,h=type==='stack'?ah*weights[i]/total:ah/rows;
+        const x=frame.x-frame.w/2+w/2+(type==='row'?cursor:i%cols*(w+gap));
+        const y=frame.y-frame.h/2+h/2+(type==='stack'?cursor:Math.floor(i/cols)*(h+gap));
+        if(type==='row'||type==='stack')cursor+=(type==='row'?w:h)+gap;
+        visit(c,{x,y,w,h},id,false);
+      });
+      return;
+    }
+    let t={...n};
+    if(parent)delete t.anchor;
+    if(n.type==='code'){
+      allowed(t,['id','type','of','at','in','offset','font','ink','bold','align','decorative','group']);
+      delete t.of; Object.assign(t,{type:'text',text:excerpt(n),mono:true,align:n.align??'left',font:n.font??16});
+      projections.push({from:n.id,kind:'sourceOf',to:n.of});
+    }
+    if(slot){
+      if(typeof t.size==='string'||Array.isArray(t.size)&&!pair(t.size))bad(n,'Managed sizes must be numeric.');
+      const {x,y,w,h}=slot;
+      if(parent)t.group=parent;
+      t.at=[r(x+(t.align==='left'?-w/2:t.align==='right'?w/2:0)),r(y)];
+      if(auto){
+        const m=measure(n);
+        if(t.text!==undefined&&n.type!=='code')t.text=m.display;
+        if(t.type!=='text'&&t.size===undefined){
+          const flex=['box','chevron','ellipse','trapezoid','parallelogram'].includes(t.type)&&!t.rotate;
+          t.size=squareTypes.has(t.type)?r(m.bodyW):
+            flex?[r(w),r(h)]:[r(m.bodyW),r(m.bodyH)];
+        }
+      }else if(t.type!=='text'&&t.size===undefined)t.size=squareTypes.has(t.type)?r(Math.min(w,h)):[r(w),r(h)];
+    }
+    emit(t,'nodes',n);
+  }
+  for(const n of doc.nodes){
+    const first=flat.nodes.length;
+    visit(n,roots.get(n)??null,null,roots.has(n)||(!doc.slide&&blocks.has(n.type)&&!n.size));
+    if(fitPage&&roots.has(n))for(let j=first;j<flat.nodes.length;j++)autoItems.add(flat.nodes[j]);
+  }
+  if(fitPage){
+    const {k,cx,cy}=fitPage;
+    const scale=x=>r(Math.max(1,x*k));
+    for(const t of autoItems){
+      if(pair(t.at))t.at=[r(cx+(t.at[0]-cx)*k),r(cy+(t.at[1]-cy)*k)];
+      if(pair(t.size))t.size=t.size.map(scale);
+      else if(Number.isFinite(t.size))t.size=scale(t.size);
+      if(t.offset)t.offset=t.offset.map(v=>r(v*k));
+      if(t.text)t.font=Math.max(6,r((t.font??18)*k));
+      for(const key of ['radius','stroke'])if(t[key])t[key]=r(t[key]*k);
+    }
+  }
+  if(!flat.groups.length)delete flat.groups;
+  if(!flat.relations.length)delete flat.relations;
+  const {scene}=Core.compile(flat,assets,outMarks);
+  return {doc,flat,scene,hierarchy,projections};
+}
+function render(s,a={}){return Core.render(lower(s,a).flat,a)}
+function describe(s,a={}){
+  const {flat,hierarchy,projections,doc,scene:geometry}=lower(s,a);
+  const report=Core.describe(flat,a);
+  if(doc.edges.length){
+    Core.route(geometry.shapes,geometry.edges);
+    for(const e of geometry.edges){
+      if(e.obstructed)report.warnings.push('Connector may pass behind a shape: '+e.from+' '+e.kind+' '+e.to);
+      if(e.crowded)report.warnings.push('Check clearance for the connector label: '+e.from+' '+e.kind+' '+e.to);
+    }
+  }
+  report.structure.push(...projections);
+  const byId=new Map(report.nodes.map(n=>[n.id,n]));
+  function restoreText(n){
+    const copy=byId.get(n.id);
+    if(copy&&n.text!==undefined&&copy.text!==undefined)copy.text=n.text;
+    n.children?.forEach(restoreText);
+  }
+  doc.nodes.forEach(restoreText);
+  if(!doc.edges.length&&projections.some(r=>r.kind==='spokeOf'))
+    report.warnings=report.warnings.filter(w=>!w.startsWith('Unlabelled connectors'));
+  return {figure:report.figure,hierarchy,...report};
+}
+function run(root=document,assets={}){
+  const results=[];
+  for(const el of root.querySelectorAll('pre.orbfin,pre > code.language-orbfin')){
+    const pre=el.tagName==='PRE'?el:el.parentElement;
+    if(!root.contains(pre))continue;
+    const container=pre.ownerDocument.createElement('div');
+    container.className='orbfin-figure';
+    container.innerHTML=pages(pre.textContent).map(p=>render(p,assets)).join('');
+    for(const svg of container.children)svg.style.cssText='max-width:100%;height:auto;display:block';
+    pre.replaceWith(container); results.push(container);
+  }
+  return results;
+}
+const parse=(s,a={})=>{
+  const scene=lower(s,a).scene;
+  Core.route(scene.shapes,scene.edges);
+  return scene;
+};
+const toJSON=s=>lower(s).doc;
+const format=s=>printTree(toJSON(s));
+const expand=(s,a={})=>Core.serialize(lower(s,a).flat);
+return Object.freeze({version:'0.6.0',render,parse,describe,pages,expand,format,toJSON,run,
+  types:Object.freeze([...Core.types,'code',...blocks]),assetOK:Core.assetOK});
+
+})();

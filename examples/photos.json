@@ -1,0 +1,29 @@
+[
+  {
+    "id": "scratch-inspection",
+    "title": "リングの表面を見比べる",
+    "category": "写真と注釈",
+    "tip": "region=ne は写真を縦横に3分割した右上です。nw に変えると左上が拡大されます。",
+    "source": "figure annotation \"右側のリングの線傷を拡大する\"\ninspection: annotate {\n  rings: image src=\"parts\"\n    alt=\"左右に並べた二つの金属リング\"\n  mark: detail \"右上の線傷\" region=ne\n}",
+    "action": "左のリングを拡大",
+    "variant": "figure annotation \"左側のリングの上部を拡大する\"\ninspection: annotate {\n  rings: image src=\"parts\"\n    alt=\"左右に並べた二つの金属リング\"\n  mark: detail \"左側のリング上部\" region=nw\n}"
+  },
+  {
+    "id": "camera-front-back",
+    "title": "カメラのレンズ側と取付金具側",
+    "category": "写真と注釈",
+    "tip": "left と right は写真の左半分と右半分です。右側の detail を削除すると、元の写真とレンズの拡大図が大きくなります。",
+    "source": "figure annotation \"レンズ側と取付金具側の構造を確認する\"\nassembly: annotate {\n  body: image src=\"camera\"\n    alt=\"銀色の金具に固定した工業用カメラ\"\n  lens: detail \"レンズ側\" region=left\n  mount: detail \"取付金具側\" region=right\n}",
+    "action": "レンズ側だけ表示",
+    "variant": "figure annotation \"レンズ側の構造を確認する\"\nassembly: annotate {\n  body: image src=\"camera\"\n    alt=\"銀色の金具に固定した工業用カメラ\"\n  lens: detail \"レンズ側\" region=left\n}"
+  },
+  {
+    "id": "camera-details",
+    "title": "カメラの接続部と固定ねじを示す",
+    "category": "写真と注釈",
+    "tip": "detail の記述順を逆にしても、表示順は元の写真の上下関係を保ちます。切り出し位置は region で決まります。",
+    "source": "figure annotation \"右上のケーブル接続部と右中央の固定ねじを確認する\"\npoints: annotate {\n  body: image src=\"camera\"\n    alt=\"青いケーブルがつながる工業用カメラ\"\n  base: detail \"側面の固定ねじ\" region=e\n  port: detail \"ケーブル接続部\" region=ne\n}",
+    "action": "二つの行を交換",
+    "variant": "figure annotation \"右上のケーブル接続部と右中央の固定ねじを確認する\"\npoints: annotate {\n  body: image src=\"camera\"\n    alt=\"青いケーブルがつながる工業用カメラ\"\n  port: detail \"ケーブル接続部\" region=ne\n  base: detail \"側面の固定ねじ\" region=e\n}"
+  }
+]

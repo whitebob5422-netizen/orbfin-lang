@@ -1,0 +1,98 @@
+[
+  {
+    "id": "docker-runtime",
+    "title": "コンテナと仮想マシンの違い",
+    "category": "関係と集合",
+    "tip": "compare で左右を比較します。アプリ D を追加すると、仮想マシン側ではゲスト OS の枠も一つ増えます。",
+    "source": "figure comparison \"仮想マシンには個別のゲストOSがあり、コンテナはホストのカーネルを共有する\"\n\nruntime: compare {\n  containers: stack {\n    leftTitle: text \"コンテナ\" ink=mint bold\n    services: row {\n      ca: box \"アプリ A\" color=mint bold\n      cb: box \"アプリ B\" color=mint bold\n      cc: box \"アプリ C\" color=mint bold\n    }\n    engine: box \"Docker\" color=mint solid bold\n    host: box \"ホスト OS\" color=gray\n    base: box \"インフラ\" color=navy solid\n  }\n  virtualMachines: stack {\n    rightTitle: text \"仮想マシン\" ink=blue bold\n    guests: row {\n      va: box \"アプリ A\" color=blue bold\n      vb: box \"アプリ B\" color=blue bold\n      vc: box \"アプリ C\" color=blue bold\n    }\n    systems: row {\n      osa: box \"ゲスト OS\" color=blue solid\n      osb: box \"ゲスト OS\" color=blue solid\n      osc: box \"ゲスト OS\" color=blue solid\n    }\n    vmm: box \"ハイパーバイザー\" color=gray\n    server: box \"インフラ\" color=navy solid\n  }\n}",
+    "action": "アプリ D を追加",
+    "variant": "figure comparison \"仮想マシンには個別のゲストOSがあり、コンテナはホストのカーネルを共有する\"\n\nruntime: compare {\n  containers: stack {\n    leftTitle: text \"コンテナ\" ink=mint bold\n    services: row {\n      ca: box \"アプリ A\" color=mint bold\n      cb: box \"アプリ B\" color=mint bold\n      cc: box \"アプリ C\" color=mint bold\n      cd: box \"アプリ D\" color=mint bold\n    }\n    engine: box \"Docker\" color=mint solid bold\n    host: box \"ホスト OS\" color=gray\n    base: box \"インフラ\" color=navy solid\n  }\n  virtualMachines: stack {\n    rightTitle: text \"仮想マシン\" ink=blue bold\n    guests: row {\n      va: box \"アプリ A\" color=blue bold\n      vb: box \"アプリ B\" color=blue bold\n      vc: box \"アプリ C\" color=blue bold\n      vd: box \"アプリ D\" color=blue bold\n    }\n    systems: row {\n      osa: box \"ゲスト OS\" color=blue solid\n      osb: box \"ゲスト OS\" color=blue solid\n      osc: box \"ゲスト OS\" color=blue solid\n      osd: box \"ゲスト OS\" color=blue solid\n    }\n    vmm: box \"ハイパーバイザー\" color=gray\n    server: box \"インフラ\" color=navy solid\n  }\n}",
+    "ref": {
+      "org": "Docker",
+      "title": "What is a Container?",
+      "url": "https://www.docker.com/resources/what-container/",
+      "where": "「Comparing Containers and Virtual Machines」の2図",
+      "change": "共有する層は横長の枠で、各アプリ専用の層は独立した枠で示しました。比較しやすいようアプリを双方3個にそろえています。"
+    }
+  },
+  {
+    "id": "animal-venn",
+    "title": "二本脚で空を飛べる生き物",
+    "category": "関係と集合",
+    "tip": "venn の二つの集合が重なる場所に intersection を置きます。片方の条件だけを満たす例も加えられます。",
+    "source": "figure concept \"二本脚で空を飛べる生き物の例はオウム\"\n\ncreatures: venn {\n  biped: set \"二本脚\"\n  flying: set \"飛べる\"\n  both: intersection \"例\\nオウム\"\n}",
+    "action": "ペンギンと蚊を追加",
+    "variant": "figure concept \"二本脚で空を飛べる生き物の例はオウム\"\n\ncreatures: venn {\n  biped: set \"二本脚\\nペンギン\"\n  flying: set \"飛べる\\n蚊\"\n  both: intersection \"例\\nオウム\"\n}",
+    "ref": {
+      "org": "Wikipedia",
+      "title": "Venn diagram",
+      "url": "https://en.wikipedia.org/wiki/Venn_diagram#Example",
+      "where": "「Example」の二本脚の動物と飛行できる動物の図",
+      "change": "重なりに入るオウムを代表例として表示しました。どちらの条件にも当てはまらない生き物は省いています。"
+    }
+  },
+  {
+    "id": "bcg-growth",
+    "title": "市場成長率とシェアによる事業分類",
+    "category": "関係と集合",
+    "tip": "matrix の4枠は左上、右上、左下、右下の順です。横軸の向きを変えるときは左右の分類も入れ替えます。",
+    "source": "figure comparison \"市場成長率と相対市場シェアの高低で事業を四つに分類する\"\n\nportfolio: matrix xLabel=\"高 ← 相対市場シェア → 低\" yLabel=\"低 ← 市場成長率 → 高\" {\n  stars: cell \"花形\" fill=#087E72\n  questions: cell \"問題児\" fill=#CFEFE8\n  cash: cell \"金のなる木\" fill=#D8E9FD\n  pets: cell \"負け犬\" fill=#E8EDF2\n}",
+    "action": "横軸を逆にする",
+    "variant": "figure comparison \"市場成長率と相対市場シェアの高低で事業を四つに分類する\"\n\nportfolio: matrix xLabel=\"低 ← 相対市場シェア → 高\" yLabel=\"低 ← 市場成長率 → 高\" {\n  questions: cell \"問題児\" fill=#CFEFE8\n  stars: cell \"花形\" fill=#087E72\n  pets: cell \"負け犬\" fill=#E8EDF2\n  cash: cell \"金のなる木\" fill=#D8E9FD\n}",
+    "ref": {
+      "org": "Boston Consulting Group",
+      "title": "What Is the Growth Share Matrix?",
+      "url": "https://www.bcg.com/about/overview/our-history/growth-share-matrix",
+      "where": "「What Is the Growth Share Matrix?」のスライド1枚目",
+      "change": "二つの軸と四つの分類を残し、原図のシンボルを日本語の名称に置き換えました。"
+    }
+  },
+  {
+    "id": "cohn-pyramid",
+    "title": "自動テストのピラミッド",
+    "category": "関係と集合",
+    "tip": "pyramid は上から順に tier を並べます。各段に検査アプリでのテスト例を加えて、図の幅の変化を確認できます。",
+    "source": "figure concept \"単体テストを土台とし、その上にサービスとUIのテストを置く\"\n\ntests: pyramid {\n  ui: tier \"UI\"\n  service: tier \"サービステスト\"\n  unit: tier \"単体テスト\"\n}",
+    "action": "検査アプリの例を追加",
+    "variant": "figure concept \"単体テストを土台とし、その上にサービスとUIのテストを置く\"\n\ntests: pyramid {\n  ui: tier \"UI\\n画面操作\"\n  service: tier \"サービステスト\\n検査履歴の取得\"\n  unit: tier \"単体テスト\\nしきい値の境界判定\"\n}",
+    "ref": {
+      "org": "Ham Vocke / martinfowler.com",
+      "title": "The Practical Test Pyramid",
+      "url": "https://martinfowler.com/articles/practical-test-pyramid.html#TheTestPyramid",
+      "where": "Figure 2「The Test Pyramid」と直後の3層の説明",
+      "change": "Mike Cohn の3層を日本語で整理しました。段の幅はテストの実数を表しません。検査アプリの例は独自に加えたものです。"
+    }
+  },
+  {
+    "id": "clean-layers",
+    "title": "クリーンアーキテクチャの4層",
+    "category": "関係と集合",
+    "tip": "rings に外側から順に4層を書きます。内側への依存は rel で別に記録し、「構造」で確認できます。",
+    "source": "figure structure \"ソフトウェアの外側から内側へ依存する4層の構成\"\n\narchitecture: rings {\n  framework: layer \"外部基盤\"\n  adapter: layer \"アダプター\"\n  cases: layer \"ユースケース\"\n  entities: layer \"業務ルール\"\n}\nrel framework requires adapter\nrel adapter requires cases\nrel cases requires entities",
+    "action": "各層に具体例を追加",
+    "variant": "figure structure \"ソフトウェアの外側から内側へ依存する4層の構成\"\n\narchitecture: rings {\n  framework: layer \"外部基盤\\nDB\"\n  adapter: layer \"アダプター\\n画面入力の変換\"\n  cases: layer \"ユースケース\\n検査の実行\"\n  entities: layer \"業務ルール\\n検査基準\"\n}\nrel framework requires adapter\nrel adapter requires cases\nrel cases requires entities",
+    "ref": {
+      "org": "Robert C. Martin",
+      "title": "The Clean Architecture",
+      "url": "https://blog.cleancoder.com/uncle-bob/2012/08/13/the-clean-architecture.html",
+      "where": "冒頭の同心円図と「The Dependency Rule」",
+      "change": "内側のエンティティを「業務ルール」、最外層を「外部基盤」と略記。右下の制御フロー図は省き、依存方向を rel で記録しました。"
+    }
+  },
+  {
+    "id": "opportunity-funnel",
+    "title": "商談が進む五つの段階",
+    "category": "関係と集合",
+    "tip": "funnel は上から順に stage を並べます。提案段階を二つに分けた場合の配置を試せます。",
+    "source": "figure concept \"商談の進み方を五つの段階で示す\"\n\nsales: funnel {\n  lead: stage \"見込み客の獲得\"\n  qualify: stage \"商談の見極め\"\n  solution: stage \"解決策の検討\"\n  proposal: stage \"提案\"\n  finalize: stage \"最終調整\"\n}",
+    "action": "提案を2段階に分ける",
+    "variant": "figure concept \"商談の進み方を六つの段階で示す\"\n\nsales: funnel {\n  lead: stage \"見込み客の獲得\"\n  qualify: stage \"商談の見極め\"\n  solution: stage \"解決策の検討\"\n  draft: stage \"提案の作成\"\n  proposal: stage \"顧客への提示\"\n  finalize: stage \"最終調整\"\n}",
+    "ref": {
+      "org": "Microsoft Learn",
+      "title": "Create and use funnel charts in Power BI",
+      "url": "https://learn.microsoft.com/en-us/power-bi/visuals/power-bi-visualization-funnel-charts#create-a-basic-funnel-chart",
+      "where": "「Create a basic funnel chart」手順4の商談件数のグラフ",
+      "change": "元の商談件数と転換率を省き、段階の順序を示す概念図にしました。幅は件数に比例しません。"
+    }
+  }
+]

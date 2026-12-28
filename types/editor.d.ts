@@ -1,0 +1,141 @@
+import type { Asset, Assets, Engine } from './orbfin.js';
+import type { MermaidAnnotations, MermaidLike, Options, View } from './mermaid.js';
+
+export type { Asset, Assets, Engine, MermaidAnnotations, MermaidLike, View };
+export type Language = 'mermaid' | 'orbfin';
+export interface FigureSource { language: Language; source: string }
+/** A code block inside a Markdown text, with offsets. */
+export interface FigureBlock extends FigureSource {
+  /** The whole block, with its fences. */
+  start: number; end: number;
+  /** The source between the fences. */
+  from: number; to: number;
+  indent: string; mark: string; empty: boolean;
+}
+export interface Change { from: number; to: number; insert: string }
+/** An entry of a menu. */
+export interface MenuItem {
+  label?: string; divider?: boolean; icon?: string; items?: MenuItem[]; disabled?: boolean; on?: boolean; remove?: boolean;
+  run?: () => void; preview?: (card: HTMLElement) => void | Promise<void>;
+}
+export interface PictureOptions {
+  /** Pictures by name. */
+  assets?: Assets;
+  /** Called for each image name that assets does not hold. */
+  resolve?: (name: string) => Asset | null | undefined | Promise<Asset | null | undefined>;
+  /** Ask the person for a picture. The default opens the browser's file dialog. */
+  pickImage?: () => File | Blob | null | undefined | Promise<File | Blob | null | undefined>;
+  /** Store a new picture and return the name to write into the source. Without
+   *  it, a smaller copy is kept in memory and onAsset receives it. */
+  saveImage?: (file: File | Blob, asset: Asset) => string | { name: string; asset?: Asset } | null | Promise<string | { name: string; asset?: Asset } | null>;
+  onAsset?: (name: string, asset: Asset) => void;
+  /** The longest side of a picture without saveImage. Default 1600. */
+  imageLimit?: number;
+}
+export interface LookOptions {
+  /** auto follows the background behind the figure. */
+  theme?: 'auto' | 'light' | 'dark';
+  /** Default: the language of the page. */
+  locale?: 'ja' | 'en';
+  document?: Document;
+  /** Short messages, such as why an edit was refused. */
+  onMessage?: (text: string) => void;
+}
+export interface EditorOptions extends Options, PictureOptions, LookOptions {
+  /** The host's own Mermaid. Needed for Mermaid figures. */
+  mermaid?: MermaidLike;
+  engine?: Engine;
+  language?: Language;
+  source?: string;
+  readOnly?: boolean;
+  /** Called once for each finished edit. */
+  onChange?: (source: string, editor: FigureEditor) => void;
+  /** Adds a button that deletes the figure. */
+  onRemove?: (editor: FigureEditor) => void;
+  /** Let the host's history undo and redo. */
+  onUndo?: () => void;
+  onRedo?: () => void;
+  /** Show the source in the host instead of below the figure. */
+  onToggleSource?: (editor: FigureEditor) => void;
+  sourceShown?: () => boolean;
+  /** Escape with nothing selected. */
+  onLeave?: (editor: FigureEditor) => void;
+  onSelect?: (hit: { target: string | null } | null, editor: FigureEditor) => void;
+  onDraw?: (editor: FigureEditor) => void;
+}
+export interface FigureEditor {
+  readonly element: HTMLElement;
+  readonly source: string;
+  readonly language: Language;
+  readonly svg: SVGSVGElement | null;
+  /** The annotated diagram, for Mermaid. */
+  readonly view: View | null;
+  /** Resolves after the first drawing. */
+  readonly ready: Promise<void>;
+  /** Resolves when every edit so far has been drawn. */
+  idle(): Promise<void>;
+  setSource(source: string): Promise<void>;
+  /** Select a part by its name in annotations, such as judge or a->b. */
+  selectTarget(target: string): boolean;
+  setReadOnly(on: boolean): void;
+  /** Draw again, after the host has changed Mermaid's theme. */
+  refresh(): Promise<void>;
+  undo(): Promise<void>;
+  redo(): Promise<void>;
+  focus(): void;
+  blur(): void;
+  destroy(): void;
+}
+export interface InsertOptions extends PictureOptions, LookOptions {
+  mermaid?: MermaidLike;
+  engine?: Engine;
+  onInsert: (figure: FigureSource) => void;
+  /** Draw each figure beside the menu. Default true. */
+  previews?: boolean;
+}
+export interface NoteOptions extends Omit<EditorOptions, 'source' | 'language' | 'onChange' | 'onRemove'> {
+  markdown: string;
+  onChange?: (markdown: string) => void;
+}
+export interface CodeMirrorOptions extends Omit<EditorOptions, 'source' | 'language' | 'onChange' | 'onRemove' | 'onUndo' | 'onRedo'> {
+  /** false leaves the right click to the host. See insertItems. */
+  menu?: boolean;
+  /** The host's own items, below the figures. */
+  menuItems?: (view: any) => MenuItem[];
+  previews?: boolean;
+  /** false leaves pasted and dropped pictures to the host. */
+  pastePictures?: boolean;
+  /** true while the note shows its plain source. */
+  showSource?: (state: any) => boolean;
+}
+export declare const version: string;
+export declare const Orbfin: Engine;
+export declare const OrbfinMermaid: MermaidAnnotations;
+/** Show a figure that can be edited in place. */
+export declare function createEditor(parent: HTMLElement, options?: EditorOptions): FigureEditor;
+/** Turn the code blocks of a rendered note into editors. */
+export declare function editNote(root: ParentNode, options: NoteOptions): Promise<{ readonly markdown: string; readonly editors: FigureEditor[]; destroy(): void }>;
+/** An extension for CodeMirror 6. Pass the host's own modules. */
+export declare function codeMirror(modules: { state: any; view: any; commands?: any }, options?: CodeMirrorOptions): any;
+/** The tree of figures for a host's own menu. */
+export declare function insertItems(options: InsertOptions): MenuItem[];
+export declare function openInsertMenu(options: InsertOptions & { x: number; y: number; items?: MenuItem[]; onClose?: () => void }): void;
+/** Insert a figure at the cursor of a CodeMirror view. Returns its offset. */
+export declare function insertInto(view: any, figure: FigureSource, at?: number): number;
+/** The figures of a view that uses codeMirror(). editor is null until one is on screen. */
+export declare function figuresIn(view: any): (FigureBlock & { editor: FigureEditor | null })[];
+/** A figure around a picture, ready for annotations. */
+export declare function figureFromImage(file: File | Blob, options?: PictureOptions & LookOptions): Promise<FigureSource | null>;
+export declare function findFigures(markdown: string): FigureBlock[];
+export declare function figureChange(markdown: string, block: FigureBlock, source: string): Change;
+/** start is the offset of the new block after the change. */
+export declare function insertChange(markdown: string, offset: number, figure: FigureSource): Change & { start: number };
+export declare const samples: readonly { id: string; language: Language; group: string; title: { ja: string; en: string }; source: string }[];
+/** Set the language of the interface. Without a tag, use that of the page. */
+export declare function setLanguage(tag?: string): void;
+declare const OrbfinEditor: {
+  version: typeof version; Orbfin: typeof Orbfin; OrbfinMermaid: typeof OrbfinMermaid; createEditor: typeof createEditor; editNote: typeof editNote;
+  codeMirror: typeof codeMirror; insertItems: typeof insertItems; openInsertMenu: typeof openInsertMenu; insertInto: typeof insertInto; figuresIn: typeof figuresIn; figureFromImage: typeof figureFromImage;
+  findFigures: typeof findFigures; figureChange: typeof figureChange; insertChange: typeof insertChange; samples: typeof samples; setLanguage: typeof setLanguage;
+};
+export default OrbfinEditor;

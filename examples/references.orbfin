@@ -1,0 +1,524 @@
+figure structure "エラーのみ両系統へ配信"
+
+routing: network {
+  p: circle "送信" color=blue bold
+  x: box "Direct\nExchange" color=navy solid bold
+  q1: box "キュー\nQ1" color=red bold
+  q2: box "キュー\nQ2" color=mint bold
+  c1: circle "受信 1" color=red
+  c2: circle "受信 2" color=mint
+}
+
+p -> x
+x -> q1 "error" color=red
+x -> q2 "info" color=blue
+x -> q2 "warn" color=amber
+x -> q2 "error" color=red
+q1 -> c1 color=red
+q2 -> c2 color=mint
+
+rel p movesTo x "ログ"
+rel q1 movesTo c1 "ログ"
+rel q2 movesTo c2 "ログ"
+
+---
+
+figure structure "工場の設備データを3サービスへ送り、工場アプリのファイルもS3に集める"
+
+factory: row {
+  floor: stack {
+    plc: box "PLC" color=blue bold
+    camera: box "カメラ" color=blue bold
+    app: box "工場アプリ" color=amber bold
+  }
+  gateways: stack {
+    edge: box "Siemens\nIndustrial Edge" color=navy solid bold
+    files: box "AWS Storage\nGateway" color=amber bold
+  }
+  cloud: stack {
+    metrics: box "IoT SiteWise" color=mint bold
+    mqtt: box "IoT Core" color=mint bold
+    store: cylinder "Amazon S3" color=mint bold
+  }
+}
+
+plc -> edge color=blue
+camera -> edge color=blue
+edge -> metrics color=mint
+edge -> mqtt color=mint
+edge -> store color=mint
+app -> files color=amber
+files -> store color=amber
+
+rel plc movesTo edge "設備データ"
+rel camera movesTo edge "撮影データ"
+rel edge movesTo metrics "設備データ"
+rel edge movesTo mqtt "設備データ"
+rel edge movesTo store "設備データ"
+rel app movesTo files "ファイル"
+rel files movesTo store "ファイル"
+
+---
+
+figure structure "2つの負荷分散ノードが両方のゾーンへ転送する"
+
+elb: network direction=down {
+  clients: box "クライアント" color=navy solid bold
+  a: box "LB ノード A" color=blue bold
+  b: box "LB ノード B" color=mint bold
+  azA: box "ゾーン A ｜ 2台\n1台あたり 10%" color=blue bold
+  azB: box "ゾーン B ｜ 8台\n1台あたり 10%" color=mint bold
+}
+
+clients -> a "50%" color=blue
+clients -> b "50%" color=mint
+a -> azA color=blue
+a -> azB color=blue dashed
+b -> azA color=mint dashed
+b -> azB color=mint
+
+rel a movesTo azA "域内"
+rel a movesTo azB "他ゾーン"
+rel b movesTo azA "他ゾーン"
+rel b movesTo azB "域内"
+
+---
+
+figure structure "ワーカーから2種類のDBに分岐し、キャッシュを経由してワーカーに戻る"
+
+web: row {
+  entry: stack {
+    site: box "App Service\nWeb アプリ" color=blue bold
+    queue: box "Queue Storage" color=blue
+    worker: box "Azure Functions\nワーカー" color=navy solid bold
+  }
+  databases: stack {
+    sql: cylinder "SQL Database" color=mint bold
+    docs: cylinder "Cosmos DB" color=mint bold
+  }
+  cache: cylinder "Azure Managed\nRedis" color=amber bold
+}
+
+site -> queue color=blue
+queue -> worker color=blue
+worker -> sql color=mint
+worker -> docs color=mint
+sql -> cache color=amber
+docs -> cache color=amber
+cache -> worker color=amber dashed
+
+rel site movesTo queue "処理要求"
+rel queue movesTo worker "処理要求"
+rel worker movesTo sql "書き込み"
+rel worker movesTo docs "書き込み"
+rel sql movesTo cache "キャッシュ対象"
+rel docs movesTo cache "キャッシュ対象"
+rel cache movesTo worker "読み出し"
+
+---
+
+figure structure "ネット銀行の利用者から各サービスへの接続と通知"
+
+bank: stack {
+  user: box "利用者" color=mint solid bold
+  client: row {
+    files: box "静的ファイル" color=blue
+    ui: box "Web UI" color=blue bold
+  }
+  api: box "バックエンド" color=navy solid bold
+  services: row {
+    reports: cylinder "取引明細\nS3" color=blue
+    db: cylinder "顧客 DB\nMySQL" color=blue
+    core: box "勘定系" color=amber
+    mail: box "メール\nAmazon SES" color=amber
+  }
+}
+
+user -> files color=mint
+user -> ui color=mint
+files -> ui color=blue
+ui -> api "JSON" color=navy
+api -> reports color=blue
+api -> db color=blue
+api -> core color=amber
+api -> mail color=amber
+mail -> user color=amber dashed
+
+rel user requires files "画面を取得"
+rel user requires ui "残高照会"
+rel files movesTo ui "配信"
+rel api requires reports "読み書き"
+rel api requires db "読み書き"
+rel api requires core "API 呼び出し"
+rel api requires mail "通知を依頼"
+rel mail movesTo user "メール送信"
+
+---
+
+figure structure "Ingress が URL のパスで転送先を決める"
+
+site: network {
+  client: box "ブラウザー" color=blue bold
+  entry: box "Ingress\nfoo.bar.com" color=navy solid bold
+  foo: box "service1\n4200" color=mint bold
+  bar: box "service2\n8080" color=amber bold
+}
+
+client -> entry "HTTP" color=blue
+entry -> foo "/foo" color=mint
+entry -> bar "/bar" color=amber
+
+---
+
+figure structure "3台の DB インスタンスが同じクラスターボリュームを使う"
+
+database: network direction=down {
+  writer: box "Writer" color=navy solid bold
+  one: box "Reader 1" color=mint bold
+  two: box "Reader 2" color=mint bold
+  volume: cylinder "共有ボリューム" color=blue bold
+}
+writer -> volume "読み書き" color=navy
+one -> volume "読み込み" color=mint
+two -> volume "読み込み" color=mint
+
+---
+
+figure structure "1件の注文通知を処理用と分析用の両方に届ける"
+
+orders: network {
+  shop: box "注文アプリ" color=blue bold
+  topic: box "Amazon SNS\n受注通知" color=navy solid bold
+  jobs: box "SQS\n処理用" color=mint bold
+  stats: box "SQS\n分析用" color=blue bold
+  pack: box "EC2\n注文処理" color=mint
+  report: box "EC2\n注文分析" color=blue
+}
+
+shop -> topic
+topic -> jobs color=mint
+topic -> stats color=blue
+jobs -> pack color=mint
+stats -> report color=blue
+
+rel shop movesTo topic "注文通知"
+rel topic movesTo jobs "同じ通知"
+rel topic movesTo stats "同じ通知"
+rel jobs movesTo pack "処理対象"
+rel stats movesTo report "分析対象"
+
+---
+
+figure structure "発行者はブローカーを通じて3つの購読先に通知する"
+
+events: network {
+  send: box "発行者" color=blue bold
+  incoming: box "入力" color=blue
+  bus: box "ブローカー" color=navy solid bold
+  outgoing: box "出力" color=mint
+  one: box "購読者 A" color=mint bold
+  two: box "購読者 B" color=mint bold
+  three: box "購読者 C" color=mint bold
+}
+send -> incoming color=blue
+incoming -> bus color=blue
+bus -> outgoing color=mint
+outgoing -> one color=mint
+outgoing -> two color=mint
+outgoing -> three color=mint
+
+rel send movesTo incoming "通知"
+rel incoming movesTo bus "通知"
+rel bus movesTo outgoing "配信"
+rel outgoing movesTo one "配信"
+rel outgoing movesTo two "配信"
+rel outgoing movesTo three "配信"
+
+---
+
+figure comparison "仮想マシンには個別のゲストOSがあり、コンテナはホストのカーネルを共有する"
+
+runtime: compare {
+  containers: stack {
+    leftTitle: text "コンテナ" ink=mint bold
+    services: row {
+      ca: box "アプリ A" color=mint bold
+      cb: box "アプリ B" color=mint bold
+      cc: box "アプリ C" color=mint bold
+    }
+    engine: box "Docker" color=mint solid bold
+    host: box "ホスト OS" color=gray
+    base: box "インフラ" color=navy solid
+  }
+  virtualMachines: stack {
+    rightTitle: text "仮想マシン" ink=blue bold
+    guests: row {
+      va: box "アプリ A" color=blue bold
+      vb: box "アプリ B" color=blue bold
+      vc: box "アプリ C" color=blue bold
+    }
+    systems: row {
+      osa: box "ゲスト OS" color=blue solid
+      osb: box "ゲスト OS" color=blue solid
+      osc: box "ゲスト OS" color=blue solid
+    }
+    vmm: box "ハイパーバイザー" color=gray
+    server: box "インフラ" color=navy solid
+  }
+}
+
+---
+
+figure concept "二本脚で空を飛べる生き物の例はオウム"
+
+creatures: venn {
+  biped: set "二本脚"
+  flying: set "飛べる"
+  both: intersection "例\nオウム"
+}
+
+---
+
+figure comparison "市場成長率と相対市場シェアの高低で事業を四つに分類する"
+
+portfolio: matrix xLabel="高 ← 相対市場シェア → 低" yLabel="低 ← 市場成長率 → 高" {
+  stars: cell "花形" fill=#087E72
+  questions: cell "問題児" fill=#CFEFE8
+  cash: cell "金のなる木" fill=#D8E9FD
+  pets: cell "負け犬" fill=#E8EDF2
+}
+
+---
+
+figure concept "単体テストを土台とし、その上にサービスとUIのテストを置く"
+
+tests: pyramid {
+  ui: tier "UI"
+  service: tier "サービステスト"
+  unit: tier "単体テスト"
+}
+
+---
+
+figure structure "ソフトウェアの外側から内側へ依存する4層の構成"
+
+architecture: rings {
+  framework: layer "外部基盤"
+  adapter: layer "アダプター"
+  cases: layer "ユースケース"
+  entities: layer "業務ルール"
+}
+rel framework requires adapter
+rel adapter requires cases
+rel cases requires entities
+
+---
+
+figure concept "商談の進み方を五つの段階で示す"
+
+sales: funnel {
+  lead: stage "見込み客の獲得"
+  qualify: stage "商談の見極め"
+  solution: stage "解決策の検討"
+  proposal: stage "提案"
+  finalize: stage "最終調整"
+}
+
+---
+
+figure structure "NIST CSF 2.0 では統治がほかの5機能に関わる"
+
+functions: radial {
+  govern: circle "統治" color=navy bold solid
+  identify: box "識別" color=blue bold
+  protect: box "防御" color=purple bold
+  detect: box "検知" color=amber bold
+  respond: box "対応" color=red bold
+  recover: box "復旧" color=mint bold
+}
+
+---
+
+figure concept "新月を上にして時計回りに読む8つの月相"
+
+cycle: orbit {
+  newMoon: circle "新月" fill=#132D49 flat bold
+  crescent: circle "満ちる\n細い月" fill=#365578 flat bold
+  first: circle "上弦" fill=#5783AC flat bold
+  waxing: circle "満月前" fill=#B0D7E7 flat bold
+  full: circle "満月" fill=#FFE990 flat bold
+  waning: circle "満月後" fill=#B0D7E7 flat bold
+  last: circle "下弦" fill=#5783AC flat bold
+  waningCrescent: circle "欠ける\n細い月" fill=#365578 flat bold
+}
+
+---
+
+figure comparison "炭素の同位体は陽子がいずれも6個で、中性子の数が違う"
+
+isotopes: row {
+  carbon12: stack {
+    name12: text "炭素12" bold
+    nucleus12: cluster {
+      p12_1: pin "p" color=red bold
+      n12_2: pin "n" color=blue bold
+      p12_3: pin "p" color=red bold
+      n12_4: pin "n" color=blue bold
+      n12_5: pin "n" color=blue bold
+      p12_6: pin "p" color=red bold
+      n12_7: pin "n" color=blue bold
+      p12_8: pin "p" color=red bold
+      p12_9: pin "p" color=red bold
+      n12_10: pin "n" color=blue bold
+      p12_11: pin "p" color=red bold
+      n12_12: pin "n" color=blue bold
+    }
+    count12: text "陽子 6個　＋　中性子 6個" ink=navy
+  }
+  carbon13: stack {
+    name13: text "炭素13" bold
+    nucleus13: cluster {
+      p13_1: pin "p" color=red bold
+      n13_2: pin "n" color=blue bold
+      p13_3: pin "p" color=red bold
+      n13_4: pin "n" color=blue bold
+      n13_5: pin "n" color=blue bold
+      p13_6: pin "p" color=red bold
+      n13_7: pin "n" color=blue bold
+      p13_8: pin "p" color=red bold
+      p13_9: pin "p" color=red bold
+      n13_10: pin "n" color=blue bold
+      p13_11: pin "p" color=red bold
+      n13_12: pin "n" color=blue bold
+      n13_13: pin "n" color=blue bold
+    }
+    count13: text "陽子 6個　＋　中性子 7個" ink=navy
+  }
+  carbon14: stack {
+    name14: text "炭素14" bold
+    nucleus14: cluster {
+      p14_1: pin "p" color=red bold
+      n14_2: pin "n" color=blue bold
+      p14_3: pin "p" color=red bold
+      n14_4: pin "n" color=blue bold
+      n14_5: pin "n" color=blue bold
+      p14_6: pin "p" color=red bold
+      n14_7: pin "n" color=blue bold
+      p14_8: pin "p" color=red bold
+      p14_9: pin "p" color=red bold
+      n14_10: pin "n" color=blue bold
+      p14_11: pin "p" color=red bold
+      n14_12: pin "n" color=blue bold
+      n14_13: pin "n" color=blue bold
+      n14_14: pin "n" color=blue bold
+    }
+    count14: text "陽子 6個　＋　中性子 8個" ink=navy
+  }
+}
+
+legend: row {
+  proton: text "p  陽子" ink=red bold
+  neutron: text "n  中性子" ink=blue bold
+}
+
+---
+
+figure concept "電磁波の区分を波長の長い順に並べる"
+
+caption: text "左から右へ、波長が短くなる" bold
+spectrum: row {
+  radio: box "ラジオ波" fill=#173E6E flat bold
+  micro: box "マイクロ波" fill=#2D659B flat bold
+  infrared: box "赤外線" fill=#B84351 flat bold
+  visible: box "可視光" fill=#FFE392 flat bold
+  uv: box "紫外線" fill=#684586 flat bold
+  xRay: box "X線" fill=#30385E flat bold
+  gamma: box "ガンマ線" fill=#182342 flat bold
+}
+
+---
+
+figure structure "OSI参照モデルの7層を上位層から並べる"
+
+osi: stack {
+  application: box "7　アプリケーション層" color=navy solid bold
+  presentation: box "6　プレゼンテーション層" color=blue bold
+  session: box "5　セッション層" color=blue bold
+  transport: box "4　トランスポート層" color=mint solid bold
+  network: box "3　ネットワーク層" color=mint bold
+  link: box "2　データリンク層" color=mint bold
+  physical: box "1　物理層" color=navy solid bold
+}
+
+---
+
+figure concept "持続可能な開発目標の17のテーマを番号順に一覧にする"
+
+goals: grid cols=6 {
+  g1: box "01\n貧困" fill=#AB4354 flat bold
+  g2: box "02\n飢餓" fill=#9D5C17 flat bold
+  g3: box "03\n健康・福祉" fill=#117460 flat bold
+  g4: box "04\n教育" fill=#8E3251 flat bold
+  g5: box "05\n男女平等" fill=#BA522F flat bold
+  g6: box "06\n水と衛生" fill=#1B7496 flat bold
+  g7: box "07\nエネルギー" fill=#A86A19 flat bold
+  g8: box "08\n雇用と成長" fill=#6D3559 flat bold
+  g9: box "09\n産業と革新" fill=#A44929 flat bold
+  g10: box "10\n格差" fill=#A13167 flat bold
+  g11: box "11\nまちづくり" fill=#955727 flat bold
+  g12: box "12\n生産と消費" fill=#675928 flat bold
+  g13: box "13\n気候変動" fill=#256040 flat bold
+  g14: box "14\n海の生態系" fill=#156696 flat bold
+  g15: box "15\n陸の生態系" fill=#427637 flat bold
+  g16: box "16\n平和と公正" fill=#27486B flat bold
+  g17: box "17\n国際協力" fill=#273356 flat bold
+}
+
+---
+
+figure comparison "製造現場と管理現場で異なる7つのムダ"
+
+shop: text "製造現場　モノのムダ" ink=navy bold
+production: wrap {
+  excess: box "造りすぎ" color=navy bold
+  idle: box "手待ち" color=navy bold
+  move: box "運搬" color=navy bold
+  extra: box "過剰な加工" color=navy bold
+  stock: box "在庫" color=navy bold
+  motion: box "余分な動作" color=navy bold
+  rework: box "不良と手直し" color=navy bold
+}
+
+desk: text "管理現場　情報のムダ" ink=mint bold
+office: wrap {
+  search: box "情報探し" color=mint bold
+  delay: box "連絡待ち" color=mint bold
+  create: box "不要な資料の作成" color=mint bold
+  fix: box "誤った情報の訂正" color=mint bold
+  save: box "不要な記録の保管" color=mint bold
+  forward: box "不要な転送" color=mint bold
+  check: box "情報の意味や精度の確認" color=mint bold
+}
+rel production compares office
+
+---
+
+figure annotation "火星の地表に残る探査車の走行跡"
+view: annotate {
+  scene: image src="aerial"
+    alt="火星の上空から見た地表と探査車の走行跡。NASA/JPL-Caltech"
+  trail: detail "探査車の走行跡" region=ne
+}
+
+---
+
+figure annotation "火星ヘリの位置を写真の中央に示す"
+photo: overlay {
+  ground: image src="airfield"
+    alt="火星の岩場の中央の小さなヘリ。NASA/JPL-Caltech/ASU/MSSS"
+  target: circle anchor=c outline border=yellow
+  tag: box "Ingenuity ｜ Airfield J" anchor=sw
+    color=navy solid bold
+}
+rel target pointsTo ground "中央の機体"
+rel tag labels target

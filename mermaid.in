@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Orbfin 図の注釈を試す</title>
+<meta name="claude:search" content="Mermaid で描けるすべての種類の図と写真に、注釈、番号、囲み、アイコンを付けて試すページ。左に記法、右に図が並び、図をドラッグすると記法の行が書き換わる。Mermaid の版を切り替えて注釈が外れないことも確かめられる。図の注釈エディター、Orbfin playground。">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#14181f);--ink:light-dark(#152a43,#e6ecf3);--soft:light-dark(#f2f5f8,#1e242d);--line:light-dark(#d3dbe4,#38424f);--muted:light-dark(#55677a,#a3b1c0);--accent:light-dark(#0a6b5e,#6fd8c3);--on:light-dark(#fff,#10241f);--bad:light-dark(#a3231b,#ff9d92);--orbfin-paper:var(--bg);--orbfin-ink-red:light-dark(#b72e22,#ff9d92);--orbfin-ink-blue:light-dark(#1c4a9a,#9dc0ff)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,"Hiragino Sans","Yu Gothic UI","Noto Sans CJK JP",sans-serif;display:flex;flex-direction:column}
+header{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center;padding:12px 20px;border-bottom:1px solid var(--line)}
+h1{font-size:20px;line-height:1.3;margin:0}
+button,select,input{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:6px;min-height:40px;padding:0 12px}
+button{cursor:pointer}button:hover:not(:disabled){background:var(--soft)}button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+header label{font-size:14px;color:var(--muted)}
+main{flex:1;min-height:0;display:grid;grid-template-columns:minmax(280px,38fr) 62fr}
+section{display:flex;flex-direction:column;min-height:0}
+#left{border-right:1px solid var(--line);background:var(--soft)}
+#source{flex:1;width:100%;border:0;resize:none;background:none;color:inherit;padding:16px 20px;font:14px/1.7 ui-monospace,Consolas,"Noto Sans Mono CJK JP",monospace;white-space:pre-wrap;overflow-wrap:anywhere;overflow:auto}
+#source:focus{outline-offset:-2px}
+#problems{margin:0;padding:10px 20px 10px 38px;border-top:1px solid var(--line);color:var(--bad);font-size:14px;max-height:30%;overflow:auto}
+#problems:empty{display:none}
+#tools{display:flex;flex-wrap:wrap;gap:6px;padding:10px 16px;border-bottom:1px solid var(--line)}
+#text{flex:1 1 180px}#add{background:var(--accent);color:var(--on);border-color:transparent}#add:hover:not(:disabled){background:var(--accent);filter:brightness(1.1)}
+#hint{margin:0;padding:8px 16px;font-size:14px;color:var(--muted)}
+#stage{flex:1;overflow:auto;padding:12px 20px 28px;position:relative;touch-action:pan-x pan-y}
+#stage svg{display:block;margin:auto;height:auto;user-select:none;-webkit-user-select:none}
+#stage.photo svg{width:100%;max-width:820px}
+#pick{position:absolute;border:2px dashed var(--accent);border-radius:6px;pointer-events:none}
+[hidden]{display:none!important}
+@media(max-width:760px){html,body{height:auto}main{display:flex;flex-direction:column-reverse}#left{border:0;border-top:1px solid var(--line)}#source{min-height:340px}#stage{min-height:300px}}
+</style>
+</head>
+<body>
+<header>
+<h1>図の注釈を試す</h1>
+<label>図の種類 <select id="kind"></select></label>
+<label>Mermaid の版 <select id="version"><option>13.0.0</option><option>12.4.1</option><option>11.17.2</option></select></label>
+</header>
+<main>
+<section id="left"><textarea id="source" aria-label="図の記法" spellcheck="false"></textarea><ul id="problems" role="status"></ul></section>
+<section>
+<div id="tools">
+<input id="text" aria-label="注釈の文" placeholder="注釈の文">
+<button id="add">注釈を付ける</button><button id="badge">番号</button><button id="mark">囲み</button><button id="icon">アイコン</button><button id="remove">削除</button><button id="undo">元に戻す</button>
+</div>
+<p id="hint" aria-live="polite"></p>
+<div id="stage"><div id="view"></div><div id="pick" hidden></div></div>
+</section>
+</main>
+<script>/*@RUNTIME@*/</script>
+<script>/*@DATA@*/</script>
+<script>
+{
+/*@GUI_SOURCE@*/
+const $=id=>document.getElementById(id),M=OrbfinMermaid,stage=$('stage'),host=$('view');
+const icons={camera:'<path d="M3 8h4l2-3h6l2 3h4v11H3z"/><circle cx="12" cy="13" r="3.5"/>',database:'<ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 4 16 4 16 0V5M4 12c0 4 16 4 16 0"/>',user:'<circle cx="12" cy="8" r="4"/><path d="M4 21c0-9 16-9 16 0"/>',star:'<path d="m12 3 3 6 6 1-5 4 2 7-6-4-6 4 2-7-5-4 6-1z"/>'};
+const saved=EXAMPLES.map(e=>({source:e.source,past:[]}));
+let tab=0,view=null,body=null,picked=null,serial=0,timer=0,drag=null;
+const photo=()=>EXAMPLES[tab].photo;
+const dark=()=>document.documentElement.dataset.theme?document.documentElement.dataset.theme==='dark':matchMedia('(prefers-color-scheme:dark)').matches;
+
+// Several versions of Mermaid share one global name. Keep each by itself.
+const loaded={};
+function load(version){
+  return loaded[version]??=new Promise((done,fail)=>{
+    const s=document.createElement('script');
+    s.src='https://cdn.jsdelivr.net/npm/mermaid@'+version+'/dist/mermaid.min.js';
+    s.onload=()=>done(window.mermaid);
+    s.onerror=()=>{delete loaded[version];fail(Error('Mermaid '+version+' を読み込めません。ネット接続を確認してください。'))};
+    document.head.append(s);
+  });
+}
+function problems(list){
+  $('problems').replaceChildren(...list.map(p=>Object.assign(document.createElement('li'),{textContent:(p.line?p.line+'行目　':'')+p.message})));
+}
+async function draw(fresh=false){
+  const source=$('source').value,run=++serial;
+  try{
+    if(photo()){
+      host.innerHTML=Orbfin.render(source,ASSETS);view=null;body=null;problems([]);
+    }else if(!fresh&&view&&body===M.strip(source).trim()){
+      view.update(source);problems(view.problems);
+    }else{
+      const mermaid=await load($('version').value);
+      if(run!==serial)return;
+      mermaid.initialize({startOnLoad:false,suppressErrorRendering:true,theme:dark()?'dark':'default'});
+      const box=document.createElement('div');
+      const {svg}=await mermaid.render('try-'+run,source);
+      if(run!==serial)return;
+      box.innerHTML=svg;host.replaceChildren(box);
+      view=M.apply(box.querySelector('svg'),source,{assets:ASSETS,icons});
+      body=M.strip(source).trim();problems(view.problems);
+    }
+  }catch(e){if(run===serial)problems([{message:e.message}])}
+  if(run===serial)select(picked);
+}
+function commit(source){
+  const s=saved[tab];
+  if(source===$('source').value)return;
+  s.past.push(s.source);s.source=$('source').value=source;draw();
+}
+const attempt=f=>{try{commit(f($('source').value))}catch(e){problems([{message:e.message}])}};
+const items=()=>{try{return photo()?Orbfin.describe($('source').value,ASSETS).annotations??[]:M.describe($('source').value)}catch{return []}};
+const isItem=name=>items().some(n=>n.id===name);
+
+function boxOf(name){
+  const svg=host.querySelector('svg');
+  if(!svg)return null;
+  if(photo())return svg.querySelector('[data-node="'+CSS.escape(name)+'"]')?.getBoundingClientRect();
+  const b=view?.boxes.get(name)??view?.targets().find(t=>t.target===name)?.box;
+  if(!b)return null;
+  const m=svg.getScreenCTM();
+  return {left:m.a*(b.x-b.w/2)+m.e,top:m.d*(b.y-b.h/2)+m.f,width:m.a*b.w,height:m.d*b.h};
+}
+function select(p){
+  const b=p&&boxOf(p.target),r=stage.getBoundingClientRect();
+  picked=b?p:null;
+  $('pick').hidden=!b;
+  if(b)Object.assign($('pick').style,{left:b.left-r.left+stage.scrollLeft-5+'px',top:b.top-r.top+stage.scrollTop-5+'px',width:b.width+10+'px',height:b.height+10+'px'});
+  const part=picked&&!isItem(picked.target);
+  for(const id of ['add','badge','mark'])$(id).disabled=!picked;
+  $('icon').disabled=!part||photo()||picked.type!=='node';
+  $('remove').disabled=!picked||!isItem(picked.target);
+  $('undo').disabled=!saved[tab].past.length;
+  $('hint').textContent=picked?'「'+picked.target.replace(/^"|"$/g,'')+'」を選択中。'+(picked.at?'クリックした一点に注釈を付けられます。':'注釈の文を入れて「注釈を付ける」を押します。')
+    :photo()?'写真の一点をクリックして注釈を付けます。注釈はドラッグで動かせます。':view&&!view.movable?'部品や線、文字を選んで注釈を付けます。この図では位置が順番や値を表すので、部品は動きません。注釈は動かせます。':'部品をドラッグすると位置が変わります。部品や線を選ぶと注釈を付けられます。';
+}
+function hit(e){
+  if(!photo()){
+    const t=view?.targetAt(e.clientX,e.clientY);
+    if(!t)return null;
+    const picture=M.parse($('source').value).items.find(n=>n.id===t.target)?.type==='image';
+    return picture?{...t,at:view.percentAt(t.target,e.clientX,e.clientY)}:t;
+  }
+  const g=e.target.closest?.('[data-node]');
+  if(!g)return null;
+  const target=g.dataset.node,b=g.querySelector('use')?.getBoundingClientRect();
+  return b?{target,type:'node',at:[[e.clientX-b.left,b.width],[e.clientY-b.top,b.height]].map(([v,n])=>Math.round(Math.max(0,Math.min(1,v/n))*1000)/10+'%')}:{target,type:'node'};
+}
+function shifted(name,dx,dy,source){
+  if(!photo())return view.move(name,dx,dy,source);
+  const n=Orbfin.describe(source,ASSETS).annotations?.find(q=>q.id===name);
+  if(!n?.offset)throw Error('この部品は動かせません。');
+  return patched(source,m=>m.patch(name,{offset:[Math.round(n.offset[0]+dx),Math.round(n.offset[1]+dy)]}));
+}
+const patched=(source,f)=>{const r=f(GuiSource.read(Orbfin,source));return typeof r==='string'?r:r.source};
+stage.addEventListener('pointerdown',e=>{
+  if(e.button||!host.querySelector('svg'))return;
+  const t=hit(e);select(t);
+  if(!t)return;
+  const m=host.querySelector('svg').getScreenCTM();
+  drag={target:t.target,x:e.clientX,y:e.clientY,k:m.a,source:$('source').value,next:null};
+  try{stage.setPointerCapture(e.pointerId)}catch{}
+});
+stage.addEventListener('pointermove',e=>{
+  if(!drag)return;
+  const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
+  if(!drag.next&&Math.hypot(dx,dy)<4)return;
+  try{
+    drag.next=shifted(drag.target,dx/drag.k,dy/drag.k,drag.source);
+    if(photo())host.innerHTML=Orbfin.render(drag.next,ASSETS);else view.update(drag.next);
+    select(picked);
+  }catch{drag.stuck=true}
+});
+const drop=cancel=>{
+  if(!drag)return;
+  const {next,source}=drag;drag=null;
+  if(next&&!cancel)commit(next);
+  else if(next){$('source').value=source;draw()}
+};
+stage.addEventListener('pointerup',()=>drop(false));
+stage.addEventListener('pointercancel',()=>drop(true));
+
+function put(type){
+  const p=picked,used=new Set([...items().map(n=>n.id),...(view?.targets().map(t=>t.target)??[]),...(photo()?[...host.querySelectorAll('[data-node]')].map(g=>g.dataset.node):[])]);
+  const stem={note:'note',badge:'num',frame:'mark'}[type];
+  let i=1;while(used.has(stem+i))i++;
+  const n={id:stem+i,type,labels:p.target,...(p.at?{at:p.at}:{})};
+  if(type==='note'){
+    if(!$('text').value.trim()){$('text').focus();$('hint').textContent='先に注釈の文を入れてください。';return}
+    n.text=$('text').value.trim();
+  }
+  if(type==='badge')n.text=String(items().filter(q=>q.type==='badge').length+1);
+  if(type==='frame'&&p.at)n.size=['24%','24%'];
+  attempt(s=>photo()?s.trimEnd()+'\n'+M.add('',n).source.trim().replace(/^%% orbfin /,'')+'\n':M.add(s,n).source);
+  if(type==='note')$('text').value='';
+}
+$('add').onclick=()=>put('note');
+$('text').onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing&&picked)put('note')};
+$('badge').onclick=()=>put('badge');
+$('mark').onclick=()=>put('frame');
+$('icon').onclick=()=>attempt(s=>{
+  const old=M.parse(s).parts.find(p=>p.target===picked.target)?.icon,names=[null,...Object.keys(icons)];
+  return M.setPart(s,picked.target,{icon:names[(names.indexOf(old??null)+1)%names.length]});
+});
+$('remove').onclick=()=>attempt(s=>photo()?patched(s,m=>m.remove(picked.target)):M.remove(s,picked.target));
+$('undo').onclick=()=>{const s=saved[tab];if(s.past.length){s.source=$('source').value=s.past.pop();draw()}};
+$('source').oninput=()=>{
+  clearTimeout(timer);
+  timer=setTimeout(()=>{const s=saved[tab];if(s.source!==$('source').value){s.past.push(s.source);s.source=$('source').value}draw()},350);
+};
+function open(i){
+  clearTimeout(timer);saved[tab].source=$('source').value||saved[tab].source;
+  tab=i;view=body=picked=null;host.replaceChildren();
+  $('source').value=saved[i].source;stage.classList.toggle('photo',!!photo());
+  $('version').disabled=!!photo();
+  // Some diagram types came with a later version of Mermaid.
+  const since=EXAMPLES[i].since??0,versions=[...$('version').options];
+  for(const o of versions)o.disabled=parseInt(o.value)<since;
+  if($('version').selectedOptions[0].disabled)$('version').value=versions[0].value;
+  $('kind').value=i;
+  draw(true);
+}
+$('version').onchange=()=>draw(true);
+for(const [i,e] of EXAMPLES.entries()){
+  let g=$('kind').lastElementChild;
+  if(g?.label!==e.group){g=document.createElement('optgroup');g.label=e.group;$('kind').append(g)}
+  g.append(new Option(e.title,i));
+}
+$('kind').onchange=()=>open(+$('kind').value);
+const again=()=>draw(true);
+new MutationObserver(again).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+matchMedia('(prefers-color-scheme:dark)').addEventListener('change',again);
+new ResizeObserver(()=>select(picked)).observe(stage);
+open(0);
+}
+</script>
+</body>
+</html>

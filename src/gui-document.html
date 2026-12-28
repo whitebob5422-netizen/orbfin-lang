@@ -1,0 +1,22 @@
+    <div id="guiCellRow" hidden>
+     <label for="guiColumn">列</label><select id="guiColumn" aria-label="編集する列"></select>
+     <button id="guiAddRow" title="この行の下に追加">行を追加</button>
+     <button id="guiRemoveRow" title="選択中の行を削除">行を削除</button>
+    </div>
+    <div id="guiParaRow" hidden>
+     <span id="guiParaTitle">段落</span>
+     <label><span id="guiWrapTitle">折返し幅</span><input id="guiWrap" type="number" inputmode="decimal" min="0" max="100000" step="any" placeholder="指定なし"></label>
+     <label id="guiLimitRow" title="行が増えると上下の余白を自動で狭めます">高さ上限<input id="guiHeightLimit" type="number" inputmode="decimal" min="0" max="100000" step="any" placeholder="指定なし"></label>
+     <label>行間<input id="guiLeading" type="number" inputmode="decimal" min="0.8" max="4" step="any" placeholder="1.35"></label>
+    </div>
+    <div id="guiTableRow" hidden>
+     <span>表位置</span>
+     <label>X<input id="guiTableX" aria-label="表の左端" type="number" step="any" min="-100000" max="100000"></label>
+     <label>Y<input id="guiTableY" aria-label="表の上端" type="number" step="any" min="-100000" max="100000"></label>
+     <button id="guiRemoveTable" title="表をすべて削除">表を削除</button>
+    </div>
+    <div id="guiRichRow" hidden>
+     <label title="部分的な文字色や太字の記法を有効にする"><input id="guiRich" type="checkbox">部分書式</label>
+     <input id="guiRangeColor" type="color" title="選択した文字に使う色" aria-label="部分書式の色" value="#5948d6">
+     <button id="guiPaintRange" title="ラベル欄で選択した文字に適用する">選択範囲に適用</button>
+    </div>

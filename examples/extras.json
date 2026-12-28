@@ -1,0 +1,65 @@
+[
+  {
+    "id": "factory-scope",
+    "title": "工場の中の検査設備",
+    "category": "関係と集合",
+    "tip": "rings は外側から内側へ所属を示します。「構造」で contains の関係を確認できます。",
+    "source": "figure structure \"工場、組立ライン、検査設備、カメラの包含関係\"\n\nfactory: rings {\n  site: layer \"工場\"\n  line: layer \"組立ライン\"\n  station: layer \"検査設備\"\n  unit: layer \"カメラ\"\n}",
+    "action": "工区を追加",
+    "variant": "figure structure \"工場、工区、組立ライン、検査設備、カメラの包含関係\"\n\nfactory: rings {\n  site: layer \"工場\"\n  zone: layer \"第１工区\"\n  line: layer \"組立ライン\"\n  station: layer \"検査設備\"\n  unit: layer \"カメラ\"\n}"
+  },
+  {
+    "id": "screening",
+    "title": "条件を絞って候補を選ぶ",
+    "category": "関係と集合",
+    "tip": "funnel は上から下に段を積みます。各段の幅は順序を表し、数値には比例しません。",
+    "source": "figure concept \"部品の調達先を三つの条件で絞り込む\"\n\nsuppliers: funnel {\n  pool: stage \"候補企業\"\n  quality: stage \"要求品質を満たす\"\n  volume: stage \"必要数を供給できる\"\n  due: stage \"納期に間に合う\"\n}",
+    "action": "条件を追加",
+    "variant": "figure concept \"部品の調達先を四つの条件で絞り込む\"\n\nsuppliers: funnel {\n  pool: stage \"候補企業\"\n  quality: stage \"要求品質を満たす\"\n  volume: stage \"必要数を供給できる\"\n  cost: stage \"予算内である\"\n  due: stage \"納期に間に合う\"\n}"
+  },
+  {
+    "id": "image-label",
+    "title": "写真の隅にラベルを重ねる",
+    "category": "写真と注釈",
+    "tip": "overlay の中で anchor を切り替えると、画像サイズを変えてもラベルが同じ隅に残ります。",
+    "source": "figure annotation \"撮影画像に対象設備の名称を表示\"\n\nframe: overlay {\n  photo: image src=\"camera\"\n    alt=\"金具で固定した工業用カメラ\"\n  tag: box \"検査機 A\" anchor=sw\n    fill=#123752 ink=white flat bold\n}\nrel tag labels photo",
+    "action": "右上に移す",
+    "variant": "figure annotation \"撮影画像に対象設備の名称を表示\"\n\nframe: overlay {\n  photo: image src=\"camera\"\n    alt=\"金具で固定した工業用カメラ\"\n  tag: box \"検査機 A\" anchor=ne\n    fill=#123752 ink=white flat bold\n}\nrel tag labels photo"
+  },
+  {
+    "id": "auto-flow",
+    "title": "比較図を続けて書く",
+    "category": "自動調整",
+    "tip": "親のブロックを指定せずに比較図を続けて書けます。長い文章に変えると、必要な幅と高さが変わります。",
+    "source": "figure comparison \"試作段階と量産段階の担当と検査方法を比べる\"\n\nphase: compare {\n  prototype: box \"試作\" color=navy solid bold\n  line: box \"量産\" color=mint solid bold\n}\nowner: compare {\n  engineer: box \"開発担当\" color=navy\n  operator: box \"製造担当\" color=mint\n}\ntest: compare {\n  samples: box \"抜き取り検査\" color=navy\n  every: box \"全数検査\" color=mint\n}",
+    "action": "説明を長くする",
+    "variant": "figure comparison \"試作段階と量産段階の担当と検査方法を比べる\"\n\nphase: compare {\n  prototype: box \"試作\" color=navy solid bold\n  line: box \"量産\" color=mint solid bold\n}\nowner: compare {\n  engineer: box \"開発担当\" color=navy\n  operator: box \"製造担当\" color=mint\n}\ntest: compare {\n  samples: box \"抜き取り検査\" color=navy\n  every: box \"カメラで全数を検査し、不良候補だけを担当者が再確認する\" color=mint\n}"
+  },
+  {
+    "id": "sum-skills",
+    "title": "製品開発に必要な力",
+    "category": "自動調整",
+    "tip": "行内に文字と図形を混ぜた例です。記号は文字のまま、説明が長い要素の幅だけが広がります。",
+    "source": "figure concept \"設計と検証の両方で製品の完成度を高める\"\n\nskills: row {\n  design: box \"設計\" color=blue bold\n  add: text \"＋\" bold\n  test: box \"検証\" color=mint bold\n  equal: text \"＝\" bold\n  outcome: box \"製品の完成度\" color=navy solid bold\n}",
+    "action": "役割を追加",
+    "variant": "figure concept \"設計、検証、改善で製品の完成度を高める\"\n\nskills: row {\n  design: box \"設計\" color=blue bold\n  add: text \"＋\" bold\n  test: box \"検証\" color=mint bold\n  more: text \"＋\" bold\n  refine: box \"改善\" color=amber bold\n  equal: text \"＝\" bold\n  outcome: box \"製品の完成度\" color=navy solid bold\n}"
+  },
+  {
+    "id": "team-pods",
+    "title": "二つの開発チームの構成",
+    "category": "組み合わせ",
+    "tip": "compare の中に radial を二つ置きます。一方にメンバーが増えても、もう一方と重ならないように配置します。",
+    "source": "figure comparison \"機構チームと制御チームの担当分野を比較\"\n\nteams: compare {\n  mech: radial {\n    first: circle \"機構\" color=blue solid bold\n    model: box \"設計\" color=blue\n    fit: box \"組付け\" color=blue\n    part: box \"部品調達\" color=blue\n  }\n  ctrl: radial {\n    second: circle \"制御\" color=mint solid bold\n    logic: box \"PLC\" color=mint\n    display: box \"操作画面\" color=mint\n    tune: box \"立ち上げ\" color=mint\n  }\n}",
+    "action": "右のチームを増員",
+    "variant": "figure comparison \"機構チームと制御チームの担当分野を比較\"\n\nteams: compare {\n  mech: radial {\n    first: circle \"機構\" color=blue solid bold\n    model: box \"設計\" color=blue\n    fit: box \"組付け\" color=blue\n    part: box \"部品調達\" color=blue\n  }\n  ctrl: radial {\n    second: circle \"制御\" color=mint solid bold\n    logic: box \"PLC\" color=mint\n    display: box \"操作画面\" color=mint\n    camera: box \"画像検査\" color=mint\n    tune: box \"立ち上げ\" color=mint\n  }\n}"
+  },
+  {
+    "id": "simple-to-slide",
+    "title": "同じ図をスライドに収める",
+    "category": "自動調整",
+    "tip": "図の定義はそのままに、先頭の slide だけを切り替えます。固定比率では外周に余白ができます。",
+    "source": "figure layout \"開発中の機能を利用者別に整理\"\n\nfeatures: stack {\n  label: text \"利用者別の機能\" bold\n  roles: grid cols=3 {\n    author: box \"作成者\" color=navy solid bold\n    user: box \"閲覧者\" color=mint solid bold\n    admin: box \"管理者\" color=blue solid bold\n    edit: box \"資料を編集\" color=navy\n    read: box \"図を拡大\" color=mint\n    manage: box \"権限を設定\" color=blue\n  }\n}",
+    "action": "16:9 に収める",
+    "variant": "figure layout \"開発中の機能を利用者別に整理\"\nslide 16:9 background=#EBF3FA\n\nfeatures: stack {\n  label: text \"利用者別の機能\" bold\n  roles: grid cols=3 {\n    author: box \"作成者\" color=navy solid bold\n    user: box \"閲覧者\" color=mint solid bold\n    admin: box \"管理者\" color=blue solid bold\n    edit: box \"資料を編集\" color=navy\n    read: box \"図を拡大\" color=mint\n    manage: box \"権限を設定\" color=blue\n  }\n}"
+  }
+]

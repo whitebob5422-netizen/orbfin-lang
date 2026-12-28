@@ -1,0 +1,40 @@
+name: test
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+  # Mermaid changes its SVG between releases. Look at the newest one weekly,
+  # Monday 09:00 in Japan. A failure means src/mermaid-scan.inc.js or src/mermaid-kinds.inc.js needs work.
+  schedule:
+    - cron: '0 0 * * 1'
+permissions:
+  contents: read
+jobs:
+  language:
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: {node-version: 22}
+      - run: npm test
+      - name: Committed build matches the source
+        run: git diff --exit-code --stat
+  browser:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: {node-version: 22}
+      - run: node build.cjs
+      - run: npm install --no-save playwright@1.63.0
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:browser
+        if: github.event_name != 'schedule'
+      - name: Mermaid versions known to work
+        run: npm run test:mermaid
+        if: github.event_name != 'schedule'
+      - name: Newest Mermaid
+        run: npm run test:mermaid -- latest
+        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'

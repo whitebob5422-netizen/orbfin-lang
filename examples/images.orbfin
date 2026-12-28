@@ -1,0 +1,135 @@
+figure structure "撮像から検査結果の確認まで"
+line: inspectionLine {
+  camera: box "撮像する" src="camera"
+    alt="レンズを取り付けた工業用カメラ" color=blue bold
+  pc: box "画像を判定する" color=navy solid bold
+  check: box "結果を確認する" src="parts"
+    alt="二つのリングを並べた検査画像" color=mint bold
+}
+
+---
+
+figure structure "検査PCで画像を処理して結果を2か所に送る"
+device: network {
+  cell: zone "撮像ユニット" color=blue {
+    cam: box "工業用カメラ" src="camera"
+      alt="レンズ付きの撮像機器" bold
+  }
+  pc: box "検査 PC" color=navy solid bold
+  output: zone "出力先" color=mint {
+    screen: box "検査画面" src="parts"
+      alt="リングの比較画面" color=mint bold
+    db: cylinder "判定履歴" color=mint
+  }
+}
+cam -> pc "画像"
+pc -> screen "表示" color=mint
+pc -> db "記録" color=mint
+
+---
+
+figure comparison "火星の地表を二つの視点で比較"
+mars: compare {
+  sky: box "上空から見た走行跡" src="aerial"
+    alt="火星の砂地に残る走行跡" color=amber
+  land: box "地上から見たヘリ" src="airfield"
+    alt="岩場の中央にある小型ヘリ" color=navy
+}
+
+---
+
+figure structure "外観検査の方法を変える"
+update: beforeAfter {
+  old: box "導入前　目視検査" color=navy bold
+  next: box "導入後　カメラ検査" src="camera"
+    alt="撮像ユニットの例" color=mint bold
+}
+
+---
+
+figure structure "検査PCを中心に機器と画像を配置"
+station: radial {
+  host: box "検査 PC" color=navy solid bold
+  plc: box "PLC" color=purple
+  cam: box "カメラ" src="camera" alt="撮像用カメラ"
+  light: box "照明" color=amber
+  screen: box "検査画面" src="parts" alt="金属リングの検査画像" color=mint
+}
+
+---
+
+figure concept "検査前後の確認事項を整理"
+setup: matrix xLabel="撮像前　　　　　撮像後" yLabel="画像　　　　機器" {
+  fix: cell "レンズの固定" src="camera"
+    alt="治具に固定したカメラ"
+  drift: cell "位置ずれを確認"
+  exposure: cell "明るさを設定"
+  result: cell "線傷を確認" src="parts"
+    alt="二つの金属リング"
+}
+
+---
+
+figure structure "検査の目的、対象、手段"
+levels: pyramid {
+  goal: tier "品質の保証"
+  target: tier "検査対象　リング" src="parts" alt="検査するリング"
+  hardware: tier "撮像手段　カメラ" src="camera" alt="工業用カメラ"
+}
+
+---
+
+figure structure "検査画像から再確認の対象を選ぶ"
+review: funnel {
+  all: stage "撮像した画像" src="parts" alt="金属リングの全体像"
+  list: stage "線傷の候補"
+  check: stage "要確認"
+}
+
+---
+
+figure structure "設備担当と品質担当が一緒に実施すること"
+teams: venn {
+  equipment: set "設備担当" src="camera" alt="カメラの取付状態"
+  quality: set "品質担当" src="parts" alt="検査対象のリング"
+  shared: intersection "検査条件の確認"
+}
+
+---
+
+figure structure "製造ラインに含まれる検査機器"
+site: rings {
+  production: layer "製造ライン"
+  station: layer "検査設備"
+  camera: layer "カメラ" src="camera" alt="レンズ付きのカメラ"
+}
+
+---
+
+figure annotation "金属リングの表面を見比べ、線傷が疑われる箇所を記録する"
+sheet: zone "外観検査　／　リングの端面" color=navy {
+  inspection: annotate {
+    rings: image src="parts" alt="金属リングが左右に並ぶ説明用の画像"
+    scratch: detail "右上の線傷を確認" region=ne
+  }
+  checks: compare {
+    normal: box "左　基準リング" color=mint bold
+    candidate: box "右　線傷の疑い" color=amber bold
+  }
+}
+rel candidate pointsTo scratch
+
+---
+
+figure slide "カメラ取付時の確認箇所"
+slide 16:9
+heading: text "撮像ユニットの取付を確認する" in=title bold
+body: row {
+  unit: image src="camera" alt="取付金具とレンズのあるカメラ"
+  checklist: zone "確認箇所" color=mint {
+    lens: box "レンズの固定" color=mint
+    jig: box "金具の向き" color=mint
+    wire: box "ケーブルの取り回し" color=mint
+  }
+}
+rel checklist labels unit
