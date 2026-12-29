@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Align** puts a figure at the left, center or right of the text, also in the preview. Without a choice it stays at the left. / 「揃え」で、図を本文の左、中央、右に置けます。プレビューでも同じ位置です。選ばなければ左に置きます。
+- A dragged shape, picture, note or number stays where the button is released, also outside the page. / 図形、画像、説明、番号を紙の外まで引いても、マウスを離した所に置かれるようにしました。
 ## 0.12.1
 
 - **Paste** in the right-click menu of the Orbfin editor now takes pictures and copied picture files, not only text. / Orbfin のエディタの右クリックの「貼り付け」で、コピーした画像と画像ファイルも入るようにしました。

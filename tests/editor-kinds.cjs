@@ -34,7 +34,7 @@ const run=async([k,n])=>{
       // The margins belong to the page, not to a part.
       if(expect&&!ed.hit()&&!name.startsWith('+余白'))problems.push(where+': nothing is selected');
     };
-    for(const [name,change] of flat(ed.adapter.adds(ed.model,base,ed))){await reset();await act('+'+name,change,true)}
+    for(const [name,change] of flat(ed.adapter.adds(ed.model,base,ed))){await reset();await act('+'+name,change,!name.startsWith('揃え'))}
     for(const key of keys){
       await reset(key);
       if(!ed.hit()){problems.push(s.id+' lost '+JSON.stringify(key));continue}

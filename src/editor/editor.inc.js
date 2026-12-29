@@ -173,6 +173,8 @@ class FigureEditor {
     this.svg.classList.toggle('orbfin-page',this.svg.querySelector(':scope > g[clip-path]')!==null);
     this.svg.removeAttribute('height');this.svg.setAttribute('width','100%');
     this.svg.style.maxWidth=v.width+'px';this.svg.style.height='auto';
+    // The same place in the text as in a preview.
+    this.svg.style.margin=alignMargin[this.svg.dataset.align??'left'];
   }
   read() {
     const {source}=this;this.lines=null;

@@ -649,7 +649,7 @@ function run(root=document,assets={}){
     const container=pre.ownerDocument.createElement('div');
     container.className='orbfin-figure';
     container.innerHTML=pages(pre.textContent).map(p=>render(p,assets)).join('');
-    for(const svg of container.children)svg.style.cssText='max-width:100%;height:auto;display:block';
+    for(const svg of container.children)svg.style.cssText='max-width:100%;height:auto;display:block'+({center:';margin:0 auto',right:';margin:0 0 0 auto'}[svg.dataset.align]??'');
     pre.replaceWith(container); results.push(container);
   }
   return results;

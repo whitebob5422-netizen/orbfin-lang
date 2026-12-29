@@ -194,6 +194,45 @@ async function check(browser,{version,file}) {
     const b=await box('b');await pull(b,by(b,200,170),'Alt');await onPage([15,400],'right and bottom');
     await click('b');await page.locator('.orbfin-plus').nth(1).click();await settle();await page.keyboard.press('Escape');await onPage([15,400],'added beside');
   });
+  await step('a drag ends where the button is released',['FIGURE-23'],async()=>{
+    // Far beyond a page that fits its content. The figure has room in the text.
+    const lands=async(target,dx,dy,what)=>{
+      const a=await box(target);await click(a);await pull(a,by(a,dx,dy),'Alt');
+      const b=await box(target);near(b.x,a.x+dx,3,what+' x');near(b.y,a.y+dy,3,what+' y');
+      assert.equal(await said(),'',what);
+    };
+    for(const align of ['',' align=center']){
+      const page='slide size=[200,100]'+align+'\n',shape=page+'a: box "A" at=[100,50] size=[120,60]\n';
+      await open('orbfin',shape);await lands('a',240,260,'box'+align);
+      await open('orbfin',page+'p: image src="camera" at=[100,50] size=[150,100] alt="x"');await lands('p',230,180,'picture'+align);
+      await open('orbfin',shape+'t: text "左揃え" at=[60,20] align=left');await lands('t',230,150,'text'+align);
+      await open('orbfin',shape+'n: note "説明" labels a offset=[0,20]');await lands('n',230,150,'note'+align);
+      const photo='slide size=[300,200]'+align+'\np: image src="camera" at=[150,100] size=[300,200] alt="x"\n';
+      await open('orbfin',photo+'b: badge "1" labels p at=[50%,50%]');await lands('b',230,170,'number'+align);
+      await open('orbfin',photo+'c: circle "C" ref=p at=[50%,50%] size=60');await lands('c',230,170,'on a picture'+align);
+    }
+    await open('orbfin','slide size=[200,100] align=right\na: box "A" at=[100,50] size=[120,60]');await lands('a',-260,150,'right');
+    // To the left there is no room, so the distance between the shapes counts.
+    await open('orbfin','slide size=[300,100]\na: box "A" at=[80,50] size=[120,60]\nb: box "B" at=[230,50] size=[100,60]');
+    const a=await box('a'),b=await box('b');await pull(b,by(a,-220,0),'Alt');
+    near((await box('b')).x-(await box('a')).x,-220,3,'to the left');await onPage([0,400],'to the left');assert.ok(b.x>a.x);
+  });
+  await step('left, center or right in the text',['FIGURE-22'],async()=>{
+    const sides=()=>page.evaluate(()=>{const s=ed.svg.getBoundingClientRect(),p=ed.stage.getBoundingClientRect();return [s.left-p.left,p.right-s.right]});
+    const align=async name=>{await page.evaluate(()=>ed.select(null));await page.mouse.move(...Object.values(await handle('.orbfin-stage')));await page.locator('.orbfin-bar').getByRole('button',{name:'揃え'}).click();await item(name)};
+    const shape='a: box "A" at=[200,150] size=[140,60]';
+    // Without a page of its own, the figure gets one.
+    for(const start of ['slide size=[400,300] // page\n'+shape,'figure annotation "x"\n'+shape]){
+      await open('orbfin',start);if(/slide/.test(start))await margin('中身に合わせる');
+      let [l,r]=await sides();near(l,0);assert.ok(r>300,'left at first');
+      await align('中央揃え');[l,r]=await sides();near(l,r,2);assert.ok(l>150);assert.match(await source(),/^slide .*align=center/m);
+      await align('右揃え');[l,r]=await sides();near(r,0);assert.ok(l>300);assert.match(await source(),/^slide .*align=right/m);
+      // A preview puts it in the same place.
+      assert.match(await page.evaluate(()=>OrbfinEditor.Orbfin.render(ed.source)),/<svg data-align="right"/);
+      await align('左揃え');assert.doesNotMatch(await source(),/align=/);if(/page/.test(start))assert.match(await source(),/\/\/ page$/m);
+      [l]=await sides();near(l,0);
+    }
+  });
   await step('straight lines and polygons',['FIGURE-12'],async()=>{
     await open('orbfin','slide size=[700,400]\na: box "A" at=[120,80] size=[120,60]');
     const o=await box('a');await page.mouse.click(o.x+250,o.y+150,{button:'right'});await item('直線');

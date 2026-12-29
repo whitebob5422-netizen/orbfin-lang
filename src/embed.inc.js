@@ -21,9 +21,10 @@ function assetNames(source,language='orbfin',engine=Orbfin) {
   for(const page of engine.pages(source))try{walk(engine.toJSON(page).nodes)}catch{}
   return [...found];
 }
+const alignMargin={left:'0 auto 0 0',center:'0 auto',right:'0 0 0 auto'};
 function figureHTML(source,assets={},engine=Orbfin) {
   return engine.pages(source).map(p=>engine.render(p,assets)).join('')
-    .replace(/<svg /g,'<svg style="max-width:100%;height:auto;display:block" ');
+    .replace(/<svg (?:data-align="(\w+)" )?(?=xmlns=)/g,(_,align)=>'<svg style="max-width:100%;height:auto;display:block'+(align?';margin:'+alignMargin[align]:'')+'" '+(align?'data-align="'+align+'" ':''));
 }
 const errorHTML=(message,source)=>'<strong>'+escapeHTML(message)+'</strong>\n'+escapeHTML(source.trimEnd());
 
