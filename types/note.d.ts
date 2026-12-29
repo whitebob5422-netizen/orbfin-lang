@@ -14,7 +14,7 @@ export interface NoteEditorOptions extends Pick<PictureOptions, 'resolve' | 'sav
   onOpenLink?: (href: string) => void;
   /** More entries at the end of the menu of the text. */
   menuItems?: (view: EditorView) => MenuItem[];
-  /** Default: navigator.clipboard. Used by the menu. */
+  /** Default: navigator.clipboard. Used by the menu and by the button of code blocks. */
   clipboard?: { readText(): Promise<string>; writeText(text: string): unknown };
   selection?: EditorSelection | { anchor: number; head?: number };
   /** More extensions for CodeMirror. */

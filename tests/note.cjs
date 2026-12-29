@@ -44,6 +44,17 @@ const root=path.join(__dirname,'..'),modules=noteModules();
     await open('語');await keys('Control+a','Control+b');await is('**語**');await keys('Control+b');await is('語');
     await open('');await page.keyboard.type('```js');await keys('Enter');await page.keyboard.type('1');await is('```js\n1\n```');
     await open('```\na\n```');await keys('Control+End','Enter');await is('```\na\n```\n','the end of a block opens no new one');
+    // A block of code shows its language, and the button copies only the code.
+    await open('前\n\n```py title="a"\nif a:\n    b = "`"\n\nc()\n```\n\n- 項目\n\n  ```js\n  if (a)\n    b();\n  ```\n\n> ```\n> 引用\n>\n> 2\n> ```\n\n```zzz\n```\n\n```\n閉じない');
+    assert.deepEqual(await page.locator('.note-code-name').allInnerTexts().then(a=>a.map(s=>s.replace('\u200b',''))),['Python','JavaScript','','zzz','']);
+    for(const [i,want] of ['if a:\n    b = "`"\n\nc()','if (a)\n  b();','引用\n\n2','','閉じない'].entries()){
+      await page.locator('.note-copy').nth(i).click();assert.equal((await page.evaluate(()=>board)).replace(/\n$/,''),want);
+    }
+    assert.equal(await page.locator('.note-copy').last().innerText(),'コピーしました');assert.equal(await page.locator('.note-code-name').count(),5,'the cursor stays outside');
+    await line('if a:').click();assert.match(await line('title="a"').innerText(),/^```py title="a"/);assert.equal(await page.locator('.note-copy').count(),5);
+    // Selected code looks selected.
+    await line('if a:').click();const spot=await line('if a:').boundingBox(),paper=()=>page.screenshot({clip:{x:spot.x+spot.width/2,y:spot.y+4,width:8,height:8}}),plainPaper=await paper();
+    await keys('Home','Shift+ArrowDown','Shift+ArrowDown');await page.waitForTimeout(100);assert.notDeepEqual(await paper(),plainPaper);
     // The source of a figure has colors too.
     await open('```orbfin\nphoto: image src="a.png" size=[10,20]\n```\n');await page.locator('.orbfin-editor').hover();await page.locator('.orbfin-bar').getByRole('button',{name:'記法'}).click();
     await page.locator('.tok-string',{hasText:'"a.png"'}).waitFor();assert.equal(await page.locator('.tok-property',{hasText:'src'}).count(),1);
@@ -68,6 +79,13 @@ const root=path.join(__dirname,'..'),modules=noteModules();
     await page.locator('.orbfin-stage svg').waitFor();assert.match(await text(),/^```mermaid\npie/);
     await open('![写真](a.png)\n\n後\n');await page.locator('.note-picture').hover();await page.locator('.note-annotate').click();
     await page.locator('.orbfin-stage image').first().waitFor({state:'attached'});assert.match(await text(),/^```orbfin\nfigure annotation "写真"\n[^`]+\n```\n\n後\n$/);
+    // Near the end of a note, the page stays where it is while the figure is drawn.
+    await open(Array.from({length:12},(_,i)=>'段落'+i).join('\n\n')+'\n\n![写真](a.png)\n\n後\n');await page.waitForFunction(()=>document.querySelector('.note-picture img')?.naturalWidth>1);
+    for(let i=0;i<3;i++){await page.waitForTimeout(200);await page.evaluate(()=>{note.view.scrollDOM.scrollTop+=document.querySelector('.note-picture').getBoundingClientRect().top-20})}
+    
+    const place=()=>page.evaluate(()=>[note.view.scrollDOM.scrollTop,(document.querySelector('.note-picture')??document.querySelector('.orbfin-block')).getBoundingClientRect().top].map(Math.round)),was=await place();assert.ok(was[0]>100);
+    await page.locator('.note-annotate').click();await page.locator('.orbfin-stage image').first().waitFor({state:'attached'});await page.waitForTimeout(300);
+    assert.deepEqual(await place(),was);assert.equal(await page.evaluate(()=>note.view.contentDOM.style.minHeight),'');
     await page.keyboard.press('Escape');await open('あ');await page.locator('.cm-line').click({button:'right'});await page.locator('.orbfin-menu').getByRole('menuitem',{name:'貼り付け'}).click();await page.waitForFunction(()=>/貼った\n文/.test(note.markdown));
 
     // Two sides change the text at random. Both must end with the same one.

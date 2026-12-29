@@ -179,7 +179,7 @@ Module._load=(name,...rest)=>name==='vscode'?vscode:load(name,...rest);
     await commands['orbfin.editFigure'](file.uri,0);await shows('Alone');
     settings.language='ja';configured.fire({affectsConfiguration:k=>'orbfin.language'.startsWith(k)});
     await page.goto('http://orbfin.test/panel');await shows('Alone');assert.match(await page.locator('#hint').textContent(),/^引くと移動/);
-    assert.equal(view.title,'図: a.orbfin');settings.language='auto';
+    assert.equal(view.title,'図: a.orbfin');assert.deepEqual(opened.splice(0),[['markdown.preview.refresh']]);settings.language='auto';
     await noteEditor(browser,folder);
     await preview(browser,extendMarkdownIt,folder);
     await blockEditor(browser,markdownCodeBlockEditors.apiV2,folder);
@@ -247,6 +247,15 @@ async function preview(browser,extend,folder) {
   assert.equal(await page.locator('.orbfin-mermaid image').count(),1);assert.equal(await page.locator('.orbfin-problems').count(),0);assert.equal(await page.evaluate(()=>window.mermaid),'theirs');
   // The preview is replaced on every edit. The drawing must be there before the next paint.
   assert.equal(await page.evaluate(html=>{document.querySelector('main').innerHTML=html;return Promise.resolve().then(()=>!!document.querySelector('.orbfin-mermaid svg'))},html(source)),true);
+  // Code: the name of its language, and a button that copies the code alone.
+  const block={type:'fence',info:'py',content:'a < 1\n',attrs:[],attrSet(k,v){this.attrs.push([k,v])}};md.renderer.rules.fence([block],0,{},env);
+  assert.deepEqual(block.attrs,[['data-orbfin-code','Python'],['data-orbfin-words','["Copy","Copied","Copy code"]']]);
+  await page.evaluate(attrs=>{
+    Object.defineProperty(navigator,'clipboard',{value:{writeText:async t=>{window.board=t}}});
+    const pre=document.createElement('pre'),code=document.createElement('code');for(const [k,v] of attrs)code.setAttribute(k,v);code.textContent='a < 1\n';pre.append(code);document.querySelector('main').append(pre);
+  },block.attrs);
+  const head=page.locator('.orbfin-code-head');await head.waitFor();assert.match(await head.innerText(),/^Python\s*Copy$/);
+  await head.locator('button').click();assert.equal(await page.evaluate(()=>board),'a < 1\n');assert.equal(await head.locator('button').innerText(),'Copied');
   assert.deepEqual(problems,[]);await page.close();
 }
 // VS Code's own Markdown Editor: the page of one block in a frame, with the

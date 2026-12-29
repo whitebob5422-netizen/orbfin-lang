@@ -44,6 +44,31 @@ function update() {
     work=work.then(()=>draw(holder,source,key,dark)).catch(e=>console.error(e)).then(()=>{if(holder.waiting===key)holder.waiting=null});
   }
 }
+// ---- Blocks of code ----
+async function copy(text) {
+  try{await navigator.clipboard.writeText(text)}
+  catch{
+    const area=document.createElement('textarea');area.value=text;area.style.cssText='position:fixed;opacity:0';
+    document.body.append(area);area.select();document.execCommand('copy');area.remove();
+  }
+}
+function label() {
+  for(const code of document.querySelectorAll('pre>code[data-orbfin-code]')){
+    const block=code.parentElement,name=code.dataset.orbfinCode;
+    let head=block.querySelector(':scope>.orbfin-code-head');
+    if(head&&head.of===name+code.dataset.orbfinWords)continue;
+    const [text,done,title]=JSON.parse(code.dataset.orbfinWords),button=document.createElement('button');
+    head?.remove();head=document.createElement('div');head.className='orbfin-code-head';head.of=name+code.dataset.orbfinWords;
+    head.append(name,button);button.type='button';button.textContent=text;button.title=title;button.setAttribute('aria-label',title);
+    button.onclick=async e=>{
+      e.preventDefault();e.stopPropagation();await copy(code.textContent);
+      button.textContent=done;setTimeout(()=>{button.textContent=text},2000);
+    };
+    block.classList.add('orbfin-code');block.prepend(head);
+  }
+}
+new MutationObserver(label).observe(document.documentElement,{childList:true,subtree:true,attributes:true,attributeFilter:['data-orbfin-code','data-orbfin-words']});
+label();
 new MutationObserver(update).observe(document.documentElement,{childList:true,subtree:true,attributes:true,attributeFilter:['class','data-vscode-context']});
 update();
 })();

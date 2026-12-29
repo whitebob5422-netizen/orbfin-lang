@@ -17,7 +17,7 @@
 .cm-line.note-h{font-weight:600;line-height:1.35;padding-top:.7em;padding-bottom:.15em}
 .note-h1{font-size:1.85em}.note-h2{font-size:1.5em}.note-h3{font-size:1.25em}.note-h4{font-size:1.1em}.note-h6{color:var(--note-muted)}
 .note-em{font-style:italic}.note-strong{font-weight:700}.note-strike,s{text-decoration:line-through}
-.note-code,.note-table code{padding:1px 4px;border-radius:4px;background:var(--note-code);font-family:var(--note-mono);font-size:.9em;color:inherit}
+.note-code,.note-table code{padding:1px 4px;border-radius:4px;background:color-mix(in srgb,currentColor 10%,transparent);font-family:var(--note-mono);font-size:.9em;color:inherit}
 .note-mark{color:var(--note-muted);font-weight:400;opacity:.8}
 .note-html,.cm-line.note-front{color:var(--note-muted);font-family:var(--note-mono);font-size:.9em}
 .note-link,.note-link-raw{color:var(--note-link)}
@@ -33,8 +33,13 @@
 .note-check{width:1.1em;height:1.1em;margin:0 .6em 0 0;vertical-align:-.15em;accent-color:var(--note-accent);cursor:pointer}
 .note-done{color:var(--note-muted);text-decoration:line-through}
 
-.cm-line.note-block{padding:0 14px;background:var(--note-code);font-family:var(--note-mono);font-size:.93em;line-height:1.6}
+.cm-line.note-block{position:relative;padding:0 14px;font-family:var(--note-mono);font-size:.93em;line-height:1.6}
+/* CodeMirror paints the selection at -1. The paper of the code goes below it. */
+.cm-line.note-block::before{content:"";position:absolute;z-index:-2;inset:0;background:var(--note-code);border-radius:inherit}
 .cm-line.note-first{padding-top:8px;border-radius:6px 6px 0 0}.cm-line.note-last{padding-bottom:8px;border-radius:0 0 6px 6px}.cm-line.note-first.note-last{border-radius:6px}
+.note-code-name{color:var(--note-muted);font-family:var(--note-font);font-size:.92em}
+.note-copy{position:absolute;right:8px;top:6px;padding:1px 10px;border:1px solid var(--note-line);border-radius:4px;background:var(--note-paper);color:var(--note-text);font:12px/1.6 var(--note-font);cursor:pointer}
+.note-copy:hover{background:var(--note-soft)}
 .tok-keyword{color:#8a3fc0}.tok-string{color:#a5432d}.tok-number{color:#0a7a55}.tok-comment{color:#5c7a4a}.tok-function{color:#7a5b10}.tok-type{color:#1d6f8c}.tok-property{color:#20579c}
 .dark,[data-theme=dark],.theme-dark,.vscode-dark,.vscode-high-contrast:not(.vscode-high-contrast-light){& .tok-keyword{color:#c792ea}& .tok-string{color:#e0a184}& .tok-number{color:#a5d6a7}& .tok-comment{color:#8ba67a}& .tok-function{color:#e2d08c}& .tok-type{color:#6fc3d8}& .tok-property{color:#93c4f5}}
 

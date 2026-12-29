@@ -34,13 +34,16 @@ async function annotate(v,at) {
   const line=v.state.doc.lineAt(found.from),alone=!v.state.sliceDoc(line.from,found.from).trim()&&!v.state.sliceDoc(found.to,line.to).trim(),figure={language:'orbfin',source:pictureFigure(found.name,asset,found.alt||undefined)};
   // The figure takes the place of a picture that has the line to itself.
   const text=v.state.doc.toString(),{start,...change}=insertChange(alone?text.slice(0,line.from)+text.slice(line.to):text,alone?line.from:line.to,figure);
+  // The figure is empty until it is drawn. Without this, a note near its end
+  // becomes too short for the place it is scrolled to, and the page slides.
+  const {style}=v.contentDOM;style.minHeight=v.contentDOM.offsetHeight+'px';
   v.dispatch(...(alone?[{changes:{from:line.from,to:line.to}}]:[]),{changes:change,sequential:true,annotations:commands.isolateHistory.of('full'),userEvent:'input.figure'});
   v.dispatch({selection:{anchor:Math.min(v.state.doc.length,start+change.insert.trim().length+1)}});
-  select(v,start);
+  select(v,start,()=>{style.minHeight=''});
 }
-function select(v,start,left=20) {
+function select(v,start,done,left=20) {
   const editor=figuresIn(v).find(f=>f.start===start)?.editor;
-  if(editor)editor.ready.then(()=>editor.focus());else if(left)setTimeout(select,50,v,start,left-1);
+  if(editor)editor.ready.then(()=>editor.focus()).finally(()=>done?.());else if(left)setTimeout(select,50,v,start,done,left-1);else done?.();
 }
 /** The picture at an offset, or the first one of its line. */
 function pictureAt(s,at) {
@@ -184,7 +187,7 @@ export function createNoteEditor(parent,options={}) {
   const doc=parent.ownerDocument,locale=/^ja\b/i.test(options.locale??doc.documentElement.lang)?'ja':'en';
   setWords(locale);
   const own={...options,locale},{mermaid,resolve,saveImage,onMessage,theme}=options,shared={mermaid,resolve,saveImage,onMessage,theme,locale};
-  const host={url:name=>options.imageURL?.(name)??name,canAnnotate:name=>canAnnotate(options,name),annotate};
+  const host={copy:text=>(options.clipboard??navigator.clipboard).writeText(text),url:name=>options.imageURL?.(name)??name,canAnnotate:name=>canAnnotate(options,name),annotate};
   const cm=new EditorView({parent,state:state.EditorState.create({doc:options.markdown??'',selection:options.selection,extensions:[
     settings.of(own),
     state.Prec.high(keymap.of([

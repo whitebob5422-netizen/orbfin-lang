@@ -35,5 +35,8 @@
   "This note has no figure yet.": "このノートには、まだ図がありません。",
   "Empty figure": "空の図",
   "Line {0}": "{0}行目",
-  "Edit a figure": "図を編集"
+  "Edit a figure": "図を編集",
+  "Copy": "コピー",
+  "Copied": "コピーしました",
+  "Copy code": "コードをコピー"
 }

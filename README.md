@@ -1,4 +1,4 @@
-# Orbfin 0.11.1
+# Orbfin 0.12.0
 
 Orbfin is a small text language for diagrams and annotated photographs. The same notation adds notes, numbers, frames and icons to every type of Mermaid diagram, as comment lines that every other Mermaid viewer skips. It embeds in any Markdown application with one call and has no runtime dependencies. MIT licensed. [English quickstart](docs/Quickstart.en.md)
 
