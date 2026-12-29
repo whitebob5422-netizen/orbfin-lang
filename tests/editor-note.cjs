@@ -73,6 +73,14 @@ const note='# 手順\n\n最初の段落。\n\n```mermaid\nflowchart LR\n  a[撮�
     await page.evaluate(()=>{const s=cm.state.doc.toString();cm.dispatch({selection:{anchor:s.lastIndexOf('```')+4}});cm.focus()});
     await page.keyboard.press('Backspace');await page.waitForTimeout(60);assert.match(await text(),/flowchart/);
     await page.keyboard.press('Backspace');await page.waitForFunction(()=>!/flowchart/.test(cm.state.doc.toString()));
+    // An empty block offers every kind, takes the figure in place and undoes it.
+    const blank='前。\n\n```mermaid\n\n```\n\n後。\n';
+    await page.evaluate(s=>cm.dispatch({changes:{from:0,to:cm.state.doc.length,insert:s}}),blank);
+    await page.locator('.orbfin-offer').getByRole('button',{name:'状態遷移図'}).click();
+    await page.waitForFunction(()=>/^前。\n\n```mermaid\nstateDiagram[^`]+```\n\n後。\n$/.test(cm.state.doc.toString()));await wait('.orbfin-offer',0);
+    await page.locator('.orbfin-editor').press('Control+z');await wait('.orbfin-offer',1);assert.equal(await text(),blank);
+    await page.locator('.orbfin-offer h3').click({button:'right'});await pick('図形とポンチ絵','力の図');
+    await page.waitForFunction(()=>/^前。\n\n```orbfin\n[^`]+```\n\n後。\n$/.test(cm.state.doc.toString()));await wait('.orbfin-stage>svg',1);
     await page.evaluate(()=>cm.destroy());
 
     // One extension serves two notes, and the host can take it away again.
@@ -102,6 +110,10 @@ const note='# 手順\n\n最初の段落。\n\n```mermaid\nflowchart LR\n  a[撮�
     assert.equal(out.count,1);assert.equal(out.last,note.replace('検査]\n','検査]\n%% orbfin n1: note "メモ" labels a\n'));assert.equal(out.text,out.last);
     await page.locator('.orbfin-editor').hover();await page.getByRole('button',{name:'図を削除'}).click();
     assert.equal(await page.evaluate(()=>view.markdown),'# 手順\n\n最初の段落。\n\n次の段落。\n');
+    // The same in a rendered page.
+    await page.evaluate(async()=>{const main=document.querySelector('main');main.innerHTML='<pre class="mermaid"></pre>';window.view=await OrbfinEditor.editNote(main,{markdown:'```mermaid\n```\n',mermaid})});
+    await page.locator('.orbfin-offer').getByRole('button',{name:'力の図'}).click();await wait('.orbfin-stage>svg',1);
+    assert.match(await page.evaluate(()=>view.markdown),/^```orbfin\n[^`]+\n```\n$/);
     assert.deepEqual(errors,[]);
     console.log('Notes passed: insertion with previews, pictures in the host\'s store, own menu items, shared history, typing around figures, source in place, deletion and rendered pages.');
   }catch(e){console.error(errors);const p=browser.contexts()[0]?.pages()[0];if(p){await p.screenshot({path:'/tmp/note-failed.png'});console.error(await p.evaluate(()=>[window.cm?.state.doc.toString(),window.said]))}throw e}

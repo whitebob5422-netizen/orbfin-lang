@@ -2,7 +2,7 @@
 'use strict';
 const path=require('node:path');
 const vscode=require('vscode');
-const {findFigures}=require('../lib/dist/orbfin-editor.cjs');
+const {findFigures,insertChange}=require('../lib/dist/orbfin-editor.cjs');
 const {loadAssets}=require('../lib/node/assets.cjs');
 
 const isNote=document=>/^(markdown|orbfin)$/.test(document.languageId)&&/^(file|untitled)$/.test(document.uri.scheme);
@@ -56,4 +56,13 @@ async function replace(document,{from,to,insert}) {
   edit.replace(document.uri,new vscode.Range(document.positionAt(from+a),document.positionAt(to-b)),insert.slice(a,insert.length-b));
   return vscode.workspace.applyEdit(edit);
 }
-module.exports={isNote,figures,folderOf,readPicture,storePicture,savePicture,replace};
+// Put a new figure at an offset, or into the empty block there. Returns its start.
+async function insertAt(document,offset,figure) {
+  const text=document.getText(),change=insertChange(text,offset,figure);
+  // VS Code has no position between the two characters of a Windows line end.
+  const inside=at=>text[at-1]==='\r'&&text[at]==='\n';
+  if(inside(change.to))change.to--;
+  if(inside(change.from)){change.from--;if(change.start>change.from)change.start--}
+  return await replace(document,change)?change.start:null;
+}
+module.exports={insertAt,isNote,figures,folderOf,readPicture,storePicture,savePicture,replace};

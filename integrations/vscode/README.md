@@ -20,7 +20,9 @@ Edit Mermaid diagrams with the mouse, annotate screenshots and draw sketches ins
 
 ![A photograph with notes that point at two of its details](https://raw.githubusercontent.com/whitebob5422-netizen/orbfin-lang/main/integrations/vscode/media/picture.jpg)
 
-**Insert figures.** Right-click in a Markdown file and choose **Figures (Orbfin)**. There are more than 30 kinds, from sequence diagrams to floor plans and sketches of machines.
+**Insert figures.** Right-click in a Markdown file and choose a kind under **Figures (Orbfin)**. There are more than 30, from sequence diagrams to floor plans and sketches of machines. Or press **Edit with the mouse** above an empty `mermaid` block: the panel offers every kind, and the one you choose is ready to edit.
+
+![An empty block and the kinds of figures to choose from](https://raw.githubusercontent.com/whitebob5422-netizen/orbfin-lang/main/integrations/vscode/media/insert.jpg)
 
 **Preview.** The built-in Markdown preview shows the figures and annotations. Right-click a figure there to edit it.
 

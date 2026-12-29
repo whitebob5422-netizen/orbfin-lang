@@ -58,6 +58,16 @@ Module._load=(name,...rest)=>name==='vscode'?vscode:load(name,...rest);
   const words=['extension.cjs','src/panel.cjs'].flatMap(f=>[...read(f).matchAll(/\bt\('((?:[^'\\]|\\.)*)'/g)].map(m=>m[1]));
   assert.deepEqual(Object.keys(JSON.parse(read('l10n/bundle.l10n.ja.json'))).sort(),[...new Set(words)].sort());
 
+  // Every figure has a place in the tree of the menu, and stays out of the palette.
+  const {samples}=require('../dist/orbfin-editor.cjs'),kinds=samples.filter(s=>s.id!=='zenuml'),{menus,submenus}=pack.contributes;
+  for(const s of kinds){
+    assert.ok(menus['orbfin.menu.'+s.group].some(m=>m.command==='orbfin.insert.'+s.id),s.id);
+    assert.ok(menus.commandPalette.some(m=>m.command==='orbfin.insert.'+s.id&&m.when==='false'),s.id);
+    for(const [f,l] of [['package.nls.json','en'],['package.nls.ja.json','ja']])assert.equal(JSON.parse(read(f))['insert.'+s.id],s.title[l]);
+  }
+  assert.equal(submenus.slice(1).flatMap(m=>menus[m.id]).length,kinds.length);
+  assert.equal(submenus.slice(1).every(m=>menus['orbfin.menu'].some(i=>i.submenu===m.id)),true);
+
   const folder=fs.mkdtempSync(path.join(os.tmpdir(),'orbfin-'));
   fs.mkdirSync(path.join(folder,'pics'));fs.copyFileSync(path.join(dir,'sample/camera.jpg'),path.join(folder,'pics/my cam.jpg'));
   const start='# Note\r\n\r\n```mermaid\r\nflowchart LR\r\n  a[One] --> b[Two]\r\n```\r\n\r\n![Camera](pics/my%20cam.jpg)\r\n\r\n```js\r\n![no](a.png)\r\n```\r\n';
@@ -114,11 +124,42 @@ Module._load=(name,...rest)=>name==='vscode'?vscode:load(name,...rest);
     const whole=note.text,cut=whole.lastIndexOf('```mermaid');
     note.edit(cut,whole.length,'');await page.locator('#hint',{hasText:'no longer'}).waitFor();
     note.edit(cut,cut,whole.slice(cut));await shows('Scratch');
+    // An empty block offers every kind, and the chosen one can be edited at once.
+    const offer=page.locator('.orbfin-offer'),kind=name=>offer.locator('button',{hasText:name}).first();
+    for(const [eol,gap] of [['\n',''],['\n','\n\n'],['\r\n','\r\n\r\n']]){
+      const text=['# Empty','','```mermaid',gap+'```','','End',''].join(eol),empty=new Document(Uri.file(path.join(folder,'empty'+documents.length+'.md')),text);
+      const waits=async(test,what)=>{for(let i=0;i<100;i++){if(test())return;await page.waitForTimeout(50)}assert.fail(what+'\n'+JSON.stringify(empty.text))};
+      await commands['orbfin.editFigure'](empty.uri,text.indexOf('```'));await offer.waitFor();
+      assert.equal(await page.locator('.orbfin-trouble').isVisible(),false);
+      assert.equal(await offer.locator('section button').count(),kinds.length+1,'every kind, and a picture');
+      await kind('Flowchart').click();await waits(()=>/^# Empty\r?\n\r?\n```mermaid\r?\nflowchart [^`]+[^`\s]\r?\n```\r?\n\r?\nEnd\r?\n$/.test(empty.text),'the figure did not arrive');
+      if(eol==='\r\n')assert.doesNotMatch(empty.text,/[^\r]\n/);
+      await page.locator('.orbfin-stage .node').first().waitFor();await drag();await waits(()=>/%% orbfin \S+ move=/.test(empty.text),'no drag');
+      await page.keyboard.press('Control+z');await waits(()=>!/move=/.test(empty.text),'no undo');
+      await page.keyboard.press('Control+z');await offer.waitFor();await waits(()=>/```mermaid\r?\n\s*```\r?\n\r?\nEnd/.test(empty.text),'no undo to the empty block');
+      // Right-click works as well. An Orbfin figure renames the block.
+      await offer.locator('h3').click({button:'right'});await page.locator('.orbfin-menu button',{hasText:'Shapes and sketches'}).click();
+      await page.locator('.orbfin-menu button',{hasText:'Forces'}).click();await waits(()=>/^# Empty\r?\n\r?\n```orbfin\r?\n[^`]+```\r?\n\r?\nEnd\r?\n$/.test(empty.text),'the sketch did not arrive');
+      await page.locator('.orbfin-stage [data-node]').first().waitFor();
+      await page.keyboard.press('Control+z');await offer.waitFor();await waits(()=>/```mermaid\r?\n\s*```/.test(empty.text),'no undo to Mermaid');
+      await page.locator('.orbfin-editor').press('Control+Shift+z');await waits(()=>/```orbfin/.test(empty.text),'no redo');
+      // Another figure goes below this one, and the panel moves on to it.
+      await page.locator('.orbfin-stage [data-node]').first().waitFor();await page.locator('.orbfin-editor').click({button:'right',position:{x:4,y:500}});
+      await page.locator('.orbfin-menu button',{hasText:'Insert another figure below'}).click();await page.locator('.orbfin-menu button',{hasText:'Numbers'}).click();
+      await page.locator('.orbfin-menu button',{hasText:'Pie chart'}).click();await shows('Scratch');assert.match(empty.text,/```orbfin[^`]+```\r?\n\r?\n```mermaid\r?\npie[^`]+```\r?\n\r?\nEnd/);
+      // The menu of the text fills an empty block at the cursor.
+      empty.edit(0,empty.text.length,text);editor={document:empty,selection:{active:empty.positionAt(text.indexOf('```mermaid')+4)}};
+      await commands['orbfin.insert.mindmap']();await page.locator('.orbfin-stage .mindmap-node, .orbfin-stage .node').first().waitFor();
+      assert.match(empty.text,/^# Empty\r?\n\r?\n```mermaid\r?\nmindmap[^`]+```\r?\n\r?\nEnd\r?\n$/);
+    }
     // The figure of an .orbfin file is the whole file.
     const file=new Document(Uri.file(path.join(folder,'a.orbfin')),'a: box "Alone" at=[100,100]\n','orbfin');
     await commands['orbfin.editFigure'](file.uri,0);await shows('Alone');
     assert.equal(await page.locator('.orbfin-bar button[title="Delete figure"]').count(),0);
+    const bare=new Document(Uri.file(path.join(folder,'b.orbfin')),'','orbfin');
+    await commands['orbfin.editFigure'](bare.uri,0);await offer.waitFor();assert.equal(await kind('Flowchart').count(),0);
+    await kind('Forces').click();for(let i=0;i<100&&!bare.text;i++)await page.waitForTimeout(50);assert.doesNotMatch(bare.text,/```/);assert.ok(bare.text);
     assert.deepEqual(problems,[]);
   }finally{await browser.close();fs.rmSync(folder,{recursive:true,force:true})}
-  console.log('VS Code extension passed: links, panel, undo, pictures, insertion, Windows line ends and '+words.length+' phrases.');
+  console.log('VS Code extension passed: links, panel, undo, pictures, insertion, empty blocks, Windows line ends and '+words.length+' phrases.');
 })().catch(e=>{console.error(e);process.exitCode=1});

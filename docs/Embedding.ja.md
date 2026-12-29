@@ -91,6 +91,8 @@ new view.EditorView({ parent, doc: ノート, extensions: [commands.history(), f
 | `sourceInNote: false` | 「記法」のボタンで、原稿を本文ではなく図の下に出す |
 | `showSource(state)` | `true` を返す間、図にせず原稿のまま見せる |
 
+中身が空のコードブロックは、図の種類を選ぶ画面になります。選んだ図はそのブロックに入り、すぐにマウスで編集できます。
+
 `resolve`、`saveImage`、`pickImage`、`onAsset`、`onDraw` の最後の引数には、図のある `view` が入ります。1つの拡張を複数のノートで使うときに、どのノートの画像かを見分けられます。
 
 `figuresIn(view)` は、ノートの中の図と編集画面の一覧を返します。`EditorState.readOnly` か `EditorView.editable` で編集を止めると、図の編集も止まります。
@@ -192,7 +194,7 @@ npm run build
 cd integrations/vscode
 npm install
 npm run package
-code --install-extension orbfin-0.10.0.vsix
+code --install-extension orbfin-0.10.1.vsix
 ```
 
 配布サイト(Visual Studio Marketplace)に出すときは、`integrations/vscode/package.json` の `version` を本体にそろえて `CHANGELOG.md` に変更点を書き、main に入れてから GitHub Actions の `vscode` を手動で実行します。最初に一度だけ、配布サイトの発行者 `orbfin` のページにある Trusted Publishing に、このリポジトリと `vscode.yml` を登録します。

@@ -1,8 +1,8 @@
-globalThis.OrbfinEditor=/* Orbfin 0.10.0 | MIT License */
+globalThis.OrbfinEditor=/* Orbfin 0.10.1 | MIT License */
 (()=>{
 'use strict';
 
-const Orbfin=/* Orbfin 0.10.0 | MIT License */
+const Orbfin=/* Orbfin 0.10.1 | MIT License */
 (()=>{
 'use strict';
 // Keep automatic breaks out of authored text. Layout and rendering share
@@ -3229,12 +3229,12 @@ const format=s=>{
   return printTree(toJSON(s));
 };
 const expand=(s,a={})=>Core.serialize(lower(s,a).flat);
-return Object.freeze({version:'0.10.0',packages,use,render,parse,describe,readDeck,pages,expand,format,toJSON,run,
+return Object.freeze({version:'0.10.1',packages,use,render,parse,describe,readDeck,pages,expand,format,toJSON,run,
   types:Object.freeze([...Core.types,'code','note','badge','frame','tr','head',...blocks]),assetOK:Core.assetOK});
 }
 return createEngine({registry:new Map(),packages:Object.freeze([])});
 
-})().use(/* Orbfin 0.10.0 | MIT License */
+})().use(/* Orbfin 0.10.1 | MIT License */
 (()=>{
 'use strict';
 // Standard concepts use the same public registration contract as third-party
@@ -3592,10 +3592,10 @@ for(const def of Object.values(definitions)){
   if(def.options)Object.freeze(def.options);
   Object.freeze(def);
 }
-return Object.freeze({api:1,name:'standard',version:'0.10.0',concepts:Object.freeze(definitions)});
+return Object.freeze({api:1,name:'standard',version:'0.10.1',concepts:Object.freeze(definitions)});
 
 })());
-const OrbfinMermaid=/* Orbfin 0.10.0 | MIT License */
+const OrbfinMermaid=/* Orbfin 0.10.1 | MIT License */
 (()=>{
 'use strict';
 // Light fill, contour / solid fill, text.
@@ -5190,7 +5190,7 @@ async function render(mermaid,container,source,options={}) {
   bindFunctions?.(container);
   return apply(el,source,options);
 }
-return Object.freeze({version:'0.10.0',kinds:Object.freeze(Object.keys(diagramKinds)),parse,describe,strip,add,setPart,setItem,remove,rename,apply,render});
+return Object.freeze({version:'0.10.1',kinds:Object.freeze(Object.keys(diagramKinds)),parse,describe,strip,add,setPart,setItem,remove,rename,apply,render});
 
 })();
 // Line icons on a 24 x 24 grid. Hosts can add their own or replace these.
@@ -5357,17 +5357,17 @@ const words={ja:{
   'Add below':'下に追加','Add beside':'隣に追加','Add inside':'中に追加','Add next':'つなげて追加','Added a participant first.':'先に参加者を足しました。',
   'Also removed {n} attached annotations.':'付いていた注釈{n}件も消しました。','Also removed {n} connectors.':'つながる線{n}本も消しました。','Also removed {n} messages and notes.':'やり取りとメモ{n}件も消しました。','Also removed {n} relations.':'関係{n}本も消しました。',
   'An annotation cannot point at itself.':'注釈の相手を、その注釈自身にはできません。','Annotate here':'ここに注釈',Annotate:'注釈','Annotated picture…':'自分の画像に注釈を付ける…','Annotated picture':'画像の注釈',Annotation:'注釈','Automatic layout':'自動配置に戻す',
-  Back:'戻る',Box:'箱','Change target':'相手を変える','Changed the target.':'注釈の相手を変えました。',Class:'クラス',Cloud:'雲',Color:'色',Column:'列を追加','Connected.':'つなぎました。','Copied.':'コピーしました。','Copy source':'記法をコピー','Could not copy.':'コピーできませんでした。',
-  Dashed:'点線','Delete figure':'図を削除',Delete:'削除',Detail:'拡大する所',Down:'下へ',Duplicate:'複製',Extend:'枝を伸ばす',Figure:'図形','Fit to content':'中身に合わせる',Group:'囲み',Icon:'アイコン','Insert between':'間に追加','Insert figure':'図を挿入',Item:'項目',
+  Back:'戻る',Box:'箱','Change target':'相手を変える','Changed the target.':'注釈の相手を変えました。',Class:'クラス',Cloud:'雲',Color:'色',Column:'列を追加','Connected.':'つなぎました。','Choose a kind of figure':'図の種類を選んでください','Copied.':'コピーしました。','Copy source':'記法をコピー','Could not copy.':'コピーできませんでした。',
+  Dashed:'点線','Delete figure':'図を削除',Delete:'削除',Detail:'拡大する所',Down:'下へ',Duplicate:'複製',Extend:'枝を伸ばす',Figure:'図形','Fit to content':'中身に合わせる',Group:'囲み',Icon:'アイコン','Insert between':'間に追加','Insert figure':'図を挿入','Insert another figure below':'下に別の図を挿入','It goes into this block, ready to edit with the mouse. You can also right-click here.':'選んだ図がここに入り、そのままマウスで編集できます。右クリックでも選べます。',Item:'項目',
   'Kind of shape':'形',Kind:'種別',Left:'左へ','Line {n}: ':'{n}行目: ',Line:'線',Look:'姿',Margin:'余白',Memo:'メモ','Mermaid diagram':'Mermaid の図',
   'Mermaid may not allow this name in this kind of diagram. Try letters and digits.':'この種類の図では、Mermaid の決まりで日本語の名前を使えないことがあります。英数字でお試しください。','Mermaid or Orbfin could not draw that, so nothing was changed.':'図として描けなくなるので、変えませんでした。',
-  Message:'やり取り','New branch':'新しい枝','New card':'新しいカード','New cause':'新しい要因','New class':'新しいクラス','New commit':'新しい記録','New event':'新しい出来事','New field':'新しい欄','New file':'新しいファイル','New group':'新しい囲み','New item':'新しい項目','New message':'新しいやり取り','New month':'新しい月','New part':'新しい部品','New participant':'新しい参加者','New series':'新しい案','New set':'新しい集まり','New state':'新しい状態','New step':'新しい手順','New system':'新しいシステム','New table':'新しい表','New task':'新しい作業','New use case':'新しい用途',
+  Message:'やり取り','New branch':'新しい枝','New card':'新しいカード','New cause':'新しい要因','New class':'新しいクラス','New commit':'新しい記録','New event':'新しい出来事','New figure':'新しい図','New field':'新しい欄','New file':'新しいファイル','New group':'新しい囲み','New item':'新しい項目','New message':'新しいやり取り','New month':'新しい月','New part':'新しい部品','New participant':'新しい参加者','New series':'新しい案','New set':'新しい集まり','New state':'新しい状態','New step':'新しい手順','New system':'新しいシステム','New table':'新しい表','New task':'新しい作業','New use case':'新しい用途',
   'No part {n} in this figure.':'相手「{n}」が、この図の中に見つかりません。',None:'なし',Order:'重なり',Ordinary:'ふつう','Original color':'元の色',Outline:'枠の形',Part:'部品',Participant:'参加者',Period:'時期',Person:'人',Picture:'画像','Picture…':'画像…',
   'Positions carry meaning in this kind of diagram, so parts stay in place. Annotations and pictures can move.':'この種類の図は、位置が順番や値を表すため動かせません。注釈と画像は動かせます。','Press a part. Esc cancels.':'部品の上を押してください。Esc でやめます。','Press the part or line to annotate. Esc cancels.':'注釈を付けたい部品か線を押してください。Esc でやめます。',
   'Press to add. Pull to a part to connect.':'押すと追加、別の部品まで引くと接続','Press what this annotation is about. Esc cancels.':'注釈を付ける相手を押してください。Esc でやめます。','Pull this end to another part.':'引くと、つなぐ相手を変えられます','Pull to a part to connect.':'別の部品まで引くとつながります。','Pull to a participant to add a message.':'相手まで引くと、やり取りを追加','Pull to change the size.':'引いて大きさを変える','Pull to rotate. Shift turns in steps of 15°.':'引いて回す。Shift で15度ずつ。押すと角度を選べます',
   'Put a picture beside it…':'画像を添える…',Relation:'関係','Release over the part to connect.':'つなぐ相手の上で離してください。','Remove frame':'囲みを外す','Remove the small picture':'角の画像を外す','Removed, and joined the parts on both sides.':'削除して、前後をつなぎ直しました。','Replace picture…':'画像を替える…','Replaced the picture. Check where the annotations point.':'画像を替えました。注釈の位置を確かめてください。','Reset position':'位置を戻す','Returned to the automatic layout.':'自動配置に戻しました。',
   Reverse:'逆向き',Right:'右へ','Right-click the picture to annotate a point in it.':'画像の上で右クリックすると、画像の中にも注釈を付けられます。',Rotate:'回す',Selected:'選択中',Shape:'図形','Small picture on the corner…':'角に小さく載せる…',Source:'記法',Storage:'保存',Taller:'下を広げる',Text:'文字','That cannot be done here.':'この場所では、その操作はできません。','The figure is selected. Press again to delete it.':'図を選びました。もう一度押すと削除します。',
-  'The source cannot be read. Showing the figure before the change.':'記法を読めないので、前の図を表示しています。','The source cannot be read.':'記法を読めません。','This picture could not be read. Use PNG, JPEG or WebP.':'この画像は読めませんでした。PNG、JPEG、WebP を選んでください。',Up:'上へ',Wider:'右を広げる',Words:'文字','Write a note':'説明を書く',has:'持つ',newField:'新しい属性',newMethod:'新しい操作',uses:'使う',
+  'The source cannot be read. Showing the figure before the change.':'記法を読めないので、前の図を表示しています。','The source cannot be read.':'記法を読めません。','This figure is empty.':'この図はまだ空です。','This picture could not be read. Use PNG, JPEG or WebP.':'この画像は読めませんでした。PNG、JPEG、WebP を選んでください。',Up:'上へ',Wider:'右を広げる',Words:'文字','Write a note':'説明を書く',has:'持つ',newField:'新しい属性',newMethod:'新しい操作',uses:'使う',
   Attribute:'属性',Method:'操作',Association:'関連',Inheritance:'継承',Realization:'実現',Composition:'持つ(強い)',Aggregation:'持つ(弱い)',Dependency:'依存','Line only':'線だけ','Count at start':'元の数','Count at end':'先の数',
   Rectangle:'四角',Circle:'丸',Ellipse:'楕円',Diamond:'ひし形',Triangle:'三角',Cylinder:'円柱','Speech bubble':'吹き出し','Block arrow':'太い矢印',Star:'星',Rounded:'角丸',Database:'データベース',Hexagon:'六角形','Input and output':'入出力',Decision:'ひし形',
   Arrow:'矢印','Arrows at both ends':'両矢印','Dashed arrow':'点線の矢印','Thick arrow':'太い矢印','No arrowhead':'矢印なし',Solid:'実線','Dashed (reply)':'点線(返事)','Does not wait':'待たない',Lost:'届かない',Fill:'塗る','Bring forward':'前へ','Send backward':'後ろへ',
@@ -7117,7 +7117,13 @@ const menu={
     const card=this.card=this.doc.createElement('div'),{innerWidth:W,innerHeight:H}=this.doc.defaultView;
     card.className='orbfin-preview orbfin-ui';card.toggleAttribute('data-dark',!!this.night);
     this.doc.body.append(card);
-    const r=b.closest('.orbfin-menu').getBoundingClientRect();let x=r.right+6;
+    const list=b.closest('.orbfin-menu'),r=(list??b).getBoundingClientRect();let x=r.right+6;
+    // Outside a menu the picture goes above or below, not over the next button.
+    if(!list){
+      const h=226;
+      card.style.left=Math.max(8,Math.min(r.left,this.doc.documentElement.clientWidth-288))+'px';card.style.top=(r.bottom+6+h>H&&r.top-6-h>0?r.top-6-h:r.bottom+6)+'px';
+      return void Promise.resolve(b.item.preview(card)).catch(()=>{if(this.card===card)this.peek(null)});
+    }
     if(x+280>W-8)x=Math.min(...this.levels.map(m=>m.getBoundingClientRect().left))-286;
     if(x<4){card.remove();this.card=null;return}
     card.style.left=x+'px';card.style.top=Math.max(8,Math.min(b.getBoundingClientRect().top-20,H-230))+'px';
@@ -7233,12 +7239,51 @@ class FigureEditor {
   }
   load(source) {
     const ticket=++this.ticket;this.source=source;
+    if(!this.bodyOf(source).trim())return Promise.resolve(this.offer());
     return this.paint(source).then(drawn=>{if(ticket===this.ticket&&!this.dead)this.put(source,drawn)},e=>{
       if(ticket!==this.ticket||this.dead)return;
       this.failed=true;this.kind??=this.language==='orbfin'?'orbfin':mermaidKind(source);
       this.select(null);this.report([(this.svg?T('The source cannot be read. Showing the figure before the change.'):T('The source cannot be read.'))+'\n'+messageOf(e)]);
       this.header();this.options.onDraw?.(this);
     });
+  }
+  // A block without a figure offers every kind instead of an error.
+  offer() {
+    const {stage,doc}=this,make=(tag,cls,host,text='')=>{const e=doc.createElement(tag);e.className=cls;e.textContent=text;host.append(e);return e};
+    this.waiting=this.svg=this.view=this.model=this.drawn=this.kind=null;this.failed=false;this.hits=[];this.owners=new Map();this.lines=null;this.selection=null;
+    stage.replaceChildren();stage.style.cursor='';
+    const box=make('div','orbfin-offer',stage);
+    if(this.options.readOnly)make('p','',box,T('This figure is empty.'));
+    else{
+      make('h3','',box,T('Choose a kind of figure'));make('p','',box,T('It goes into this block, ready to edit with the mouse. You can also right-click here.'));
+      for(const g of this.kinds(f=>this.fill(f))){
+        if(g.divider)continue;
+        const part=make('section','',box);
+        if(g.items)make('h4','',part,g.label);
+        const row=make('div','',part);
+        for(const it of g.items??[g]){
+          const b=this.button(row,it.label,face(it)+'<span>'+escapeText(it.label)+'</span>',()=>{menu.peek(null);it.run()});
+          b.item=it;b.removeAttribute('title');
+          if(it.preview){b.onpointerenter=()=>{clearTimeout(this.hover);this.hover=setTimeout(()=>{if(b.isConnected){menu.doc=doc;menu.night=this.dark;menu.peek(b)}},350)};b.onpointerleave=()=>{clearTimeout(this.hover);menu.peek(null)}}
+        }
+      }
+    }
+    this.report([]);this.element.setAttribute('aria-label',this.title());
+    this.header();this.show();this.options.onDraw?.(this);
+  }
+  // The other language needs a host that can rename the code block.
+  kinds(onInsert,any=!!this.options.onReplace){return insertItems({...this.options,document:this.doc,onInsert,only:any?undefined:this.language})}
+  fill({language,source}) {
+    return this.queue=this.queue.then(async()=>{
+      if(this.dead||this.options.readOnly||this.bodyOf(this.source).trim())return;
+      if(language!==this.language)return this.options.onReplace({language,source},this);
+      const before=this.source;let drawn;
+      try{drawn=await this.paint(source)}
+      catch(e){return this.say(T('Mermaid or Orbfin could not draw that, so nothing was changed.')+' '+messageOf(e).split('\n')[0])}
+      if(this.dead||this.source!==before)return;
+      this.ticket++;this.put(source,drawn);
+      this.commit(source,before);this.select(null);this.focus();
+    }).catch(e=>console.error(e));
   }
   put(source,drawn) {
     // Mermaid's output can only be measured while it is visible.
@@ -7279,7 +7324,7 @@ class FigureEditor {
     this.element.setAttribute('aria-label',this.title());
     this.header();this.show();this.options.onDraw?.(this);
   }
-  title(){return this.language==='orbfin'?T(this.model?.photo?'Annotated picture':'Figure'):titleOf(this.model?.yaml?'yaml':this.kind)}
+  title(){return !this.model&&!this.failed?T('New figure'):this.language==='orbfin'?T(this.model?.photo?'Annotated picture':'Figure'):titleOf(this.model?.yaml?'yaml':this.kind)}
   report(messages){this.trouble.hidden=!messages.length;this.trouble.textContent=messages.join('\n')}
   // Lines and words without a filled shape behind them follow a dark page.
   tone() {
@@ -7306,7 +7351,7 @@ class FigureEditor {
   }
   // Tell the editor that the page has changed its colors or its Mermaid theme.
   refresh(){this.dark=undefined;this.shade();return this.load(this.source)}
-  setReadOnly(on){this.options.readOnly=on;this.unaim();this.endRename?.(true);this.header();this.show()}
+  setReadOnly(on){this.options.readOnly=on;if(!this.svg&&!this.failed&&!this.bodyOf(this.source).trim())this.offer();this.unaim();this.endRename?.(true);this.header();this.show()}
   setSource(source) {
     if(source===this.source)return Promise.resolve();
     this.endRename?.(false);
@@ -7452,7 +7497,7 @@ class FigureEditor {
   }
   header() {
     const {bar,options}=this;bar.replaceChildren();
-    const name=this.doc.createElement('b');name.innerHTML=glyph(this.language==='orbfin'?this.model?.photo?'photo':'shapes':this.model?.yaml?'yaml':this.kind)+escapeText(this.title());bar.append(name);
+    const name=this.doc.createElement('b');name.innerHTML=glyph(this.language==='orbfin'||!this.kind?this.model?.photo?'photo':'shapes':this.model?.yaml?'yaml':this.kind)+escapeText(this.title());bar.append(name);
     bar.hidden=!!options.readOnly;
     if(options.readOnly)return;
     if(this.model&&!this.failed)for(const a of this.adapter.adds(this.model,this.source,this)){
@@ -7764,9 +7809,8 @@ class FigureEditor {
     this.on(el,'contextmenu',e=>{
       if(e.target.closest('.orbfin-rename,.orbfin-source')||this.options.readOnly)return;
       e.preventDefault();e.stopPropagation();
-      if(!this.model||this.failed)return;
       this.focus();
-      const h=stage.contains(e.target)||e.target===el||own(e)?this.at(e):null,p=this.local(e);
+      const drawn=this.model&&!this.failed,h=drawn&&(stage.contains(e.target)||e.target===el||own(e))?this.at(e):null,p=drawn?this.local(e):null;
       menu.open(doc,this.menuItems(this.contextItems(h,p),p),e.clientX,e.clientY,{back:()=>this.focus(),dark:this.dark});
     });
     this.on(el,'keydown',e=>this.key(e,own(e)));
@@ -7784,8 +7828,10 @@ class FigureEditor {
     const A=this.adapter,M=this.model;
     if(!h){
       this.select(null);
-      const adds=A.adds(M,this.source,this).flatMap(a=>a.items&&this.language==='orbfin'&&!M.photo?a.items:[a]);
-      return [...adds,...(adds.length?[{divider:true}]:[]),{label:T('Source'),icon:'code',go:()=>this.toggleSource()},{label:T('Copy source'),icon:'copy',go:async()=>{
+      const {onInsert}=this.options,go=items=>items.map(i=>i.divider?i:{...i,...(i.items?{items:go(i.items)}:{go:i.run})});
+      const adds=M&&!this.failed?A.adds(M,this.source,this).flatMap(a=>a.items&&this.language==='orbfin'&&!M.photo?a.items:[a]):!this.failed&&!this.svg?go(this.kinds(f=>this.fill(f))):[];
+      const more=onInsert&&this.bodyOf(this.source).trim()?[{label:T('Insert another figure below'),icon:'shapes',items:go(this.kinds(f=>onInsert(f,this),true))}]:[];
+      return [...adds,...(adds.length?[{divider:true}]:[]),...more,{label:T('Source'),icon:'code',go:()=>this.toggleSource()},{label:T('Copy source'),icon:'copy',go:async()=>{
         try{await navigator.clipboard.writeText('```'+this.language+'\n'+this.source.replace(/\n$/,'')+'\n```');this.say(T('Copied.'))}catch{this.say(T('Could not copy.'))}
       }},...(this.options.onRemove?[{label:T('Delete figure'),icon:'delete',remove:true,go:()=>this.options.onRemove(this)}]:[])];
     }
@@ -7820,7 +7866,7 @@ class FigureEditor {
   }
   destroy() {
     if(this.dead)return;
-    this.endRename?.(false);this.blur();this.dead=true;menu.close();
+    this.endRename?.(false);this.blur();this.dead=true;clearTimeout(this.hover);menu.close();
     for(const stop of this.stops)stop();
     this.element.remove();
   }
@@ -7866,8 +7912,9 @@ function insertItems(options) {
   const insert=(language,source)=>options.onInsert({language,source});
   // Offer only what the host's version of Mermaid can draw.
   const drawn=s=>{try{return !options.mermaid.detectType||!!options.mermaid.detectType(s.source)}catch{return false}};
-  const of=group=>samples.filter(s=>s.group===group&&(s.language==='orbfin'||options.mermaid&&drawn(s))).map(s=>({label:titleIn(s),icon:s.id==='sketch'?'shapes':s.id,run:()=>insert(s.language,sourceIn(s)),...(options.previews===false?{}:{preview:card=>preview(card,s,options)})}));
+  const of=group=>samples.filter(s=>s.group===group&&(!options.only||s.language===options.only)&&(s.language==='orbfin'||options.mermaid&&drawn(s))).map(s=>({label:titleIn(s),icon:s.id==='sketch'?'shapes':s.id,run:()=>insert(s.language,sourceIn(s)),...(options.previews===false?{}:{preview:card=>preview(card,s,options)})}));
   const groups=Object.keys(groupNames).map(group=>({label:T(groupNames[group]),icon:group,items:of(group)})).filter(g=>g.items.length);
+  if(options.only==='mermaid')return groups;
   return [...groups.slice(0,-1),...(groups.length>1?[{divider:true}]:[]),groups.at(-1),{label:T('Annotated picture…'),icon:'photo',run:async()=>{
     const helper=pictureHelper(options),file=await helper.pickImage(),got=file&&await helper.importImage(file);
     if(got)insert('orbfin',pictureFigure(...got));
@@ -7913,14 +7960,18 @@ function findFigures(markdown) {
   }
   return out;
 }
+const blankFigure=f=>!(f.language==='mermaid'?OrbfinMermaid.strip(f.source):f.source).trim();
 /** The edit that puts a new source into a code block: {from, to, insert}. */
-function figureChange(markdown,f,source) {
+function figureChange(markdown,f,source,language=f.language) {
   const eol=/\r\n/.test(markdown)?'\r\n':'\n',text=source.replace(/\n$/,'').split('\n').map(l=>l?f.indent+l:l).join(eol);
-  return {from:f.from,to:f.empty?f.from:f.to,insert:text+(f.empty?eol:markdown[f.to-1]==='\r'&&f.to>f.from?'\r':'')};
+  const head=language===f.language?'':markdown.slice(f.start,f.from).replace(/mermaid|orbfin/i,language);
+  return {from:head?f.start:f.from,to:f.empty?f.from:f.to,insert:head+text+(f.empty?eol:markdown[f.to-1]==='\r'&&f.to>f.from?'\r':'')};
 }
 /** The edit that inserts a new code block at an offset, on lines of its own. */
 function insertChange(markdown,offset,{language,source}) {
   const inside=findFigures(markdown).find(f=>offset>=f.start&&offset<=f.end),eol=/\r\n/.test(markdown)?'\r\n':'\n';
+  // An empty block is a place for the figure, not a neighbor.
+  if(inside&&blankFigure(inside))return {...figureChange(markdown,inside,source,language),start:inside.start};
   let from=inside?inside.end:offset,to=from;
   const start=markdown.lastIndexOf('\n',from-1)+1,stop=markdown.indexOf('\n',from)<0?markdown.length:markdown.indexOf('\n',from);
   const blank=!inside&&!markdown.slice(start,stop).trim();
@@ -7944,7 +7995,11 @@ async function editNote(root,options) {
     pre.replaceWith(host);
     const slot={i,host};
     const put=change=>{text=text.slice(0,change.from)+change.insert+text.slice(change.to);options.onChange?.(text)};
-    slot.editor=createEditor(host,{...options,language,source,
+    const open=(language,source)=>createEditor(host,{...options,language,source,
+      onReplace:f=>{
+        put(figureChange(text,findFigures(text)[slot.i],f.source,f.language));
+        slot.editor.destroy();slot.editor=open(f.language,f.source);
+      },
       onChange:s=>put(figureChange(text,findFigures(text)[slot.i],s)),
       onRemove:()=>{
         const f=findFigures(text)[slot.i],rest=text.slice(f.end).match(/^\r?\n(\r?\n)?/)?.[0].length??0;
@@ -7952,6 +8007,7 @@ async function editNote(root,options) {
         for(const s of all)if(s.i>slot.i)s.i--;
         put({from:f.start,to:f.end+rest,insert:''});
       }});
+    slot.editor=open(language,source);
     all.push(slot);
   }
   await Promise.all(all.map(s=>s.editor.ready));
@@ -7982,6 +8038,8 @@ function codeMirror(modules,options={}) {
         this.source=this.block.source;
         this.editor=createEditor(this.box,inView(view,{readOnly:!!options.readOnly||view.state.readOnly||!view.state.facet(EditorView.editable),language:this.block.language,source:this.source,
           onChange:s=>{this.source=s;const f=at();view.dispatch({changes:figureChange(view.state.doc.toString(),f,s),annotations:full,userEvent:'input.figure'})},
+          onReplace:f=>{const b=at();view.dispatch({changes:figureChange(view.state.doc.toString(),b,f.source,f.language),annotations:full,userEvent:'input.figure'});pick(view,b.start)},
+          onInsert:f=>insertFigure(view,f,at().end),
           onUndo:modules.commands&&(()=>modules.commands.undo(view)),onRedo:modules.commands&&(()=>modules.commands.redo(view)),
           onRemove:()=>{
             const f=at(),n=view.state.doc.length,gap=view.state.sliceDoc(f.end,f.end+2)==='\n\n'?2:1;
@@ -8082,8 +8140,12 @@ function codeMirror(modules,options={}) {
   function insertFigure(view,f,at=view.state.selection.main.head) {
     const change=insertChange(view.state.doc.toString(),at,f);
     view.dispatch({changes:{from:change.from,to:change.to,insert:change.insert},annotations:full,userEvent:'input.figure'});
-    const slot=view.state.field(field).slots.find(s=>s.block.start===change.start),end=slot?slot.block.end:change.start;
-    view.dispatch({selection:{anchor:Math.min(view.state.doc.length,end+1)},effects:EditorView.scrollIntoView(change.start,{y:'nearest',yMargin:60})});
+    pick(view,change.start);
+  }
+  // Select the figure that starts here, once it is on the page.
+  function pick(view,start) {
+    const slot=view.state.field(field).slots.find(s=>s.block.start===start),end=slot?slot.block.end:start;
+    view.dispatch({selection:{anchor:Math.min(view.state.doc.length,end+1)},effects:EditorView.scrollIntoView(start,{y:'nearest',yMargin:60})});
     const show=()=>{if(slot?.editor){slot.editor.select(null);slot.editor.focus()}};
     // The widget appears with CodeMirror's next measurement.
     view.dom.ownerDocument.defaultView.requestAnimationFrame(()=>slot?.editor?slot.editor.ready.then(show):setTimeout(show,80));

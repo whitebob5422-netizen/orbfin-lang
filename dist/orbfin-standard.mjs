@@ -1,4 +1,4 @@
-const OrbfinStandard=/* Orbfin 0.10.0 | MIT License */
+const OrbfinStandard=/* Orbfin 0.10.1 | MIT License */
 (()=>{
 'use strict';
 // Standard concepts use the same public registration contract as third-party
@@ -356,7 +356,7 @@ for(const def of Object.values(definitions)){
   if(def.options)Object.freeze(def.options);
   Object.freeze(def);
 }
-return Object.freeze({api:1,name:'standard',version:'0.10.0',concepts:Object.freeze(definitions)});
+return Object.freeze({api:1,name:'standard',version:'0.10.1',concepts:Object.freeze(definitions)});
 
 })();
 export default OrbfinStandard;

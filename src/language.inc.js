@@ -664,7 +664,7 @@ const format=s=>{
   return printTree(toJSON(s));
 };
 const expand=(s,a={})=>Core.serialize(lower(s,a).flat);
-return Object.freeze({version:'0.10.0',packages,use,render,parse,describe,readDeck,pages,expand,format,toJSON,run,
+return Object.freeze({version:'0.10.1',packages,use,render,parse,describe,readDeck,pages,expand,format,toJSON,run,
   types:Object.freeze([...Core.types,'code','note','badge','frame','tr','head',...blocks]),assetOK:Core.assetOK});
 }
 return createEngine({registry:new Map(),packages:Object.freeze([])});

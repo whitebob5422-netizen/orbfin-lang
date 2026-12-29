@@ -52,6 +52,10 @@ export interface EditorOptions extends Options, PictureOptions, LookOptions {
   onChange?: (source: string, editor: FigureEditor) => void;
   /** Adds a button that deletes the figure. */
   onRemove?: (editor: FigureEditor) => void;
+  /** An empty figure offers every kind. Without this, only those of its own language. Write the new language and source to the note, then create a new editor. */
+  onReplace?: (figure: FigureSource, editor: FigureEditor) => void;
+  /** Adds another figure after this one to the right-click menu. */
+  onInsert?: (figure: FigureSource, editor: FigureEditor) => void;
   /** Let the host's history undo and redo. */
   onUndo?: () => void;
   onRedo?: () => void;
@@ -93,11 +97,11 @@ export interface InsertOptions extends PictureOptions, LookOptions {
   /** Draw each figure beside the menu. Default true. */
   previews?: boolean;
 }
-export interface NoteOptions extends Omit<EditorOptions, 'source' | 'language' | 'onChange' | 'onRemove'> {
+export interface NoteOptions extends Omit<EditorOptions, 'source' | 'language' | 'onChange' | 'onRemove' | 'onReplace' | 'onInsert'> {
   markdown: string;
   onChange?: (markdown: string) => void;
 }
-export interface CodeMirrorOptions extends Omit<EditorOptions, 'source' | 'language' | 'onChange' | 'onRemove' | 'onUndo' | 'onRedo' | 'resolve' | 'saveImage' | 'pickImage' | 'onAsset' | 'onDraw'> {
+export interface CodeMirrorOptions extends Omit<EditorOptions, 'source' | 'language' | 'onChange' | 'onRemove' | 'onReplace' | 'onInsert' | 'onUndo' | 'onRedo' | 'resolve' | 'saveImage' | 'pickImage' | 'onAsset' | 'onDraw'> {
   /** These get the CodeMirror view last, since one extension can serve many notes. */
   resolve?: (name: string, view: any) => Asset | null | undefined | Promise<Asset | null | undefined>;
   saveImage?: (file: File | Blob, asset: Asset, view: any) => string | { name: string; asset?: Asset } | null | Promise<string | { name: string; asset?: Asset } | null>;
@@ -139,8 +143,9 @@ export declare function pictureFigure(name: string, asset: { w: number; h: numbe
 /** Read a PNG, JPEG or WebP picture for assets or resolve. */
 export declare function imageAsset(from: string | Blob): Promise<Asset>;
 export declare function findFigures(markdown: string): FigureBlock[];
-export declare function figureChange(markdown: string, block: FigureBlock, source: string): Change;
-/** start is the offset of the new block after the change. */
+/** With another language, the change also renames the code block. */
+export declare function figureChange(markdown: string, block: FigureBlock, source: string, language?: Language): Change;
+/** start is the offset of the new block after the change. An empty block at the offset takes the figure. */
 export declare function insertChange(markdown: string, offset: number, figure: FigureSource): Change & { start: number };
 export declare const samples: readonly { id: string; language: Language; group: string; title: { ja: string; en: string }; source: string; /** The source with English words, where it has any. */ en?: string }[];
 /** Set the language of the interface. Without a tag, use that of the page. */

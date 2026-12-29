@@ -4,7 +4,7 @@
 const path=require('node:path');
 const vscode=require('vscode');
 const {figureChange}=require('../lib/dist/orbfin-editor.cjs');
-const {isNote,figures,folderOf,readPicture,savePicture,replace}=require('./note.cjs');
+const {isNote,figures,folderOf,readPicture,savePicture,replace,insertAt}=require('./note.cjs');
 const {t}=vscode.l10n;
 
 class FigurePanel {
@@ -45,7 +45,7 @@ class FigurePanel {
   show(document,fresh=false) {
     const f=this.figure(document);
     if(!f)return this.gone();
-    this.source=f.source;
+    this.source=f.source;this.language=f.language;
     this.post({type:'show',fresh,key:document.uri.toString()+'#'+f.start,language:f.language,source:f.source,whole:document.languageId==='orbfin',
       hint:t('Drag to move, press + to connect, double-click to change words. Right-click for annotations and pictures.')});
   }
@@ -62,7 +62,7 @@ class FigurePanel {
     }
     const f=this.figure(document);
     if(!f)this.gone();
-    else if(f.source!==this.source)this.show(document);
+    else if(f.source!==this.source||f.language!==this.language)this.show(document);
   }
   // The panel shows the figure that holds the cursor.
   select({textEditor:{document},selections:[s],kind}) {
@@ -93,15 +93,18 @@ class FigurePanel {
       if(await replace(document,{from:f.start,to:f.end+rest,insert:''}))this.view?.dispose();
       return;
     }
+    if(m.type==='insert'){
+      const start=await insertAt(document,f.end,{language:m.language,source:m.source});
+      return start===null?this.refused():this.open(document,start);
+    }
     if(m.type==='change'){
       // The text has moved on since the panel drew it. The text wins.
-      if(f.source!==m.base)return this.show(document);
-      this.source=m.source.replace(/\n$/,'');
-      if(!await replace(document,figureChange(document.getText(),f,m.source))){
-        this.show(document);void vscode.window.showWarningMessage(t('The note could not be changed.'));
-      }
+      if(f.source!==m.base||document.languageId==='orbfin'&&m.language!==f.language)return this.show(document);
+      this.source=m.source.replace(/\n$/,'');this.language=m.language;
+      if(!await replace(document,figureChange(document.getText(),f,m.source,m.language))){this.show(document);this.refused()}
     }
   }
+  refused(){void vscode.window.showWarningMessage(t('The note could not be changed.'))}
   async keep(uri,m) {
     if(!folderOf(uri)){
       const save=t('Save'),document=await vscode.workspace.openTextDocument(uri);
