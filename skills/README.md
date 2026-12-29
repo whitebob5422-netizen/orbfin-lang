@@ -22,7 +22,22 @@
 
 VS Code の拡張機能 Orbfin は、この手引きと、図を出す道具 `show_figure` を Copilot のチャットに渡します(試験的)。拡張機能を入れたら、Copilot のための手引きを別に置く必要はありません。道具のソースは [integrations/mcp](../integrations/mcp) です。
 
-ほかの AI には、まだ道具を配っていません。手引きだけのときは、チャットの返事は注釈のない Mermaid になります。
+Claude Code と Codex にも、同じ道具を入れられます。Node.js 20 以降が要ります。
+
+1. `integrations/vscode` で `npm install` と `node build.cjs` を実行し、できた `lib/mcp` フォルダーを `~/.orbfin/mcp` に写します。
+2. 使う方のコマンドを実行します。Windows では PowerShell を使います。
+   - Claude Code: `claude mcp add -s user orbfin -- node "$HOME/.orbfin/mcp/server.mjs"`
+   - Codex: `codex mcp add orbfin -- node "$HOME/.orbfin/mcp/server.mjs"`
+
+ターミナルには図を描けないので、返事には、図をブラウザーで開くリンクが付きます。道具を入れず手引きだけのときは、チャットの返事は注釈のない Mermaid になります。
+
+## AI が自分から使わないとき
+
+AI がいつも読むファイルに、次の1行を足します。Claude Code は `~/.claude/CLAUDE.md`、Codex は `~/.codex/AGENTS.md` です。
+
+> 返事や Markdown の文書に図があると分かりやすいときは、orbfin スキルを読み、図を入れる。チャットの返事では道具 show_figure で見せる。
+
+Codex には、この1行を必ず足してください。Codex CLI 0.180.0 で確かめると、初期設定では手引きの名前だけが AI に渡り、いつ使うかの説明は渡りませんでした。
 
 ## 試し方
 

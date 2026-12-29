@@ -41,7 +41,7 @@ server.registerTool('show_figure',{
   if(!server.server.getClientCapabilities()?.extensions?.[extension]){
     const file=path.join(fs.mkdtempSync(path.join(os.tmpdir(),'orbfin-')),'figure.html');
     fs.writeFileSync(file,page().replace('/*FIGURE*/null',()=>JSON.stringify({language,source,assets}).replace(/</g,'\\u003c')));
-    text='This chat cannot show figures. Give the user this link, which opens the figure in a browser: '+pathToFileURL(file);
+    text='This chat may not show the figure. Give the user this link, which opens it in a browser: '+pathToFileURL(file);
   }
   if(problems.length)text+='\nCheck these lines: '+problems.join(' / ');
   // The page gets the figure from the input. The chat hands it _meta too and keeps that from the model, so
