@@ -5,7 +5,7 @@
 'use strict';
 const vscode=require('vscode');
 const {figureChange}=require('../lib/dist/orbfin-editor.cjs');
-const {figures,readPicture,keepPicture,replace}=require('./note.cjs');
+const {figures,readPicture,keepPicture,replace,tell}=require('./note.cjs');
 const {t,japanese}=require('./words.cjs');
 
 // VS Code draws Mermaid itself, and two editors for one language would leave
@@ -43,9 +43,9 @@ class BlockEditors {
   }
   async receive(uri,m,line) {
     const reply=value=>line.sendMessage({type:'reply',id:m.id,value});
-    if(m.type==='say')return void vscode.window.setStatusBarMessage(m.text,8000);
+    if(m.type==='say')return tell(m);
     if(m.type==='picture')return reply(readPicture(uri,m.name));
-    if(m.type==='save')return reply(await keepPicture(uri,m).catch(()=>null));
+    if(m.type==='save')return reply(await keepPicture(uri,m));
     if(m.type==='turn')return this.turn(uri,m);
   }
   // The frame can write inside its block only. After it has written a figure of

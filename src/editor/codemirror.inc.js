@@ -94,7 +94,6 @@ function codeMirror(modules,options={}) {
     const f=await figureFromImage(file,inView(view));
     if(f)insertFigure(view,f,at);
   };
-  const pictureIn=list=>[...(list??[])].find(f=>/^image\/(png|jpeg|webp)$/.test(f.type));
   const events=EditorView.domEventHandlers({
     contextmenu(e,view) {
       if(options.menu===false||e.target.closest?.('.orbfin-editor')||!view.state.facet(EditorView.editable)||view.state.readOnly)return false;

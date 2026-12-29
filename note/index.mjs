@@ -17,7 +17,7 @@ import {tags} from '@lezer/highlight';
 import {live,nameOf} from './live.mjs';
 import {belowTable,emptyTable,enterTable,tableBefore,tableEditing} from './table.mjs';
 import {phrases,setWords,w} from './words.mjs';
-import {codeMirror,insertItems,openMenu,openInsertMenu,insertInto,insertChange,pictureFigure,samples,figuresIn} from '../dist/orbfin-editor.mjs';
+import {codeMirror,insertItems,openMenu,openInsertMenu,insertInto,insertChange,figureFromImage,pictureFigure,samples,figuresIn} from '../dist/orbfin-editor.mjs';
 
 const {EditorView,keymap}=view;
 const settings=state.Facet.define({combine:all=>all[0]});
@@ -108,7 +108,30 @@ const copy=cut=>v=>{
   if(cut)v.dispatch({changes:{from,to},userEvent:'delete.cut'});
   v.focus();
 };
-const paste=async v=>{const text=(await clipboard(v).readText()).replace(/\r\n?/g,'\n');v.focus();if(text)v.dispatch(v.state.replaceSelection(text),{userEvent:'input.paste',scrollIntoView:true})};
+// Desktop apps let a page paste as Ctrl+V does, with pictures and files. A
+// browser does not, and there the page asks for the clipboard itself.
+const paste=async v=>{
+  const doc=v.dom.ownerDocument,options=v.state.facet(settings);let found=false;
+  const look=e=>{const d=e.clipboardData;found=!!d&&(d.files.length>0||d.getData('text/plain')!=='')};
+  v.focus();doc.addEventListener('paste',look,true);
+  let done=false;try{done=doc.execCommand('paste')}catch{}
+  doc.removeEventListener('paste',look,true);
+  if(done&&found)return;
+  try{
+    for(const item of await navigator.clipboard.read()){
+      const type=item.types.find(t=>t.startsWith('image/'));
+      if(type)return pastePicture(v,await item.getType(type));
+    }
+  }catch{}
+  let text='';try{text=(await clipboard(v).readText()).replace(/\r\n?/g,'\n')}catch{}
+  v.focus();
+  if(text)v.dispatch(v.state.replaceSelection(text),{userEvent:'input.paste',scrollIntoView:true});
+  else options.onMessage?.(w('There is no text or picture to paste.'),true);
+};
+async function pastePicture(v,file) {
+  const {mermaid,resolve,saveImage,onMessage,locale}=v.state.facet(settings),f=await figureFromImage(file,{mermaid,resolve,saveImage,onMessage,locale});
+  if(f)select(v,insertInto(v,f));
+}
 function menuItems(v) {
   const item=(label,run,more)=>({label:w(label),run:()=>run(v),...more}),r=v.state.selection.main,picture=pictureAt(v.state,r.head),options=v.state.facet(settings);
   return [
@@ -223,6 +246,8 @@ export function createNoteEditor(parent,options={}) {
       while(b<n-a&&old[old.length-1-b]===now[now.length-1-b])b++;
       if(old!==now)cm.dispatch({changes:{from:a,to:old.length-b,insert:now.slice(a,now.length-b)}});
     },
+    /** The clipboard at the cursor, or at another place. */
+    paste(at){if(at!==undefined)cm.dispatch({selection:{anchor:Math.min(at,cm.state.doc.length)},scrollIntoView:true});return paste(cm)},
     /** The menu of figures at the cursor, for a button of the host. */
     openInsertMenu() {
       const at=cm.coordsAtPos(cm.state.selection.main.head)??cm.dom.getBoundingClientRect();

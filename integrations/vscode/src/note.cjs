@@ -56,7 +56,13 @@ async function keepPicture(uri,m) {
   const type=m.url.match(/^data:image\/(png|jpeg|webp);base64,/)?.[1];
   if(!type)return null;
   const stem=path.parse(m.name||'').name||'picture';
-  return savePicture(uri,stem+'.'+(type==='jpeg'?'jpg':type),Buffer.from(m.url.slice(m.url.indexOf(',')+1),'base64'));
+  try{return await savePicture(uri,stem+'.'+(type==='jpeg'?'jpg':type),Buffer.from(m.url.slice(m.url.indexOf(',')+1),'base64'))}
+  catch(e){void vscode.window.showErrorMessage(t('The picture could not be saved in the folder images beside the note. {0}',e.message));return null}
+}
+// A message of a page. Something that did not happen must not be overlooked.
+function tell({text,problem}) {
+  if(problem)void vscode.window.showWarningMessage(text);
+  else vscode.window.setStatusBarMessage(text,8000);
 }
 // Change only the characters that differ, so the cursor and undo stay useful.
 async function replace(document,{from,to,insert}) {
@@ -79,4 +85,4 @@ async function insertAt(document,offset,figure) {
   if(inside(change.from)){change.from--;if(change.start>change.from)change.start--}
   return await replace(document,change)?change.start:null;
 }
-module.exports={insertAt,isNote,figures,folderOf,readPicture,storePicture,keepPicture,replace};
+module.exports={insertAt,isNote,figures,folderOf,readPicture,storePicture,keepPicture,replace,tell};

@@ -4,7 +4,7 @@
 'use strict';
 const path=require('node:path');
 const vscode=require('vscode');
-const {folderOf,readPicture,keepPicture}=require('./note.cjs');
+const {folderOf,readPicture,keepPicture,tell}=require('./note.cjs');
 const {t,japanese}=require('./words.cjs');
 
 // CodeMirror counts a line end as one character, also in a Windows file.
@@ -25,6 +25,8 @@ class NoteView {
   constructor(views,document,view) {
     Object.assign(this,{views,document,view,at:null,again:null,serial:0,text:plain(document.getText()),expected:null,settling:new Map(),work:Promise.resolve()});
     this.uri=document.uri.toString();
+    // What the page is asked to do before it is there.
+    this.open=new Promise(done=>{this.opened=done});
     const {Uri}=vscode,{webview}=view,files=Uri.joinPath(views.extension,'lib'),folder=folderOf(document.uri);
     const folders=folder?[Uri.file(folder.dir),Uri.file(folder.root)]:[];
     webview.options={enableScripts:true,localResourceRoots:[files,...folders]};
@@ -73,17 +75,17 @@ class NoteView {
     if(this.expected===this.text){this.expected=null;return this.post({type:'accepted',version:base})}
     for(const c of changes)edit.replace(this.document.uri,new vscode.Range(this.position(c.from),this.position(c.to)),c.insert.replaceAll('\n',eol));
     const done=await vscode.workspace.applyEdit(edit);
-    if(!done&&this.document.version===base){this.expected=null;this.post({type:'refused',version:base,text:this.text})}
+    if(!done&&this.document.version===base){this.expected=null;this.post({type:'refused',version:base,text:this.text});void vscode.window.showWarningMessage(t('The note could not be changed.'))}
   }
   async receive(m) {
     const {uri}=this.document,reply=value=>this.post({type:'reply',id:m.id,value});
     if(m.type==='edit'){this.work=this.work.then(()=>this.edit(m)).catch(e=>console.error(e));return}
-    if(m.type==='ready'){this.text=plain(this.document.getText());this.expected=null;return this.post({type:'open',text:this.text,version:this.document.version,base:this.base[0]??'',root:this.base[1]??'',at:this.views.start(this.uri)??this.again??undefined,quiet:this.again!==null}).then(()=>{this.again=null})}
+    if(m.type==='ready'){this.text=plain(this.document.getText());this.expected=null;return this.post({type:'open',text:this.text,version:this.document.version,base:this.base[0]??'',root:this.base[1]??'',at:this.views.start(this.uri)??this.again??undefined,quiet:this.again!==null}).then(()=>{this.again=null;this.opened()})}
     if(m.type==='settled'){this.settling.get(m.id)?.();return}
     if(m.type==='at'){this.at=m.at;return}
-    if(m.type==='say')return void vscode.window.setStatusBarMessage(m.text,8000);
+    if(m.type==='say')return tell(m);
     if(m.type==='picture')return reply(readPicture(uri,m.name));
-    if(m.type==='save')return reply(await keepPicture(uri,m).catch(()=>null));
+    if(m.type==='save')return reply(await keepPicture(uri,m));
     if(m.type==='copy')return vscode.env.clipboard.writeText(m.text);
     if(m.type==='paste')return reply(plain(await vscode.env.clipboard.readText()));
     if(m.type==='link')return this.openLink(m.href);
@@ -108,6 +110,7 @@ class NoteViews {
   mark(v){if(v.view.active)this.active=v;else if(this.active===v)this.active=null}
   remove(v){this.all.delete(v);if(this.active===v)this.active=null}
   relabel(){for(const v of this.all)v.relabel()}
+  shows(uri){return [...this.all].some(v=>v.uri===uri.toString())}
   start(uri){const at=this.starts.get(uri);this.starts.delete(uri);return at}
   /** Open a file with one editor in place of the other, in the same tab group. */
   async swap(uri,type) {
@@ -126,6 +129,20 @@ class NoteViews {
     const old=[...this.all].find(v=>v.uri===uri.toString()),at=this.starts.get(uri.toString());
     await this.swap(uri,NoteViews.type);
     if(old&&at!==undefined&&this.starts.delete(uri.toString()))old.post({type:'go',at});
+  }
+  /** Open a note, or go to it, and paste a picture there. */
+  async paste(uri,at) {
+    const find=()=>[...this.all].find(v=>v.uri===uri.toString());let v=find();
+    if(v)v.view.reveal(undefined,false);
+    else{
+      const tab=vscode.window.tabGroups.all.flatMap(g=>g.tabs.map(tab=>({tab,column:g.viewColumn}))).find(({tab})=>tab.input instanceof vscode.TabInputText&&tab.input.uri.toString()===uri.toString());
+      await vscode.commands.executeCommand('vscode.openWith',uri,NoteViews.type,{viewColumn:tab?.column??vscode.ViewColumn.One});
+      // The new tab shares the document, so nothing unsaved is lost.
+      if(tab)await vscode.window.tabGroups.close(tab.tab,true);
+      v=find();
+    }
+    if(!v)return;
+    await v.open;await v.post({type:'paste',at});
   }
   /** A new empty note, open for writing. Nothing has to be typed first. */
   async create(folder) {

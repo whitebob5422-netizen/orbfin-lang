@@ -91,7 +91,8 @@ function checkBase(now) {
 // The scripts in package.json name the tests, so a new test takes part by itself.
 function jobs() {
   const {scripts}=json('package.json'),files=['test','test:browser','test:mermaid'].flatMap(n=>[...scripts[n].matchAll(/node (tests\/[\w-]+\.cjs)/g)].map(m=>m[1]));
-  const idle=sources.map(([f])=>'tests/'+f).filter(f=>!files.includes(f)&&!/mermaid-(versions|figures)\.cjs$/.test(f));
+  // vscode-desktop.cjs needs a VS Code. desktop.yml runs it.
+  const idle=sources.map(([f])=>'tests/'+f).filter(f=>!files.includes(f)&&!/(mermaid-(versions|figures)|vscode-desktop)\.cjs$/.test(f));
   if(idle.length)problems.push('どの scripts からも動かない試験があります: '+idle.join('、'));
   const all=files.flatMap(f=>f.endsWith('mermaid-browser.cjs')?require('./mermaid-versions.cjs').known.map(v=>({file:f,args:[v]})):[{file:f,args:[]}]);
   // The longest first, so that none is left over at the end.

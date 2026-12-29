@@ -1,0 +1,34 @@
+name: desktop
+# The extension in the real VS Code on Windows, with the clipboard of Windows.
+# The other tests use a stand-in, which cannot show faults of the clipboard.
+on:
+  pull_request:
+    paths: [integrations/vscode/**, src/**, note/**, tests/vscode-desktop.cjs, .github/workflows/desktop.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: {node-version: 22}
+      - run: npm install --ignore-scripts --no-audit --no-fund && npm run package
+        working-directory: integrations/vscode
+      - run: npm install --no-save --ignore-scripts playwright@1.63.0
+      - name: Get VS Code
+        run: |
+          curl.exe -sSfL -o "$env:RUNNER_TEMP\code.zip" "https://update.code.visualstudio.com/latest/win32-x64-archive/stable"
+          Expand-Archive "$env:RUNNER_TEMP\code.zip" "$env:RUNNER_TEMP\code"
+      - name: Every way to put a picture into a note
+        run: |
+          $env:ORBFIN_CODE="$env:RUNNER_TEMP\code\Code.exe"
+          $env:ORBFIN_VSIX=(Get-ChildItem integrations/vscode/orbfin-*.vsix)[0].FullName
+          node tests/vscode-desktop.cjs
+      - if: failure()
+        uses: actions/upload-artifact@v7
+        with: {name: desktop-pictures, path: shots, if-no-files-found: ignore}
+        # The pictures show where the test stopped.
+    env: {ORBFIN_SHOTS: shots}

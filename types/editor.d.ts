@@ -39,7 +39,8 @@ export interface LookOptions {
   locale?: 'ja' | 'en';
   document?: Document;
   /** Short messages, such as why an edit was refused. */
-  onMessage?: (text: string) => void;
+  /** problem is true when something that was asked for did not happen. */
+  onMessage?: (text: string, problem?: boolean) => void;
 }
 export interface EditorOptions extends Options, PictureOptions, LookOptions {
   /** The host's own Mermaid. Needed for Mermaid figures. */
@@ -142,7 +143,7 @@ export declare function figuresIn(view: any): (FigureBlock & { editor: FigureEdi
 export declare function figureFromImage(file: File | Blob, options?: PictureOptions & LookOptions): Promise<FigureSource | null>;
 /** The source of a figure around a picture whose name and size are known. */
 export declare function pictureFigure(name: string, asset: { w: number; h: number }, alt?: string): string;
-/** Read a PNG, JPEG or WebP picture for assets or resolve. */
+/** Read a picture for assets or resolve. Other kinds than PNG, JPEG and WebP become PNG, if the browser can show them. */
 export declare function imageAsset(from: string | Blob): Promise<Asset>;
 export declare function findFigures(markdown: string): FigureBlock[];
 /** With another language, the change also renames the code block. */

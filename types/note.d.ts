@@ -25,6 +25,8 @@ export interface NoteEditor {
   readonly markdown: string;
   /** Another text from the host. Undo covers it. onChange is called. */
   setMarkdown(markdown: string): void;
+  /** Paste the clipboard at the cursor: text, or a picture as a figure to annotate. at moves the cursor first. */
+  paste(at?: number): Promise<void>;
   /** Open the menu of figures at the cursor. */
   openInsertMenu(): void;
   /** Draw the figures again, after the host has changed Mermaid's theme. */

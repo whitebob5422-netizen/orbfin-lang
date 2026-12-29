@@ -24,6 +24,8 @@ Open a Markdown file you already have with the book button at the top right, or 
 
 ![A Markdown note on the left and its flowchart in the editor on the right](https://raw.githubusercontent.com/whitebob5422-netizen/orbfin-lang/main/integrations/vscode/media/edit.jpg)
 
+**Add pictures.** Copy a picture and press Ctrl+V in the Orbfin editor, or right-click and choose **Paste**. In the Markdown preview, right-click and choose **Paste a Picture into the Note** or **Insert a Picture…**.
+
 **Annotate pictures.** Press **Annotate this picture** above a picture in your note. Right-click the picture to add notes with leaders, numbers, frames and enlarged details. The picture file itself is never changed.
 
 ![A photograph with notes that point at two of its details](https://raw.githubusercontent.com/whitebob5422-netizen/orbfin-lang/main/integrations/vscode/media/picture.jpg)

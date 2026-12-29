@@ -142,13 +142,60 @@ async function annotatePicture(panel,uri,line) {
     }
     return put(panel,{document,selection:{active:found.range.end}},figure);
   }
+  const picture=await choosePicture(document);
+  if(picture)await put(panel,editor,picture);
+}
+// A figure with a picture that the person chooses, or null.
+async function choosePicture(document) {
   const [file]=await vscode.window.showOpenDialog({title:t('Choose a picture to annotate'),openLabel:t('Annotate'),filters:{[t('Pictures')]:['png','jpg','jpeg','webp']},defaultUri:vscode.Uri.file(folderOf(document.uri).dir)})??[];
-  if(!file)return;
+  if(!file)return null;
   try{
     const name=await storePicture(document.uri,file),asset=readPicture(document.uri,name);
     if(!asset)throw new Error(name);
-    await put(panel,editor,{language:'orbfin',source:pictureFigure(name,asset,path.parse(file.path).name)});
-  }catch(e){say(t('{0} could not be read. Use a PNG, JPEG or WebP file in this folder.',path.posix.basename(file.path)))}
+    return {language:'orbfin',source:pictureFigure(name,asset,path.parse(file.path).name)};
+  }catch(e){say(t('{0} could not be read. Use a PNG, JPEG or WebP file in this folder.',path.posix.basename(file.path)));return null}
+}
+// ---- Pictures from the preview ----
+// The notes that a preview has drawn, the newest last.
+const previewed=new Map();
+function remember(md) {
+  const next=md.renderer.render;
+  md.renderer.render=function(tokens,options,env){
+    const uri=env?.currentDocument;
+    if(uri){previewed.delete(uri.toString());previewed.set(uri.toString(),uri)}
+    return next.call(this,tokens,options,env);
+  };
+}
+// A shortcut does not say which preview it came from. The tab names its note.
+function previewedNote() {
+  const tab=vscode.window.tabGroups.activeTabGroup.activeTab;
+  return tab?.input?.uri??[...previewed.values()].reverse().find(u=>tab?.label.endsWith(path.posix.basename(u.path)));
+}
+// The end of the last line with text before the line of the next block.
+function placeBefore(document,line) {
+  let i=line<0||line>document.lineCount?document.lineCount-1:line-1;
+  while(i>0&&!document.lineAt(i).text.trim())i--;
+  return new vscode.Position(Math.max(0,i),document.lineAt(Math.max(0,i)).text.length);
+}
+const offsetIn=(document,position)=>document.getText(new vscode.Range(new vscode.Position(0,0),position)).replace(/\r\n?/g,'\n').length;
+async function previewPaste(notes,at) {
+  const uri=at?.orbfinNote?vscode.Uri.parse(at.orbfinNote):previewedNote();
+  if(!uri)return say(t('Open a Markdown file first.'));
+  const document=await vscode.workspace.openTextDocument(uri);
+  if(!folderOf(uri))return askToSave(document);
+  let place;
+  if(at?.orbfinNote)place=placeBefore(document,at.orbfinBefore);
+  // Without a pointer, the cursor of the note says where, or else its end.
+  else if(!notes.shows(uri))place=vscode.window.visibleTextEditors.find(e=>e.document===document)?.selection.active??placeBefore(document,-1);
+  await notes.paste(uri,place&&offsetIn(document,place));
+}
+async function previewPicture(at) {
+  const uri=at?.orbfinNote?vscode.Uri.parse(at.orbfinNote):previewedNote();
+  if(!uri)return say(t('Open a Markdown file first.'));
+  const document=await vscode.workspace.openTextDocument(uri);
+  if(!folderOf(uri))return askToSave(document);
+  const picture=await choosePicture(document);
+  if(picture&&await insertAt(document,document.offsetAt(placeBefore(document,at?.orbfinBefore??-1)),picture)===null)void vscode.window.showWarningMessage(t('The note could not be changed.'));
 }
 async function askToSave(document) {
   const save=t('Save');
@@ -205,10 +252,13 @@ exports.activate=context=>{
   command('useForMarkdown',()=>notes.useAlways());
   command('openText',()=>notes.text());
   command('previewNote',()=>notes.preview());
+  command('previewPaste',at=>previewPaste(notes,at));
+  command('previewPicture',at=>previewPicture(at));
+  command('previewCopy',()=>vscode.commands.executeCommand('editor.action.clipboardCopyAction'));
   add(panel,blocks,notes.register(),links.changed,vscode.languages.registerCodeLensProvider([{language:'markdown'},{language:'orbfin'}],links),
     vscode.workspace.onDidChangeConfiguration(e=>{
       if(e.affectsConfiguration('orbfin'))links.changed.fire();
       if(e.affectsConfiguration('orbfin.language')){notes.relabel();panel.relabel();blocks.relabel();void vscode.commands.executeCommand('markdown.preview.refresh')}
     }));
-  return {markdownCodeBlockEditors:blocks.api,extendMarkdownIt:md=>md.use(markdownIt,{assets:(source,env)=>load(source,env,'orbfin')}).use(menuContext).use(annotatedMermaid).use(codeBlocks)};
+  return {markdownCodeBlockEditors:blocks.api,extendMarkdownIt:md=>md.use(markdownIt,{assets:(source,env)=>load(source,env,'orbfin')}).use(menuContext).use(annotatedMermaid).use(codeBlocks).use(remember)};
 };

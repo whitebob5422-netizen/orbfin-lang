@@ -38,5 +38,6 @@
   "Edit a figure": "図を編集",
   "Copy": "コピー",
   "Copied": "コピーしました",
-  "Copy code": "コードをコピー"
+  "Copy code": "コードをコピー",
+  "The picture could not be saved in the folder images beside the note. {0}": "ノートの隣の images フォルダーに、画像を保存できませんでした。{0}"
 }

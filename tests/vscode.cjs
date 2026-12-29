@@ -9,7 +9,7 @@ const dir=path.join(__dirname,'../integrations/vscode'),read=f=>fs.readFileSync(
 execFileSync(process.execPath,[path.join(dir,'build.cjs')],{env:{...process.env,NOTE_MODULES:noteModules(),MERMAID_FILE:install('13.0.0').file}});
 
 // ---- The stand-in ----
-class Uri {
+class Uri {static parse(s){const u=documents.find(d=>d.uri.toString()===s)?.uri;if(!u)throw Error(s);return u}
   constructor(scheme,p){this.scheme=scheme;this.path=p;this.fsPath=p}
   static file(p){return new Uri('file',p)}
   static joinPath(u,...p){return new Uri(u.scheme,path.posix.join(u.path,...p))}
@@ -22,7 +22,7 @@ const changed=new EventEmitter(),selected=new EventEmitter(),closed=new EventEmi
 let editor=null,view=null,answer=null,lens=null,provider=null;const opened=[];
 class Document {
   constructor(uri,text,languageId='markdown'){Object.assign(this,{uri,text,languageId,version:1,isUntitled:uri.scheme==='untitled'});documents.push(this)}
-  getText(){return this.text}
+  getText(r){return r?this.text.slice(this.offsetAt(r.start),this.offsetAt(r.end)):this.text}
   get eol(){return this.text.includes('\r\n')?2:1}
   get rows(){return this.text.split(/\r?\n/)}
   get lineCount(){return this.rows.length}
@@ -52,12 +52,12 @@ const vscode={Uri,Range,Position,EventEmitter,ViewColumn:{One:1,Beside:-2},EndOf
         webview:{cspSource:'http://orbfin.test',asWebviewUri:u=>'http://orbfin.test/'+path.relative(path.join(dir,'lib'),u.fsPath),onDidReceiveMessage:got.event,postMessage:async m=>view.page?.evaluate(m=>window.postMessage(m,'*'),m)}};
     }}
 };
-const load=Module._load;
+const load=Module._load,pack=JSON.parse(read('package.json'));
 Module._load=(name,...rest)=>name==='vscode'?vscode:load(name,...rest);
 
 (async()=>{
   // ---- Words ----
-  const pack=JSON.parse(read('package.json')),keys=[...JSON.stringify(pack).matchAll(/"%([\w.]+)%"/g)].map(m=>m[1]);
+  const keys=[...JSON.stringify(pack).matchAll(/"%([\w.]+)%"/g)].map(m=>m[1]);
   for(const f of ['package.nls.json','package.nls.ja.json'])assert.deepEqual(Object.keys(JSON.parse(read(f))).sort(),[...new Set(keys)].sort(),f);
   const words=['extension.cjs','src/panel.cjs','src/note.cjs','src/view.cjs','src/block.cjs'].flatMap(f=>[...read(f).matchAll(/\bt\('((?:[^'\\]|\\.)*)'/g)].map(m=>m[1]));
   assert.deepEqual(Object.keys(JSON.parse(read('l10n/bundle.l10n.ja.json'))).sort(),[...new Set(words)].sort());
@@ -175,6 +175,19 @@ Module._load=(name,...rest)=>name==='vscode'?vscode:load(name,...rest);
       assert.match(empty.text,/^# Empty\r?\n\r?\n```mermaid\r?\nmindmap[^`]+```\r?\n\r?\nEnd\r?\n$/);
     }
     proved('VSCODE-05');
+    // Ctrl+V goes into the figure: to the selected part of a diagram, onto the page of a sketch, and below a diagram without a selection.
+    const paste=()=>page.evaluate(b64=>{const d=new DataTransfer();d.items.add(new File([Uint8Array.from(atob(b64),c=>c.charCodeAt(0))],'image.png',{type:'image/png'}));document.activeElement.dispatchEvent(new ClipboardEvent('paste',{clipboardData:d,bubbles:true,cancelable:true}))},fs.readFileSync(path.join(dir,'media/icon.png')).toString('base64'));
+    for(const [name,language,source,spot,want] of [
+      ['part','mermaid','flowchart LR\r\n  a[One] --> b[Two]','.node',/^```mermaid\r\n[^`]*%% orbfin \w+: image src="images\/image[^"]*" shows a [^`]*```\r\n$/],
+      ['beside','mermaid','flowchart LR\r\n  a[One] --> b[Two]',null,/^```mermaid\r\n[^`]*```\r\n\r\n```orbfin\r\n[^`]*image src="images\/image[^`]*```\r\n$/],
+      ['sketch','orbfin','slide size=[600,300]\r\na: box "One" at=[300,150] size=[140,70]',null,/^```orbfin\r\n[^`]*a: box[^`]*image src="images\/image[^`]*```\r\n$/]]){
+      const own=new Document(Uri.file(path.join(folder,'paste-'+name+'.md')),'```'+language+'\r\n'+source+'\r\n```\r\n');
+      await commands['orbfin.editFigure'](own.uri,0);await shows('One');
+      if(spot)await page.locator('.orbfin-stage '+spot).first().click();else await page.locator('.orbfin-editor').focus();
+      await paste();for(let i=0;i<100&&!want.test(own.text);i++)await page.waitForTimeout(50);
+      assert.match(own.text,want,name);await page.locator('.orbfin-stage image').first().waitFor({state:'attached'});
+    }
+    proved('VSCODE-15');
     // The figure of an .orbfin file is the whole file.
     const file=new Document(Uri.file(path.join(folder,'a.orbfin')),'a: box "Alone" at=[100,100]\n','orbfin');
     await commands['orbfin.editFigure'](file.uri,0);await shows('Alone');
@@ -232,7 +245,7 @@ async function noteEditor(browser,folder) {
     for(let i=0;i<100&&!added().length;i++)await page.waitForTimeout(50);
     assert.equal(added().length,1,how+': no picture in the note\n'+doc.text);
     const fresh=pictures().filter(f=>!had.includes(f));assert.equal(fresh.length,1,how+': no new file');
-    assert.ok(fs.readFileSync(path.join(folder,'images',fresh[0])).length>100);assert.ok(doc.text.includes('"images/'+fresh[0]+'"'),how);
+    assert.ok(fs.readFileSync(path.join(folder,'images',fresh[0])).length>50);assert.ok(doc.text.includes('"images/'+fresh[0]+'"'),how);
     assert.doesNotMatch(doc.text,/data:image/);assert.doesNotMatch(doc.text,/[^\r]\n/,how+': line ends');
     await page.locator('.orbfin-stage image').first().waitFor({state:'attached'});
     doc.edit(0,doc.text.length,old);await page.locator('.orbfin-stage').waitFor({state:'detached'});
@@ -251,6 +264,24 @@ async function noteEditor(browser,folder) {
     await page.locator('.cm-line',{hasText:'text'}).click({button:'right'});await page.locator('.orbfin-menu button',{hasText:'Insert figure'}).click();
     const [chooser]=await Promise.all([page.waitForEvent('filechooser'),page.locator('.orbfin-menu button',{hasText:/picture/i}).last().click()]);await chooser.setFiles(png);
   });proved('NOTE-13','VSCODE-14');
+  // Paste in the menu, for the same picture. A browser asks for the clipboard; the page here stands for one that may read it.
+  await page.evaluate(b64=>{const blob=new Blob([Uint8Array.from(atob(b64),c=>c.charCodeAt(0))],{type:'image/png'});Object.defineProperty(navigator,'clipboard',{configurable:true,value:{read:async()=>window.board==='picture'?[{types:['image/png'],getType:async()=>blob}]:[]}});window.board='picture'},bytes.toString('base64'));
+  const pasteItem=async()=>{await page.locator('.cm-line',{hasText:'text'}).click({button:'right'});await page.locator('.orbfin-menu button',{hasText:/^Paste$/}).click()};
+  await arrives('Paste in the menu',pasteItem);
+  // Nothing to paste, a picture that cannot be read, or a folder that cannot be written: each says so.
+  const told=[],{showWarningMessage,showErrorMessage}=vscode.window,{writeFile}=vscode.workspace.fs,says=async(what,act,want)=>{told.length=0;const old=doc.text;await act();for(let i=0;i<100&&!told.length;i++)await page.waitForTimeout(50);assert.match(told.join('|'),want,what);assert.equal(doc.text,old,what)};
+  vscode.window.showWarningMessage=vscode.window.showErrorMessage=async m=>{told.push(m)};
+  await page.evaluate(()=>{window.board=''});await says('an empty clipboard',pasteItem,/no text or picture/);proved('NOTE-14');
+  const dropFile=(name,type,b64)=>page.locator('.cm-content').evaluate((e,[name,type,b64])=>{const d=new DataTransfer(),b=e.querySelector('.note-h1').getBoundingClientRect();d.items.add(new File([Uint8Array.from(atob(b64),c=>c.charCodeAt(0))],name,{type}));e.dispatchEvent(new DragEvent('drop',{dataTransfer:d,clientX:b.x+5,clientY:b.y+5,bubbles:true,cancelable:true}))},[name,type,b64]);
+  await says('an unreadable picture',()=>dropFile('photo.heic','',Buffer.from('not a picture').toString('base64')),/could not be read/);
+  for(const [name,type,data] of [['moving.gif','image/gif','R0lGODlhAQABAIAAAP8AAP///yH5BAAAAAAALAAAAAABAAEAAAICRAEAOw=='],['drawn.svg','image/svg+xml',Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="80" height="40"><rect width="80" height="40"/></svg>').toString('base64')]])await arrives(name,()=>dropFile(name,type,data));
+  // More than the 13 MB that a figure may read: made smaller, and shown.
+  const heavy=await page.evaluate(()=>{const c=document.createElement('canvas');c.width=2400;c.height=2000;const g=c.getContext('2d'),d=g.createImageData(c.width,c.height),v=new Uint32Array(d.data.buffer);let s=1;for(let i=0;i<v.length;i++){s=Math.imul(s,1664525)+1013904223|0;v[i]=s|0xff000000}g.putImageData(d,0,0);return c.toDataURL('image/png').split(',')[1]});
+  assert.ok(heavy.length*.75>13e6);await arrives('a heavy picture',()=>dropFile('heavy.png','image/png',heavy));
+  for(const f of pictures())assert.ok(fs.statSync(path.join(folder,'images',f)).size<13e6,f);
+  proved('NOTE-15');
+  vscode.workspace.fs.writeFile=async()=>{throw Error('EPERM')};await says('a folder that cannot be written',()=>dropFile('a.png','image/png',bytes.toString('base64')),/could not be saved.*EPERM/);
+  vscode.workspace.fs.writeFile=writeFile;Object.assign(vscode.window,{showWarningMessage,showErrorMessage});proved('VSCODE-17');
   // The commands of the extension reach the note.
   await commands['orbfin.insertFigure']();await page.locator('.orbfin-menu').waitFor();await page.keyboard.press('Escape');
   // Another language: the page starts again with every key typed so far, at the same place.
@@ -270,7 +301,7 @@ const mermaidOfCode={id:'vscode.mermaid-markdown-features'};
 async function preview(browser,extend,folder) {
   vscode.extensions.all=[mermaidOfCode];
   const rules=[],escapeHtml=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
-  const md={core:{ruler:{push:(_,f)=>rules.push(f)}},utils:{escapeHtml},renderer:{rules:{fence:(t,i)=>'<pre class="other">'+escapeHtml(t[i].content)+'</pre>'},renderAttrs:t=>t.attrs.map(([k,v])=>' '+k+'="'+escapeHtml(v)+'"').join('')},use(f,o){f(this,o);return this}};
+  const md={core:{ruler:{push:(_,f)=>rules.push(f)}},utils:{escapeHtml},renderer:{render:()=>'',rules:{fence:(t,i)=>'<pre class="other">'+escapeHtml(t[i].content)+'</pre>'},renderAttrs:t=>t.attrs.map(([k,v])=>' '+k+'="'+escapeHtml(v)+'"').join('')},use(f,o){f(this,o);return this}};
   extend(md);
   const fence=content=>({type:'fence',info:'mermaid',content,attrs:[['data-line','3']],attrJoin(k,v){this.attrs.push([k,v])}}),env={currentDocument:Uri.file(path.join(folder,'note.md'))};
   const html=source=>{const tokens=[fence(source)];for(const r of rules)r({tokens});return md.renderer.rules[tokens[0].type](tokens,0,{},env)};
@@ -294,6 +325,21 @@ async function preview(browser,extend,folder) {
   },block.attrs);
   const head=page.locator('.orbfin-code-head');await head.waitFor();assert.match(await head.innerText(),/^Python\s*Copy$/);
   await head.locator('button').click();assert.equal(await page.evaluate(()=>board),'a < 1\n');assert.equal(await head.locator('button').innerText(),'Copied');proved('VSCODE-11');
+  // Pictures: the menu names the note and the next block. The commands put the picture between them.
+  const uri=Uri.file(path.join(folder,'seen.md')),seen=new Document(uri,'# One\r\n\r\ntext\r\n\r\nlast\r\n');
+  await page.evaluate(source=>{document.body.insertAdjacentHTML('afterbegin','<div id="vscode-markdown-preview-data"></div><div class="markdown-body"><h1 data-line="0">One</h1><p data-line="2">text</p><p data-line="4">last</p></div>');document.querySelector('#vscode-markdown-preview-data').dataset.settings=JSON.stringify({source})},uri.toString());
+  const asked=async word=>{await page.locator('.markdown-body',{hasText:'One'}).getByText(word,{exact:true}).click({button:'right'});return JSON.parse(await page.evaluate(()=>document.body.dataset.vscodeContext))};
+  assert.deepEqual(await asked('text'),{preventDefaultContextMenuItems:true,orbfinNote:uri.toString(),orbfinBefore:4});
+  const at=await asked('text'),posted=[],{all}=provider;provider.all=new Set([{uri:uri.toString(),view:{reveal(){}},open:Promise.resolve(),post:async m=>posted.push(m)}]);
+  await commands['orbfin.previewPaste'](at);assert.deepEqual(posted.splice(0),[{type:'paste',at:'# One\n\ntext'.length}]);
+  // The shortcut knows only the tab. The note stays at its own cursor.
+  md.renderer.render([],{}, {currentDocument:uri});vscode.window.tabGroups.activeTabGroup={activeTab:{label:'Preview seen.md'}};
+  await commands['orbfin.previewPaste']();assert.deepEqual(posted.splice(0),[{type:'paste',at:undefined}]);
+  provider.all=all;vscode.window.tabGroups.activeTabGroup={};
+  answer=Uri.file(path.join(dir,'media/icon.png'));await commands['orbfin.previewPicture'](at);
+  assert.match(seen.text,/^# One\r\n\r\ntext\r\n\r\n```orbfin\r\n[^`]*image src="[^"]*icon[^"]*\.png"[^`]*```\r\n\r\nlast\r\n$/);
+  const keys=pack.contributes.keybindings.find(k=>k.command==='orbfin.previewPaste');assert.equal(keys.key,'ctrl+v');assert.match(keys.when,/markdown\.preview.*!inputFocus/,'the shortcut stays out of text fields');
+  proved('VSCODE-16');
   assert.deepEqual(problems,[]);await page.close();
 }
 // VS Code's own Markdown Editor: the page of one block in a frame, with the

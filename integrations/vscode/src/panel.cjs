@@ -4,7 +4,7 @@
 const path=require('node:path');
 const vscode=require('vscode');
 const {figureChange}=require('../lib/dist/orbfin-editor.cjs');
-const {isNote,figures,readPicture,keepPicture,replace,insertAt}=require('./note.cjs');
+const {isNote,figures,readPicture,keepPicture,replace,insertAt,tell}=require('./note.cjs');
 const {t,japanese}=require('./words.cjs');
 
 class FigurePanel {
@@ -83,7 +83,7 @@ class FigurePanel {
   // ---- From the panel ----
   async receive(m) {
     if(m.type==='ready')return this.loaded();
-    if(m.type==='say')return void vscode.window.setStatusBarMessage(m.text,8000);
+    if(m.type==='say')return tell(m);
     if(!this.at)return;
     const {uri}=this.at;
     if(m.type==='picture')return this.post({type:'reply',id:m.id,value:readPicture(uri,m.name)});
