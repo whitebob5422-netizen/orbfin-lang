@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.12.1
+
+- **Paste** in the right-click menu of the Orbfin editor now takes pictures and copied picture files, not only text. / Orbfin のエディタの右クリックの「貼り付け」で、コピーした画像と画像ファイルも入るようにしました。
+- Ctrl+V puts a picture into the selected figure, also in the panel beside the text. On a Mermaid diagram it goes beside the selected part. / 図を選んで Ctrl+V を押すと、その図の中に画像が入ります(横に出る編集画面も)。Mermaid では、選んだ部品に添えます。
+- The Markdown preview takes pictures: right-click for **Paste a Picture into the Note** or **Insert a Picture…**, or press Ctrl+V. / Markdown プレビューの右クリックと Ctrl+V から、ノートに画像を入れられます。
+- GIF, BMP and SVG pictures are converted, and pictures over 13 MB are made smaller. When a picture cannot be read or saved, a notification says why. / GIF、BMP、SVG は変換し、13 MB を超える画像は小さくして入れます。読めない、または保存できないときは、理由を通知します。
+
 ## 0.12.0
 
 - Code blocks show the name of their language and a **Copy** button, in the preview and in the Orbfin editor. / コードブロックに、言語名と、コードだけをコピーするボタンを付けました(プレビューと Orbfin のエディタ)。

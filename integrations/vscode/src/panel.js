@@ -31,7 +31,7 @@ const options={
   onRedo:()=>step(future,past),
   onToggleSource:()=>vscode.postMessage({type:'reveal'}),
   sourceShown:()=>false,
-  onMessage:text=>{hint.textContent=text;vscode.postMessage({type:'say',text})}
+  onMessage:(text,problem=false)=>{hint.textContent=text;vscode.postMessage({type:'say',text,problem})}
 };
 function create(language,source) {
   editor?.destroy();host.replaceChildren();

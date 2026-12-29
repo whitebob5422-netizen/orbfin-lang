@@ -5284,12 +5284,24 @@ function markdownIt(md,options={}) {
   };
 }
 
+// A picture that the browser can show, such as GIF, BMP or SVG, as a PNG.
+async function redraw(blob) {
+  const url=URL.createObjectURL(blob),img=new Image();
+  try{
+    img.src=url;await img.decode();
+    // An SVG may have no size of its own.
+    const c=document.createElement('canvas');c.width=img.naturalWidth||600;c.height=img.naturalHeight||400;
+    c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+    return {url:c.toDataURL('image/png'),w:c.width,h:c.height};
+  }catch{throw new Error('Use a PNG, JPEG or WebP image.')}
+  finally{URL.revokeObjectURL(url)}
+}
 // Read a File, a Blob or a URL that the page may fetch into an asset.
 async function imageAsset(from) {
   const blob=typeof from==='string'?await fetch(from).then(r=>{if(!r.ok)throw new Error('Could not read '+from+'.');return r.blob()}):from;
   const bytes=new Uint8Array(await blob.slice(0,12).arrayBuffer()),is=(at,...b)=>b.every((v,i)=>bytes[at+i]===v);
   const type=is(0,137,80,78,71)?'png':is(0,255,216,255)?'jpeg':is(0,82,73,70,70)&&is(8,87,69,66,80)?'webp':null;
-  if(!type)throw new Error('Use a PNG, JPEG or WebP image.');
+  if(!type)return redraw(blob);
   const url=await new Promise((done,fail)=>{
     const r=new FileReader();r.onload=()=>done(r.result);r.onerror=()=>fail(r.error);
     r.readAsDataURL(new Blob([blob],{type:'image/'+type}));
@@ -5390,7 +5402,7 @@ const words={ja:{
   'Press to add. Pull to a part to connect.':'押すと追加、別の部品まで引くと接続','Press what this annotation is about. Esc cancels.':'注釈を付ける相手を押してください。Esc でやめます。','Pull this end to another part.':'引くと、つなぐ相手を変えられます','Pull to a part to connect.':'別の部品まで引くとつながります。','Pull to a participant to add a message.':'相手まで引くと、やり取りを追加','Pull to move this end. Shift turns in steps of 15°.':'引いて端を動かす。Shift で15度ずつ','Pull to change the size.':'引いて大きさを変える','Pull to rotate. Shift turns in steps of 15°.':'引いて回す。Shift で15度ずつ。押すと角度を選べます',
   'Put a picture beside it…':'画像を添える…',Relation:'関係','Release over the part to connect.':'つなぐ相手の上で離してください。','Remove frame':'囲みを外す','Remove the small picture':'角の画像を外す','Removed, and joined the parts on both sides.':'削除して、前後をつなぎ直しました。','Replace picture…':'画像を替える…','Replaced the picture. Check where the annotations point.':'画像を替えました。注釈の位置を確かめてください。','Reset position':'位置を戻す','Returned to the automatic layout.':'自動配置に戻しました。',
   Reverse:'逆向き',Right:'右へ','Right-click the picture to annotate a point in it.':'画像の上で右クリックすると、画像の中にも注釈を付けられます。',Rotate:'回す',Selected:'選択中',Shape:'図形','Small picture on the corner…':'角に小さく載せる…',Source:'記法',Storage:'保存',Taller:'下を広げる','Taller at the top':'上を広げる',Text:'文字','That cannot be done here.':'この場所では、その操作はできません。','The figure is selected. Press again to delete it.':'図を選びました。もう一度押すと削除します。',
-  'The source cannot be read. Showing the figure before the change.':'記法を読めないので、前の図を表示しています。','The source cannot be read.':'記法を読めません。','This figure is empty.':'この図はまだ空です。','This picture could not be read. Use PNG, JPEG or WebP.':'この画像は読めませんでした。PNG、JPEG、WebP を選んでください。',Up:'上へ',Wider:'右を広げる','Wider on the left':'左を広げる',Words:'文字','Write a note':'説明を書く',has:'持つ',newField:'新しい属性',newMethod:'新しい操作',uses:'使う',
+  'The source cannot be read. Showing the figure before the change.':'記法を読めないので、前の図を表示しています。','The source cannot be read.':'記法を読めません。','This figure is empty.':'この図はまだ空です。','The picture cannot go into this figure now.':'今はこの図に画像を入れられません。','Select a part of the diagram first, then paste the picture.':'先に図の部品を選んでから、画像を貼り付けてください。','This picture could not be read. Use PNG, JPEG or WebP.':'この画像は読めませんでした。PNG、JPEG、WebP を選んでください。',Up:'上へ',Wider:'右を広げる','Wider on the left':'左を広げる',Words:'文字','Write a note':'説明を書く',has:'持つ',newField:'新しい属性',newMethod:'新しい操作',uses:'使う',
   Attribute:'属性',Method:'操作',Association:'関連',Inheritance:'継承',Realization:'実現',Composition:'持つ(強い)',Aggregation:'持つ(弱い)',Dependency:'依存','Line only':'線だけ','Count at start':'元の数','Count at end':'先の数',
   Rectangle:'四角',Circle:'丸',Ellipse:'楕円',Diamond:'ひし形',Triangle:'三角','Straight line':'直線',Polygon:'多角形',Corners:'角の数',Cylinder:'円柱','Speech bubble':'吹き出し','Block arrow':'太い矢印',Star:'星',Rounded:'角丸',Database:'データベース',Hexagon:'六角形','Input and output':'入出力',Decision:'ひし形',
   Arrow:'矢印','Arrows at both ends':'両矢印','Dashed arrow':'点線の矢印','Thick arrow':'太い矢印','No arrowhead':'矢印なし',Solid:'実線','Dashed (reply)':'点線(返事)','Does not wait':'待たない',Lost:'届かない',Fill:'塗る','Bring forward':'前へ','Send backward':'後ろへ',
@@ -7297,6 +7309,7 @@ class FigureEditor {
     try{
       let asset=await imageAsset(file);
       if(this.options.saveImage){
+        asset=await lighter(asset);
         const saved=await this.options.saveImage(file,asset);
         if(!saved)return null;
         const name=typeof saved==='string'?saved:saved.name;
@@ -7312,7 +7325,21 @@ class FigureEditor {
       let i=1;while(has(this.assets,'image'+i)||has(this.options.assets??{},'image'+i))i++;
       await this.keep('image'+i,asset,undefined,true);this.options.onAsset?.('image'+i,asset);
       return ['image'+i,asset];
-    }catch(e){this.say(T('This picture could not be read. Use PNG, JPEG or WebP.'));return null}
+    }catch(e){this.say(T('This picture could not be read. Use PNG, JPEG or WebP.'),true);return null}
+  }
+  // A pasted picture goes to the selected part, or into the figure.
+  async pasteImage(file) {
+    if(this.options.readOnly)return;
+    const empty=!this.bodyOf(this.source).trim(),orbfin=this.language==='orbfin';
+    if(!empty&&(this.failed||!this.model))return this.say(T('The picture cannot go into this figure now.'),true);
+    const target=!orbfin&&this.hit()?.target,below=!empty&&!orbfin&&!target;
+    if(below&&!this.options.onInsert)return this.say(T('Select a part of the diagram first, then paste the picture.'),true);
+    const got=await this.importImage(file);
+    if(!got)return;
+    const whole={language:'orbfin',source:pictureFigure(...got)};
+    if(below)return this.options.onInsert(whole);
+    if(empty)return this.fill(whole);
+    return this.act(s=>orbfin?this.adapter.placeImage(s,this.model,...got,null):this.adapter.addImage(s,target,...got));
   }
   async pickImage() {
     if(this.options.pickImage)return this.options.pickImage();
@@ -7510,7 +7537,8 @@ class FigureEditor {
   }
   undo(){return this.options.onUndo?Promise.resolve(this.options.onUndo()):this.queue=this.queue.then(()=>this.step(this.past,this.future))}
   redo(){return this.options.onRedo?Promise.resolve(this.options.onRedo()):this.queue=this.queue.then(()=>this.step(this.future,this.past))}
-  say(text){(this.options.onMessage??(t=>toast(this.doc,t)))(text)}
+  // problem: something that the person asked for did not happen.
+  say(text,problem=false){(this.options.onMessage??(t=>toast(this.doc,t)))(text,problem)}
   // Run a menu item, whatever form it has.
   async run(item,at) {
     if(item.rename)return this.rename();
@@ -7926,6 +7954,15 @@ class FigureEditor {
       menu.open(doc,this.menuItems(this.contextItems(h,p),p),e.clientX,e.clientY,{back:()=>this.focus(),dark:this.dark});
     });
     this.on(el,'keydown',e=>this.key(e,own(e)));
+    // The figure holds no text, so the page sends the event to the note around
+    // it or to the body. The figure takes the pictures while it is selected.
+    this.on(doc,'paste',e=>{
+      const at=doc.activeElement;
+      if(this.options.readOnly||this.options.pastePictures===false||e.defaultPrevented||!(el.contains(at)||at===doc.body&&active===this)||at.closest?.('input,textarea,select,.orbfin-rename,.orbfin-source'))return;
+      const file=pictureIn(e.clipboardData?.files);
+      if(!file)return;
+      e.preventDefault();e.stopImmediatePropagation();this.pasteImage(file);
+    },true);
     // A press elsewhere ends the selection.
     this.on(doc,'pointerdown',e=>{if(active===this&&!el.contains(e.target)&&!e.target.closest?.('.orbfin-menu,.orbfin-menu-shade'))this.blur()},true);
     const watch=new win.ResizeObserver(()=>{if(this.waiting)this.put(...this.waiting);else this.place()});
@@ -7988,6 +8025,20 @@ function lighten(hex) {
   const v=[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16));
   for(let k=0;k<.9;k+=.05){const c=v.map(x=>x+(255-x)*k);if(c[0]*.299+c[1]*.587+c[2]*.114>150)return 'rgb('+c.map(Math.round).join(',')+')'}
   return '#eee';
+}
+// The first picture among pasted or dropped files. Some systems do not name the
+// type of a rare picture, and then the end of its name tells.
+const pictureIn=list=>[...(list??[])].find(f=>/^image\//.test(f.type)||!f.type&&/\.(heic|heif|avif|tiff?|bmp|gif|svg|png|jpe?g|webp)$/i.test(f.name));
+// Hosts read pictures up to 13 MB. A larger one is made smaller.
+async function lighter(asset,most=12_000_000) {
+  if(asset.url.length*.75<=most)return asset;
+  const img=new Image();img.src=asset.url;await img.decode();
+  for(let k=Math.min(1,5000/Math.max(asset.w,asset.h));;k*=.8){
+    const c=document.createElement('canvas'),g=c.getContext('2d');c.width=Math.max(1,Math.round(asset.w*k));c.height=Math.max(1,Math.round(asset.h*k));
+    g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.drawImage(img,0,0,c.width,c.height);
+    const url=c.toDataURL('image/jpeg',.92);
+    if(url.length*.75<=most)return {url,w:c.width,h:c.height};
+  }
 }
 function toast(doc,text) {
   let t=doc.querySelector('.orbfin-toast');
@@ -8245,7 +8296,6 @@ function codeMirror(modules,options={}) {
     const f=await figureFromImage(file,inView(view));
     if(f)insertFigure(view,f,at);
   };
-  const pictureIn=list=>[...(list??[])].find(f=>/^image\/(png|jpeg|webp)$/.test(f.type));
   const events=EditorView.domEventHandlers({
     contextmenu(e,view) {
       if(options.menu===false||e.target.closest?.('.orbfin-editor')||!view.state.facet(EditorView.editable)||view.state.readOnly)return false;

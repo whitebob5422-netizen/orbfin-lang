@@ -46,12 +46,24 @@ function markdownIt(md,options={}) {
   };
 }
 
+// A picture that the browser can show, such as GIF, BMP or SVG, as a PNG.
+async function redraw(blob) {
+  const url=URL.createObjectURL(blob),img=new Image();
+  try{
+    img.src=url;await img.decode();
+    // An SVG may have no size of its own.
+    const c=document.createElement('canvas');c.width=img.naturalWidth||600;c.height=img.naturalHeight||400;
+    c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+    return {url:c.toDataURL('image/png'),w:c.width,h:c.height};
+  }catch{throw new Error('Use a PNG, JPEG or WebP image.')}
+  finally{URL.revokeObjectURL(url)}
+}
 // Read a File, a Blob or a URL that the page may fetch into an asset.
 async function imageAsset(from) {
   const blob=typeof from==='string'?await fetch(from).then(r=>{if(!r.ok)throw new Error('Could not read '+from+'.');return r.blob()}):from;
   const bytes=new Uint8Array(await blob.slice(0,12).arrayBuffer()),is=(at,...b)=>b.every((v,i)=>bytes[at+i]===v);
   const type=is(0,137,80,78,71)?'png':is(0,255,216,255)?'jpeg':is(0,82,73,70,70)&&is(8,87,69,66,80)?'webp':null;
-  if(!type)throw new Error('Use a PNG, JPEG or WebP image.');
+  if(!type)return redraw(blob);
   const url=await new Promise((done,fail)=>{
     const r=new FileReader();r.onload=()=>done(r.result);r.onerror=()=>fail(r.error);
     r.readAsDataURL(new Blob([blob],{type:'image/'+type}));

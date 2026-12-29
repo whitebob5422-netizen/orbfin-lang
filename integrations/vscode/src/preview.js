@@ -44,6 +44,19 @@ function update() {
     work=work.then(()=>draw(holder,source,key,dark)).catch(e=>console.error(e)).then(()=>{if(holder.waiting===key)holder.waiting=null});
   }
 }
+// ---- Pictures ----
+// The preview cannot write. Its menu tells our commands which note it shows and
+// where the pointer was: the line of the next block, or the end of the note.
+// Paste and Cut of VS Code do nothing here, so ours take their place.
+addEventListener('contextmenu',e=>{
+  let source='';try{source=JSON.parse(document.getElementById('vscode-markdown-preview-data').dataset.settings).source}catch{}
+  if(!source)return;
+  const line=n=>+(n.dataset.line??n.querySelector('[data-line]')?.dataset.line??NaN);
+  const next=[...(document.querySelector('.markdown-body')??document.body).children].find(n=>n.getBoundingClientRect().top>e.clientY&&Number.isFinite(line(n)));
+  let old={};try{old=JSON.parse(document.body.dataset.vscodeContext??'{}')}catch{}
+  document.body.dataset.vscodeContext=JSON.stringify({...old,preventDefaultContextMenuItems:true,orbfinNote:source,orbfinBefore:next?line(next):-1});
+},true);
+
 // ---- Blocks of code ----
 async function copy(text) {
   try{await navigator.clipboard.writeText(text)}

@@ -7,7 +7,7 @@ import {Sync} from './sync.js';
 const vscode=acquireVsCodeApi(),send=m=>vscode.postMessage(m),asked=new Map();
 let note=null,sync=null,serial=0,dark;
 const ask=message=>new Promise(done=>{asked.set(++serial,done);send({...message,id:serial})});
-const say=text=>send({type:'say',text});
+const say=(text,problem=false)=>send({type:'say',text,problem});
 
 // Mermaid takes its colors when it draws.
 const isDark=()=>/\bvscode-(dark|high-contrast(?!-light))\b/.test(document.body.className);
@@ -55,6 +55,7 @@ addEventListener('message',({data:m})=>{
   if(m.type==='settle')sync.settled().then(()=>send({type:'settled',id:m.id}));
   if(m.type==='go'){const at=Math.min(m.at,view.state.doc.length);view.dispatch({selection:{anchor:at},effects:EditorView.scrollIntoView(at,{y:'center'})})}
   if(m.type==='insert')note.openInsertMenu();
+  if(m.type==='paste')note.paste(m.at);
 });
 // VS Code passes keys on to its own shortcuts. Keep those that the note used.
 document.addEventListener('keydown',e=>{if(e.defaultPrevented)e.stopPropagation()});

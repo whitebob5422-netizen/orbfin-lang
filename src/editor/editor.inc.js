@@ -56,6 +56,7 @@ class FigureEditor {
     try{
       let asset=await imageAsset(file);
       if(this.options.saveImage){
+        asset=await lighter(asset);
         const saved=await this.options.saveImage(file,asset);
         if(!saved)return null;
         const name=typeof saved==='string'?saved:saved.name;
@@ -71,7 +72,21 @@ class FigureEditor {
       let i=1;while(has(this.assets,'image'+i)||has(this.options.assets??{},'image'+i))i++;
       await this.keep('image'+i,asset,undefined,true);this.options.onAsset?.('image'+i,asset);
       return ['image'+i,asset];
-    }catch(e){this.say(T('This picture could not be read. Use PNG, JPEG or WebP.'));return null}
+    }catch(e){this.say(T('This picture could not be read. Use PNG, JPEG or WebP.'),true);return null}
+  }
+  // A pasted picture goes to the selected part, or into the figure.
+  async pasteImage(file) {
+    if(this.options.readOnly)return;
+    const empty=!this.bodyOf(this.source).trim(),orbfin=this.language==='orbfin';
+    if(!empty&&(this.failed||!this.model))return this.say(T('The picture cannot go into this figure now.'),true);
+    const target=!orbfin&&this.hit()?.target,below=!empty&&!orbfin&&!target;
+    if(below&&!this.options.onInsert)return this.say(T('Select a part of the diagram first, then paste the picture.'),true);
+    const got=await this.importImage(file);
+    if(!got)return;
+    const whole={language:'orbfin',source:pictureFigure(...got)};
+    if(below)return this.options.onInsert(whole);
+    if(empty)return this.fill(whole);
+    return this.act(s=>orbfin?this.adapter.placeImage(s,this.model,...got,null):this.adapter.addImage(s,target,...got));
   }
   async pickImage() {
     if(this.options.pickImage)return this.options.pickImage();
@@ -269,7 +284,8 @@ class FigureEditor {
   }
   undo(){return this.options.onUndo?Promise.resolve(this.options.onUndo()):this.queue=this.queue.then(()=>this.step(this.past,this.future))}
   redo(){return this.options.onRedo?Promise.resolve(this.options.onRedo()):this.queue=this.queue.then(()=>this.step(this.future,this.past))}
-  say(text){(this.options.onMessage??(t=>toast(this.doc,t)))(text)}
+  // problem: something that the person asked for did not happen.
+  say(text,problem=false){(this.options.onMessage??(t=>toast(this.doc,t)))(text,problem)}
   // Run a menu item, whatever form it has.
   async run(item,at) {
     if(item.rename)return this.rename();
@@ -685,6 +701,15 @@ class FigureEditor {
       menu.open(doc,this.menuItems(this.contextItems(h,p),p),e.clientX,e.clientY,{back:()=>this.focus(),dark:this.dark});
     });
     this.on(el,'keydown',e=>this.key(e,own(e)));
+    // The figure holds no text, so the page sends the event to the note around
+    // it or to the body. The figure takes the pictures while it is selected.
+    this.on(doc,'paste',e=>{
+      const at=doc.activeElement;
+      if(this.options.readOnly||this.options.pastePictures===false||e.defaultPrevented||!(el.contains(at)||at===doc.body&&active===this)||at.closest?.('input,textarea,select,.orbfin-rename,.orbfin-source'))return;
+      const file=pictureIn(e.clipboardData?.files);
+      if(!file)return;
+      e.preventDefault();e.stopImmediatePropagation();this.pasteImage(file);
+    },true);
     // A press elsewhere ends the selection.
     this.on(doc,'pointerdown',e=>{if(active===this&&!el.contains(e.target)&&!e.target.closest?.('.orbfin-menu,.orbfin-menu-shade'))this.blur()},true);
     const watch=new win.ResizeObserver(()=>{if(this.waiting)this.put(...this.waiting);else this.place()});
@@ -747,6 +772,20 @@ function lighten(hex) {
   const v=[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16));
   for(let k=0;k<.9;k+=.05){const c=v.map(x=>x+(255-x)*k);if(c[0]*.299+c[1]*.587+c[2]*.114>150)return 'rgb('+c.map(Math.round).join(',')+')'}
   return '#eee';
+}
+// The first picture among pasted or dropped files. Some systems do not name the
+// type of a rare picture, and then the end of its name tells.
+const pictureIn=list=>[...(list??[])].find(f=>/^image\//.test(f.type)||!f.type&&/\.(heic|heif|avif|tiff?|bmp|gif|svg|png|jpe?g|webp)$/i.test(f.name));
+// Hosts read pictures up to 13 MB. A larger one is made smaller.
+async function lighter(asset,most=12_000_000) {
+  if(asset.url.length*.75<=most)return asset;
+  const img=new Image();img.src=asset.url;await img.decode();
+  for(let k=Math.min(1,5000/Math.max(asset.w,asset.h));;k*=.8){
+    const c=document.createElement('canvas'),g=c.getContext('2d');c.width=Math.max(1,Math.round(asset.w*k));c.height=Math.max(1,Math.round(asset.h*k));
+    g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.drawImage(img,0,0,c.width,c.height);
+    const url=c.toDataURL('image/jpeg',.92);
+    if(url.length*.75<=most)return {url,w:c.width,h:c.height};
+  }
 }
 function toast(doc,text) {
   let t=doc.querySelector('.orbfin-toast');
