@@ -3,6 +3,7 @@
 //   node tests/editor-browser.cjs            the newest version known to work
 //   node tests/editor-browser.cjs 11.17.2    another version
 'use strict';
+const proved=require('./proof.cjs');
 const assert=require('node:assert/strict'),path=require('node:path');
 const {install,known}=require('./mermaid-versions.cjs');
 const {camera}=require('../examples/assets.json');
@@ -51,13 +52,13 @@ async function check(browser,{version,file}) {
   const item=async name=>{await page.locator('.orbfin-menu').getByRole('menuitem',{name}).last().click();await settle()};
   const type=async text=>{await page.locator('.orbfin-rename').fill(text);await page.keyboard.press('Enter');await settle()};
   const by=(p,x,y)=>({x:p.x+x,y:p.y+y});
-  const done=[],step=async(name,run)=>{
-    try{await run();assert.deepEqual(errors,[]);done.push(name)}
+  const done=[],step=async(name,ids,run)=>{
+    try{await run();assert.deepEqual(errors,[]);done.push(name);proved(...ids)}
     catch(e){await page.screenshot({path:process.env.SHOT||'/tmp/editor-failed.png'});console.error(`Mermaid ${version}, ${name}:\n${await page.evaluate(()=>ed.source)}`);throw e}
   };
 
   const flow='flowchart LR\n  a[撮影] --> b{合格?}\n  b -->|はい| c[出荷]\n  d[保管]';
-  await step('move, line up and undo',async()=>{
+  await step('move, line up and undo',['FIGURE-01'],async()=>{
     await open('mermaid',flow);
     const a=await box('a');await pull(a,by(a,70,90),'Alt');
     const s=await source();assert.match(s,/^%% orbfin a move=\[\d+,\d+\]$/m);
@@ -67,7 +68,7 @@ async function check(browser,{version,file}) {
     await page.keyboard.press('Control+Shift+z');assert.equal(await source(),s);
     await page.keyboard.press('Shift+ArrowRight');assert.notEqual(await source(),s);
   });
-  await step('add a part, name it, connect and move ends',async()=>{
+  await step('add a part, name it, connect and move ends',['FIGURE-02'],async()=>{
     await open('mermaid',flow);
     await click('d');
     await pull(await handle('.orbfin-plus',1),await box('c'));
@@ -86,14 +87,14 @@ async function check(browser,{version,file}) {
     await pull(await handle('.orbfin-plus',0),await box('b'));
     assert.match(await source(),new RegExp(`^ *${n} --> b$`,'m'));
   });
-  await step('a new group connects too',async()=>{
+  await step('a new group connects too',['FIGURE-03'],async()=>{
     await open('mermaid',flow);
     await page.locator('.orbfin-bar').getByRole('button',{name:'囲み'}).click();await settle();await type('検査');
     const id=(await source()).match(/subgraph (\w+)\[検査\]/)[1];
     await pull(await handle('.orbfin-plus',0),await box('a'));
     assert.match(await source(),new RegExp(`^ *${id} --> a$`,'m'));
   });
-  await step('notes follow their target',async()=>{
+  await step('notes follow their target',['FIGURE-04','FIGURE-05'],async()=>{
     await open('mermaid',flow);
     await click('b');await tool('注釈');await tool('引き出し線と説明');await type('0.2mm 以上');
     assert.match(await source(),/^%% orbfin note1: note "0.2mm 以上" labels b color=red$/m);
@@ -113,7 +114,7 @@ async function check(browser,{version,file}) {
     await click('b');await page.keyboard.press('Delete');
     const s=await source();assert.doesNotMatch(s,/badge/);assert.match(s,/labels c/);
   });
-  await step('a picture resizes from the opposite corner and takes notes',async()=>{
+  await step('a picture resizes from the opposite corner and takes notes',['FIGURE-06','FIGURE-07'],async()=>{
     await open('mermaid',flow);
     await click('b');await tool('画像');await tool('画像を添える…');
     await page.waitForFunction(()=>/orbfin img1/.test(ed.source));await settle();
@@ -124,7 +125,7 @@ async function check(browser,{version,file}) {
     // Zooming the drawing must not lose the picture.
     assert.equal(await page.locator('.orbfin-stage image').count(),1);
   });
-  await step('sequence and class diagrams',async()=>{
+  await step('sequence and class diagrams',['FIGURE-17'],async()=>{
     await open('mermaid','sequenceDiagram\n  participant A as 画面\n  participant B as サーバー\n  A->>B: 送信');
     await click('B');await pull(await handle('.orbfin-plus',1),await box('A'));
     assert.match(await source(),/B->>A: /);
@@ -134,7 +135,7 @@ async function check(browser,{version,file}) {
     const a=await box('注文');await pull(a,by(a,60,40),'Alt');
     assert.match(await source(),/^%% orbfin 注文 move=/m);
   });
-  await step('rotate a shape with the mouse',async()=>{
+  await step('rotate a shape with the mouse',['FIGURE-08'],async()=>{
     await open('orbfin','a: box "A" at=[200,120] size=[140,60]\nb: box "B" at=[480,120] size=[120,60]\na -> b');
     await click('a');
     const c=await box('a'),k=await handle('.orbfin-turn'),r=Math.hypot(k.x-c.x,k.y-c.y),t=Math.atan2(k.y-c.y,k.x-c.x)+Math.PI/6;
@@ -150,7 +151,7 @@ async function check(browser,{version,file}) {
     await page.keyboard.press('Control+z');await page.keyboard.press('Control+z');await page.keyboard.press('Control+z');
     assert.doesNotMatch(await source(),/rotate/);
   });
-  await step('shapes from the context menu',async()=>{
+  await step('shapes from the context menu',['FIGURE-09'],async()=>{
     await open('orbfin','a: box "A" at=[200,120] size=[140,60]\nb: box "B" at=[480,320] size=[120,60]');
     const b=await box('b');await page.mouse.click(b.x-20,b.y-200,{button:'right'});
     await item('星');assert.match(await source(),/: star at=\[/);
@@ -174,7 +175,7 @@ async function check(browser,{version,file}) {
     for(const g of r.gaps)assert.ok(g>=air[0]&&g<=air[1],`${what}: margins ${r.gaps.map(Math.round)}`);
   };
   const margin=async name=>{await page.evaluate(()=>ed.select(null));await page.mouse.move(...Object.values(await handle('.orbfin-stage')));await page.locator('.orbfin-bar').getByRole('button',{name:'余白'}).click();await item(name)};
-  await step('fit the page without cutting anything off',async()=>{
+  await step('fit the page without cutting anything off',['FIGURE-10'],async()=>{
     const samples=require('../examples/editor-samples.json').filter(s=>s.language==='orbfin');
     for(const s of samples){await open('orbfin',s.source);await margin('中身に合わせる');await onPage([10,34],s.id);const once=await source();await margin('中身に合わせる');assert.equal(await source(),once,'twice')}
     // Thick, turned, shared, noted and off the page on the left.
@@ -185,7 +186,7 @@ async function check(browser,{version,file}) {
     await margin('中身に合わせる');near(+(await source()).match(/slide size=\[(\d+)/)[1],400,1);
     await page.keyboard.press('Control+z');assert.match(await source(),/slide size=\[800,600\]/);
   });
-  await step('the page follows what leaves it',async()=>{
+  await step('the page follows what leaves it',['FIGURE-11'],async()=>{
     await open('orbfin','slide size=[600,300]\na: box "A" at=[200,150] size=[140,60]\nb: box "B" at=[450,150] size=[120,60]\na -> b');
     const a=await box('a');await pull(a,by(a,-190,-120),'Alt');await onPage([15,400],'left and top');
     let s=await source();assert.match(s,/slide size=\[(6[4-9]|7)\d+,3[1-9]\d\]/);
@@ -193,7 +194,7 @@ async function check(browser,{version,file}) {
     const b=await box('b');await pull(b,by(b,200,170),'Alt');await onPage([15,400],'right and bottom');
     await click('b');await page.locator('.orbfin-plus').nth(1).click();await settle();await page.keyboard.press('Escape');await onPage([15,400],'added beside');
   });
-  await step('straight lines and polygons',async()=>{
+  await step('straight lines and polygons',['FIGURE-12'],async()=>{
     await open('orbfin','slide size=[700,400]\na: box "A" at=[120,80] size=[120,60]');
     const o=await box('a');await page.mouse.click(o.x+250,o.y+150,{button:'right'});await item('直線');
     assert.match(await source(),/^s1: line at=\[370,230\] size=200 color=blue$/m);
@@ -213,7 +214,7 @@ async function check(browser,{version,file}) {
     await tool('形');await tool('四角');assert.match(await source(),/^s2: box /m);assert.doesNotMatch(await source(),/sides/);
     await tool('形');await tool('多角形');assert.match(await source(),/^s2: polygon .*sides=6/m);
   });
-  await step('magnified detail keeps one shape and one color',async()=>{
+  await step('magnified detail keeps one shape and one color',['FIGURE-13'],async()=>{
     await open('orbfin','figure annotation "x"\nslide size=[800,600]\nphoto: image src="camera" at=[400,300] size=[800,600] alt="x"');
     const p=await box('photo');await page.mouse.click(p.x-p.w*.2,p.y+p.h*.1,{button:'right'});await item('拡大図');await type('傷');
     let s=await source();assert.match(s,/focus ref=photo/);assert.match(s,/note "傷" labels zoom1/);
@@ -224,16 +225,16 @@ async function check(browser,{version,file}) {
     await tool('枠の形');await tool('丸');assert.match(await source(),/^focus1:.*round/m);
     await tool('色');await tool('青');s=await source();assert.equal(s.match(/=blue/g).length,4,s);
   });
-  await step('a broken edit changes nothing',async()=>{
+  await step('a broken edit changes nothing',[],async()=>{
     await open('mermaid',flow);
     const ok=await page.evaluate(()=>ed.act(s=>({source:s+'\n  ]] broken'})));
     await settle();assert.equal(await source(),flow);assert.ok(!ok);assert.match(await said(),/変えませんでした/);
   });
-  await step('escape ends every mode',async()=>{
+  await step('escape ends every mode',['FIGURE-14'],async()=>{
     const a=await box('a');await page.mouse.move(a.x,a.y);await page.mouse.down();await page.mouse.move(a.x+80,a.y+60,{steps:4});
     await page.keyboard.press('Escape');await page.mouse.up();assert.equal(await source(),flow);
   });
-  await step('dark pages, read only and leaving',async()=>{
+  await step('dark pages, read only and leaving',['FIGURE-15'],async()=>{
     await page.evaluate(()=>{document.body.style.background='#111';document.body.style.color='#eee'});
     await open('mermaid',flow);assert.equal(await page.evaluate(()=>'dark' in ed.element.dataset),true);
     await page.evaluate(()=>{document.body.style.background='';document.body.style.color=''});

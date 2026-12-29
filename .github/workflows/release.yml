@@ -13,13 +13,15 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        with: {fetch-depth: 0}
       - uses: actions/setup-node@v7
         with: {node-version: 22, registry-url: 'https://registry.npmjs.org'}
       - name: Release tag matches the package version
         env:
           TAG: ${{ github.event.release.tag_name }}
         run: test "$TAG" = "v$(node -p "require('./package.json').version")"
-      - run: npm test
+      # Nothing is staged unless every requirement is shown to work.
+      - uses: ./.github/actions/verify
       - name: Committed build matches the source
         run: git diff --exit-code --stat
       - run: npm install --global npm@12

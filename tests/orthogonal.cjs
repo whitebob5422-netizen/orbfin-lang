@@ -1,4 +1,5 @@
 'use strict';
+const proved=require('./proof.cjs');
 const fs=require('node:fs'),assert=require('node:assert/strict');
 const route=new Function(fs.readFileSync(__dirname+'/../src/orthogonal.inc.js','utf8')+';return orthogonalPath')();
 function clear(a,b,r){
@@ -74,4 +75,4 @@ for(let i=0;i<500;i++){
   const lines=Array.from({length:rand(5)},()=>[pair(),pair()]);
   test(a,b,walls,lines,{startAxis:rand(2),endAxis:rand(2)},reachable(a,b,walls));
 }
-console.log('Orthogonal routing passed: 500 oracle checks, 80 staggered barriers, closed walls, path simplification and wire costs.');
+proved('LANG-03');console.log('Orthogonal routing passed: 500 oracle checks, 80 staggered barriers, closed walls, path simplification and wire costs.');

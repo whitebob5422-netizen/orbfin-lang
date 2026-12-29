@@ -7,3 +7,4 @@ integrations/vscode/lib/
 *.tgz
 integrations/powerpoint/site/
 integrations/obsidian/plugin/
+requirements/report/

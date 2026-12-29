@@ -1,5 +1,6 @@
 // note, badge, frame and image shows in Orbfin figures.
 'use strict';
+const proved=require('./proof.cjs');
 const assert=require('node:assert/strict');
 const D=require('orbfin'),A=require('../examples/assets.json');
 const normal=s=>s.replace(/od\d+_/g,'');
@@ -44,4 +45,4 @@ const bare=first.split('\n').filter(l=>!/^\w+: (?:note|badge) /.test(l)).join('\
 const parts=s=>D.parse(s,A).shapes.filter(q=>/^(?:hold__|results|photo$|next$)/.test(q.id)).map(q=>[q.id,q.x,q.y,q.w,q.h]);
 assert.ok(parts(first).length>4);assert.deepEqual(parts(first),parts(bare));
 assert.equal(D.pages(D.format(report2)).length,2);
-console.log('Annotations passed: placement, connectors, groups, photos, round trips, unchanged layouts and 15 invalid inputs.');
+proved('NOTATION-01');console.log('Annotations passed: placement, connectors, groups, photos, round trips, unchanged layouts and 15 invalid inputs.');

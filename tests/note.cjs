@@ -1,5 +1,6 @@
 // The note editor (orbfin/note) in a browser, bundled as an application would.
 'use strict';
+const proved=require('./proof.cjs');
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),os=require('node:os');
 const {install,known,noteModules}=require('./mermaid-versions.cjs');
 const {camera}=require('../examples/assets.json');
@@ -39,11 +40,13 @@ const root=path.join(__dirname,'..'),modules=noteModules();
     // Front matter is not a heading.
     await open('---\ntitle: a\n---\n# 題\n');assert.equal(await page.locator('.note-front').count(),3);assert.equal(await page.locator('.note-h1').count(),1);
 
+    proved('NOTE-01');
     // Writing: lists go on, formats toggle, a block closes itself.
     await open('');await page.keyboard.type('- 一');await keys('Enter');await page.keyboard.type('二');await keys('Enter','Enter');await is('- 一\n- 二\n','list');
     await open('語');await keys('Control+a','Control+b');await is('**語**');await keys('Control+b');await is('語');
     await open('');await page.keyboard.type('```js');await keys('Enter');await page.keyboard.type('1');await is('```js\n1\n```');
     await open('```\na\n```');await keys('Control+End','Enter');await is('```\na\n```\n','the end of a block opens no new one');
+    proved('NOTE-02');
     // A block of code shows its language, and the button copies only the code.
     await open('前\n\n```py title="a"\nif a:\n    b = "`"\n\nc()\n```\n\n- 項目\n\n  ```js\n  if (a)\n    b();\n  ```\n\n> ```\n> 引用\n>\n> 2\n> ```\n\n```zzz\n```\n\n```\n閉じない');
     assert.deepEqual(await page.locator('.note-code-name').allInnerTexts().then(a=>a.map(s=>s.replace('\u200b',''))),['Python','JavaScript','','zzz','']);
@@ -52,13 +55,16 @@ const root=path.join(__dirname,'..'),modules=noteModules();
     }
     assert.equal(await page.locator('.note-copy').last().innerText(),'コピーしました');assert.equal(await page.locator('.note-code-name').count(),5,'the cursor stays outside');
     await line('if a:').click();assert.match(await line('title="a"').innerText(),/^```py title="a"/);assert.equal(await page.locator('.note-copy').count(),5);
+    proved('NOTE-07');
     // Selected code looks selected.
     await line('if a:').click();const spot=await line('if a:').boundingBox(),paper=()=>page.screenshot({clip:{x:spot.x+spot.width/2,y:spot.y+4,width:8,height:8}}),plainPaper=await paper();
     await keys('Home','Shift+ArrowDown','Shift+ArrowDown');await page.waitForTimeout(100);assert.notDeepEqual(await paper(),plainPaper);
+    proved('NOTE-08');
     // The source of a figure has colors too.
     await open('```orbfin\nphoto: image src="a.png" size=[10,20]\n```\n');await page.locator('.orbfin-editor').hover();await page.locator('.orbfin-bar').getByRole('button',{name:'記法'}).click();
     await page.locator('.tok-string',{hasText:'"a.png"'}).waitFor();assert.equal(await page.locator('.tok-property',{hasText:'src'}).count(),1);
 
+    proved('NOTE-10');
     // Tables: cells, a bar inside a cell, rows by Tab, undo, and text below.
     const table='| a | b |\n| --- | :---: |\n| 1 | **2** |';
     await open(table+'\n');assert.equal(await page.locator('.note-table strong').innerText(),'2');
@@ -74,20 +80,23 @@ const root=path.join(__dirname,'..'),modules=noteModules();
     await page.waitForFunction(()=>document.activeElement.tagName==='TH');assert.match(await text(),/^文\n\n\| 列 1 \| 列 2 \| 列 3 \|\n/);
     await page.locator('.note-table th').first().click({button:'right'});await page.locator('.orbfin-menu').getByRole('menuitem',{name:'表を削除'}).click();await page.waitForFunction(()=>!/\|/.test(note.markdown));
 
+    proved('NOTE-03');
     // Figures: from the slash list, and around a picture at the very top.
     await open('');await page.keyboard.type('/円');await page.locator('.cm-tooltip-autocomplete li').first().waitFor();await page.waitForTimeout(100);await keys('Enter');
-    await page.locator('.orbfin-stage svg').waitFor();assert.match(await text(),/^```mermaid\npie/);
+    await page.locator('.orbfin-stage svg').waitFor();assert.match(await text(),/^```mermaid\npie/);proved('NOTE-04');
     await open('![写真](a.png)\n\n後\n');await page.locator('.note-picture').hover();await page.locator('.note-annotate').click();
     await page.locator('.orbfin-stage image').first().waitFor({state:'attached'});assert.match(await text(),/^```orbfin\nfigure annotation "写真"\n[^`]+\n```\n\n後\n$/);
+    proved('NOTE-05');
     // Near the end of a note, the page stays where it is while the figure is drawn.
     await open(Array.from({length:12},(_,i)=>'段落'+i).join('\n\n')+'\n\n![写真](a.png)\n\n後\n');await page.waitForFunction(()=>document.querySelector('.note-picture img')?.naturalWidth>1);
     for(let i=0;i<3;i++){await page.waitForTimeout(200);await page.evaluate(()=>{note.view.scrollDOM.scrollTop+=document.querySelector('.note-picture').getBoundingClientRect().top-20})}
     
     const place=()=>page.evaluate(()=>[note.view.scrollDOM.scrollTop,(document.querySelector('.note-picture')??document.querySelector('.orbfin-block')).getBoundingClientRect().top].map(Math.round)),was=await place();assert.ok(was[0]>100);
     await page.locator('.note-annotate').click();await page.locator('.orbfin-stage image').first().waitFor({state:'attached'});await page.waitForTimeout(300);
-    assert.deepEqual(await place(),was);assert.equal(await page.evaluate(()=>note.view.contentDOM.style.minHeight),'');
+    assert.deepEqual(await place(),was);assert.equal(await page.evaluate(()=>note.view.contentDOM.style.minHeight),'');proved('NOTE-06');
     await page.keyboard.press('Escape');await open('あ');await page.locator('.cm-line').click({button:'right'});await page.locator('.orbfin-menu').getByRole('menuitem',{name:'貼り付け'}).click();await page.waitForFunction(()=>/貼った\n文/.test(note.markdown));
 
+    proved('NOTE-09');
     // Two sides change the text at random. Both must end with the same one.
     for(let seed=1;seed<=60;seed++){
       const [a,b]=await page.evaluate(seed=>{
@@ -106,7 +115,7 @@ const root=path.join(__dirname,'..'),modules=noteModules();
       },seed);
       assert.equal(a,b,'seed '+seed);
     }
-    assert.deepEqual(errors,[]);
+    assert.deepEqual(errors,[]);proved('VSCODE-09');
     console.log('Note editor passed: marks, lists, tables, pictures, figures, menus and 60 histories of two writers.');
   }catch(e){console.error(errors);throw e}
   finally{await browser.close();fs.rmSync(path.dirname(out),{recursive:true,force:true})}

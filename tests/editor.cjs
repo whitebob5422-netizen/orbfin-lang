@@ -1,6 +1,7 @@
 // The parts of the editor that need no page: edits of a note, edits of a
 // diagram's source, and the words of the interface.
 'use strict';
+const proved=require('./proof.cjs');
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const E=require('../dist/orbfin-editor.cjs'),dir=path.join(__dirname,'../src/editor/');
 const files=fs.readdirSync(dir).filter(f=>f.endsWith('.js')),read=f=>fs.readFileSync(dir+f,'utf8');
@@ -42,6 +43,7 @@ assert.equal(D.rename(yaml,key('b'),'no: 1').source,yaml.replace('"x"','"no: 1"'
 assert.match(D.add(yaml,key('a[1]')).source,/ {2}- n: 3\n {2}- New item\nb:/);
 const flow='flowchart LR\n  a["A"] --> b{B} -->|yes| c & d %%x';
 assert.equal(F.parse(flow.replace(' %%x','')).edges.length,3);
+proved('FIGURE-18');
 
 // A connector ends at the contour of a turned shape, not at its box before the turn.
 for(const [angle,reach] of [[0,60],[45,42.4],[90,30],[-30,60]])for(const route of ['',' route=direct']){
@@ -57,4 +59,4 @@ for(const k of used)assert.ok(Object.hasOwn(table,k),'No Japanese for: '+k);
 for(const k of Object.keys(table))assert.ok(used.has(k)||code.includes("'"+k+"'")||/^[a-z]+$/.test(k),'Unused: '+k);
 for(const s of E.samples){assert.ok(s.title.ja&&s.title.en);assert.ok(!/orbfin .*move=/.test(s.source));assert.doesNotMatch(s.en??s.source,/[\u3040-\u30ff\u4e00-\u9fff]/,s.id)}
 assert.match(E.pictureFigure('a b.png',{w:1600,h:800},'x'),/size=\[900,450\] alt="x"$/);
-console.log('Editor sources passed: code blocks, insertion, JSON and YAML edits, '+used.size+' phrases in two languages.');
+proved('FIGURE-21');console.log('Editor sources passed: code blocks, insertion, JSON and YAML edits, '+used.size+' phrases in two languages.');

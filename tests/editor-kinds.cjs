@@ -3,6 +3,7 @@
 //   node tests/editor-kinds.cjs            the newest version known to work
 //   node tests/editor-kinds.cjs 11.17.2    another version
 'use strict';
+const proved=require('./proof.cjs');
 const assert=require('node:assert/strict'),path=require('node:path');
 const {install,known}=require('./mermaid-versions.cjs');
 const {chromium}=require('playwright');
@@ -70,6 +71,6 @@ const run=async([k,n])=>{
       const r=await page.evaluate(run,[k,pages]);await page.close();return {...r,errors};
     }));
     assert.deepEqual(all.flatMap(r=>[...r.problems.filter(p=>!refused.test(p)),...r.errors]),[],'Mermaid '+version);
-    console.log(`Editor kinds on Mermaid ${version} passed: ${all.reduce((n,r)=>n+r.count,0)} actions on ${all.flatMap(r=>r.kinds).length} kinds of figure.`);
+    proved('FIGURE-16');console.log(`Editor kinds on Mermaid ${version} passed: ${all.reduce((n,r)=>n+r.count,0)} actions on ${all.flatMap(r=>r.kinds).length} kinds of figure.`);
   }}finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

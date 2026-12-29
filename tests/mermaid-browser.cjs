@@ -4,6 +4,7 @@
 // Needs Playwright with Chromium, and npm access the first time a version is
 // used. Packages are cached in node_modules/.cache and never enter the build.
 'use strict';
+const proved=require('./proof.cjs');
 const assert=require('node:assert/strict');
 const {execFileSync}=require('node:child_process');
 const fs=require('node:fs');
@@ -179,6 +180,8 @@ async function check(page,name,f) {
         return [view.kind,view.problems.map(p=>p.code),h.querySelectorAll('[data-orbfin-id]').length];
       });
       assert.deepEqual(words,[null,['immovable'],1]);
+      const at={13:['NOTATION-02','NOTATION-05','NOTATION-06'],12:['NOTATION-03'],11:['NOTATION-04']}[major(version)];
+      if(at&&!failures.some(f=>f.startsWith(version+' ')))proved(...at);
       await page.close();
     }
   }finally{await browser.close()}

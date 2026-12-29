@@ -2,6 +2,7 @@
 // using a small DOM double. Layout, mobile gestures and actual print rendering
 // still need to be checked in a browser.
 'use strict';
+const proved=require('./proof.cjs');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -171,6 +172,6 @@ async function main() {
   await click('save');
   assert.equal(downloads[1].name,'local.orbfin');
   assert.equal((await downloads[1].blob.text()).trim(),pic);
-  console.log('Orbfin '+Orbfin.version+' player passed for '+pages.length+' pages (mock DOM).');
+  proved('LANG-14');console.log('Orbfin '+Orbfin.version+' player passed for '+pages.length+' pages (mock DOM).');
 }
 main().catch(e => {console.error(e);process.exitCode=1;});

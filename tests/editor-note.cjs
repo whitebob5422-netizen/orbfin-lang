@@ -1,5 +1,6 @@
 // Figures inside a whole note: a CodeMirror 6 page and a rendered page.
 'use strict';
+const proved=require('./proof.cjs');
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const {install,known,codeMirror}=require('./mermaid-versions.cjs');
 const {camera}=require('../examples/assets.json');
@@ -41,6 +42,8 @@ const note='# 手順\n\n最初の段落。\n\n```mermaid\nflowchart LR\n  a[撮�
     assert.equal(s.slice(0,note.length-1),note.slice(0,-1),'the rest of the note is untouched');
     await page.getByText('最初の段落。').click();await page.keyboard.press('Control+z');await wait('.orbfin-stage svg',1);assert.equal(await text(),note);
 
+    proved('FIGURE-20');
+
     // A picture goes to the host's store, and only its name to the note.
     await page.getByText('次の段落。').click({button:'right'});await pick('図を挿入','自分の画像に注釈を付ける');
     await wait('.orbfin-stage svg',2);s=await text();
@@ -81,7 +84,7 @@ const note='# 手順\n\n最初の段落。\n\n```mermaid\nflowchart LR\n  a[撮�
     await page.locator('.orbfin-editor').press('Control+z');await wait('.orbfin-offer',1);assert.equal(await text(),blank);
     await page.locator('.orbfin-offer h3').click({button:'right'});await pick('図形とポンチ絵','力の図');
     await page.waitForFunction(()=>/^前。\n\n```orbfin\n[^`]+```\n\n後。\n$/.test(cm.state.doc.toString()));await wait('.orbfin-stage>svg',1);
-    await page.evaluate(()=>cm.destroy());
+    await page.evaluate(()=>cm.destroy());proved('FIGURE-19');
 
     // One extension serves two notes, and the host can take it away again.
     const two=await page.evaluate(async camera=>{
@@ -99,6 +102,7 @@ const note='# 手順\n\n最初の段落。\n\n```mermaid\nflowchart LR\n  a[撮�
     },camera);
     assert.deepEqual(two.asked.sort(),[['a.png','one'],['a.png','two']]);
     assert.match(two.source,/^photo: image/);assert.equal(two.folded,true,'the source opens below the figure');assert.equal(two.left,0);
+    proved('EMBED-05');
 
     // A page that already shows the note as HTML.
     const out=await page.evaluate(async note=>{
@@ -114,7 +118,7 @@ const note='# 手順\n\n最初の段落。\n\n```mermaid\nflowchart LR\n  a[撮�
     await page.evaluate(async()=>{const main=document.querySelector('main');main.innerHTML='<pre class="mermaid"></pre>';window.view=await OrbfinEditor.editNote(main,{markdown:'```mermaid\n```\n',mermaid})});
     await page.locator('.orbfin-offer').getByRole('button',{name:'力の図'}).click();await wait('.orbfin-stage>svg',1);
     assert.match(await page.evaluate(()=>view.markdown),/^```orbfin\n[^`]+\n```\n$/);
-    assert.deepEqual(errors,[]);
+    assert.deepEqual(errors,[]);proved('EMBED-06');
     console.log('Notes passed: insertion with previews, pictures in the host\'s store, own menu items, shared history, typing around figures, source in place, deletion and rendered pages.');
   }catch(e){console.error(errors);const p=browser.contexts()[0]?.pages()[0];if(p){await p.screenshot({path:'/tmp/note-failed.png'});console.error(await p.evaluate(()=>[window.cm?.state.doc.toString(),window.said]))}throw e}
   finally{await browser.close()}

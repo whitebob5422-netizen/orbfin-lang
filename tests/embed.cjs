@@ -1,6 +1,7 @@
 // The entry for host applications: images from a folder, the markdown-it
 // plugin, and what the npm package holds.
 'use strict';
+const proved=require('./proof.cjs');
 const assert=require('node:assert/strict');
 const fs=require('node:fs'),os=require('node:os'),path=require('node:path');
 const root=path.resolve(__dirname,'..'),pkg=require('../package.json');
@@ -34,6 +35,7 @@ try{
   const flow='flowchart LR\n a --> b\n%% orbfin a image="a.png"\n%% orbfin p: image src="写真 1.jpg" shows b';
   assert.deepEqual(Object.keys(loadAssets(flow,{dir:notes,language:'mermaid'}).assets),['a.png','写真 1.jpg']);
 }finally{fs.rmSync(dir,{recursive:true,force:true})}
+proved('EMBED-03');
 
 // The plugin replaces one renderer rule and leaves other languages alone.
 const token=(info,content,attrs=null)=>({info,content,attrs,attrGet(k){return this.attrs?.find(a=>a[0]===k)?.[1]??null}});
@@ -51,6 +53,8 @@ assert.match(wrong,/^<pre class="orbfin-error">/);
 assert.ok(!wrong.includes('<img'));
 assert.ok(E.annotated('flowchart LR\n  %% orbfin a icon=x')&&!E.annotated('flowchart LR\n%% orbfinx a'));
 
+proved('EMBED-02');
+
 // Every exported file is in the package and has types. Examples stay out.
 const listed=f=>pkg.files.some(p=>path.matchesGlob?path.matchesGlob(f,p)||f.startsWith(p+'/'):true);
 for(const [name,e] of Object.entries(pkg.exports))for(const f of typeof e==='string'?[e]:Object.values(e)){
@@ -64,5 +68,6 @@ for(const [name,e] of Object.entries(pkg.exports))for(const f of typeof e==='str
       assert.match(d,new RegExp('export declare (?:const|function) '+k+'\\b'),name+' has no type for '+k);
   }
   assert.equal(require('../integrations/vscode/package.json').version,pkg.version);
+  proved('EMBED-04');
   console.log('Embedding passed: images from folders, markdown-it, package files and types.');
 })().catch(e=>{console.error(e);process.exitCode=1});

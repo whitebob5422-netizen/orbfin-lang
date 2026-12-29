@@ -1,0 +1,23 @@
+name: verify
+description: Run every test and compare the results with the list of requirements
+inputs:
+  base:
+    description: The commit whose requirements must still be there
+    default: HEAD^1
+runs:
+  using: composite
+  steps:
+    - run: npm install --no-save playwright@1.63.0
+      shell: bash
+    - run: npx playwright install --with-deps chromium
+      shell: bash
+    - run: node tests/verify.cjs --base "$BASE"
+      shell: bash
+      env:
+        BASE: ${{ inputs.base }}
+    - uses: actions/upload-artifact@v7
+      if: always()
+      with:
+        name: requirements-report
+        path: requirements/report/
+        if-no-files-found: ignore
