@@ -18,7 +18,7 @@
   },
   "engines": {"vscode": "^1.121.0"},
   "categories": ["Visualization", "Education", "Other"],
-  "keywords": ["mermaid", "markdown", "diagram", "flowchart", "image annotation", "annotate", "screenshot", "visual editor", "drag and drop", "作図", "図", "注釈"],
+  "keywords": ["mermaid", "mermaid editor", "visual mermaid editor", "markdown", "markdown editor", "diagram", "diagram editor", "diagram as code", "flowchart", "sequence diagram", "image annotation", "screenshot annotation", "annotate", "screenshot", "draw", "visual editor", "drag and drop", "作図", "図", "注釈"],
   "main": "./extension.cjs",
   "activationEvents": [],
   "capabilities": {

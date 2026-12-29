@@ -1,0 +1,38 @@
+name: metrics
+# Writes the public numbers of the project to metrics.csv on the branch
+# "metrics", every Monday. The extension and the packages collect nothing.
+on:
+  schedule:
+    - cron: '30 0 * * 1'
+  workflow_dispatch:
+permissions:
+  contents: write
+  issues: read
+concurrency: {group: metrics}
+jobs:
+  record:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: {node-version: 22}
+      - name: Open the branch with the numbers
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          if git ls-remote --exit-code origin refs/heads/metrics; then
+            git fetch --depth 1 origin metrics
+            git worktree add --detach "$RUNNER_TEMP/metrics" FETCH_HEAD
+          else
+            git worktree add --detach --no-checkout "$RUNNER_TEMP/metrics"
+            git -C "$RUNNER_TEMP/metrics" checkout --orphan first
+            git -C "$RUNNER_TEMP/metrics" rm -rfq --cached .
+          fi
+      - run: node .github/metrics.cjs "$RUNNER_TEMP/metrics/metrics.csv"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          METRICS_TOKEN: ${{ secrets.METRICS_TOKEN }}
+      - run: |
+          cd "$RUNNER_TEMP/metrics"
+          git add metrics.csv
+          git diff --cached --quiet || { git commit -qm "Numbers of $(date -u +%F)"; git push origin HEAD:refs/heads/metrics; }

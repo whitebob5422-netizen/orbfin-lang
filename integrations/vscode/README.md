@@ -1,6 +1,8 @@
 # Orbfin
 
-Edit Mermaid diagrams with the mouse, annotate screenshots and draw sketches inside your Markdown files. Everything you do is saved as text in the same file, so it stays searchable and easy to review in Git.
+**Annotate Mermaid diagrams and screenshots. Keep it all as text.**
+
+Point a note at any part of a diagram or a picture, and edit diagrams with the mouse, inside your Markdown files. Everything is saved as text in the same file, so it stays searchable and easy to review in Git. No account needed.
 
 ![Moving a part of a flowchart, adding a note to it, then to a photograph, and the text that this leaves in the file](https://raw.githubusercontent.com/whitebob5422-netizen/orbfin-lang/main/integrations/vscode/demo/demo.gif)
 

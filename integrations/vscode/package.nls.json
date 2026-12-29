@@ -1,6 +1,6 @@
 {
   "displayName": "Orbfin: Mermaid Editor & Image Annotation",
-  "description": "Drag Mermaid diagrams into shape, annotate screenshots and draw sketches inside Markdown. Everything stays text in your file.",
+  "description": "Annotate Mermaid diagrams and screenshots in Markdown, and edit them with the mouse. Everything stays text in your file.",
   "virtual": "Pictures are read only from folders on this computer.",
   "menu": "Figures (Orbfin)",
   "menu.connections": "Connections",
