@@ -176,7 +176,9 @@ function overlay(base,kind) {
       if(hit.note){
         const n=hit.note,b=view.boxes.get(n.id),parent=view.boxes.get(n.labels??n.shows);
         if(n.at&&parent?.image&&(n.type==='frame'||n.type==='badge'))return {box:b,keep:n.id,put:(s,x,y)=>OrbfinMermaid.setItem(s,n.id,{at:this.inside(parent,x-(n.offset?.[0]??0),y-(n.offset?.[1]??0))})};
-        return n.type==='frame'?null:{box:b,keep:n.id,put:(s,x,y)=>view.move(n.id,x-b.x,y-b.y,s)};
+        // Read once: the drag redraws the view, and an automatic place moves along.
+        const from=n.offset??view.offsets.get(n.id);
+        return n.type==='frame'||!from?null:{box:b,keep:n.id,put:(s,x,y)=>OrbfinMermaid.setItem(s,n.id,{offset:[Math.round(from[0]+x-b.x),Math.round(from[1]+y-b.y)]})};
       }
       if(!this.movable(hit,view))return null;
       const p=hit.part,b={...p.now};

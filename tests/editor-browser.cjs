@@ -97,7 +97,14 @@ async function check(browser,{version,file}) {
     await open('mermaid',flow);
     await click('b');await tool('注釈');await tool('引き出し線と説明');await type('0.2mm 以上');
     assert.match(await source(),/^%% orbfin note1: note "0.2mm 以上" labels b color=red$/m);
-    const n=await box('note1');await pull(n,by(n,30,60));
+    // Redrawn at every step, a note without a place of its own must not run ahead of the pointer.
+    const n=await box('note1');
+    await page.mouse.move(n.x,n.y);await page.mouse.down();
+    for(let i=1;i<=6;i++){
+      await page.mouse.move(n.x+i*5,n.y+i*10);await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+      const q=await box('note1');near(q.x-n.x,i*5,8,'under the pointer');near(q.y-n.y,i*10,8,'under the pointer');
+    }
+    await page.mouse.up();await page.waitForTimeout(260);await settle();
     assert.match(await source(),/labels b offset=\[-?\d+,-?\d+\] color=red/);
     await tool('色');await tool('青');assert.match(await source(),/color=blue/);
     await tool('相手を変える');await click('c');assert.match(await source(),/labels c/);
