@@ -7,7 +7,8 @@
     "NOTE": "ノートのエディタ",
     "VSCODE": "VS Code の拡張機能",
     "OBSIDIAN": "Obsidian のプラグイン",
-    "POWERPOINT": "PowerPoint のアドイン"
+    "POWERPOINT": "PowerPoint のアドイン",
+    "AI": "AI に渡す手引き"
   },
   "requirements": [
     {"id":"LANG-01","since":"0.8.0","text":"位置と大きさを省いた図形を自動で配置する。`at` と `size` で決めることもできる"},
@@ -110,7 +111,9 @@
     {"id":"POWERPOINT-05","since":"0.10.0","text":"画像としても入れられ、図形に戻せる。スライドの配色に合わせられる"},
     {"id":"POWERPOINT-06","since":"0.10.0","text":"「大きく編集」の画面と、図をやり取りできる"},
     {"id":"POWERPOINT-07","since":"0.10.0","text":"古い PowerPoint では、新しいスライドか画像として入る"},
-    {"id":"POWERPOINT-51","since":"0.10.0","text":"PowerPoint の実物で、図を入れて編集し直せる","human":"図形として入れ、選んで直し、更新する。保存して開き直し、「修復」の表示が出ないことを確かめる"}
+    {"id":"POWERPOINT-51","since":"0.10.0","text":"PowerPoint の実物で、図を入れて編集し直せる","human":"図形として入れ、選んで直し、更新する。保存して開き直し、「修復」の表示が出ないことを確かめる"},
+    {"id":"AI-01","since":"0.13.0","text":"AI に渡す手引き(`skills/orbfin`)の例が、どれもエラーなく描け、注釈の文字が図の中に収まる"},
+    {"id":"AI-51","since":"0.13.0","text":"手引きを渡した AI が、正しく描ける図を文書に入れる","human":"手引きを入れた AI に、流れ図の要る文書と、写真の説明を1つずつ書かせる。Orbfin のエディタで開き、エラーが出ず、注釈が正しい所を指すことを確かめる"}
   ],
   "retired": [],
   "removed": []
