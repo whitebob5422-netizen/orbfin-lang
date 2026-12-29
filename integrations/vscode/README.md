@@ -59,6 +59,7 @@ note1: note "Tighten this first" labels photo at=[74.5%,48%]
 - Pictures can be PNG, JPEG or WebP. Pictures from outside the workspace are copied to an `images` folder beside the note.
 - The extension itself uses no network. Pictures with an `https://` address in a note are loaded from there.
 - The Orbfin editor shows HTML and formulas as text.
+- Choose the language of Orbfin, 日本語 or English, with the setting `orbfin.language`. At first it is the language of VS Code. The menus and command names of VS Code itself always follow VS Code.
 - Turn off the links above figures with the setting `orbfin.codeLens`.
 
 Orbfin is open source under the MIT license. The same editor is available for other applications as the npm package [orbfin](https://www.npmjs.com/package/orbfin). Report problems on [GitHub](https://github.com/whitebob5422-netizen/orbfin-lang/issues).

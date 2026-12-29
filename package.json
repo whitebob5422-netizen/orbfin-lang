@@ -1,6 +1,6 @@
 {
   "name": "orbfin",
-  "version": "0.11.0",
+  "version": "0.11.1",
   "description": "Orbfin is a declarative language for diagrams, image annotations and slides",
   "license": "MIT",
   "main": "./dist/orbfin.cjs",

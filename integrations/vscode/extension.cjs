@@ -10,7 +10,7 @@ const {loadAssets}=require('./lib/node/assets.cjs');
 const {FigurePanel}=require('./src/panel.cjs');
 const {NoteViews}=require('./src/view.cjs');
 const {isNote,figures,folderOf,readPicture,storePicture,replace,insertAt}=require('./src/note.cjs');
-const {t}=vscode.l10n,japanese=/^ja\b/i.test(vscode.env.language);
+const {t,japanese}=require('./src/words.cjs');
 
 // ---- The Markdown preview ----
 function load(source,env,language) {
@@ -76,14 +76,14 @@ async function noteForInsert() {
   if(editor?.document.languageId==='markdown')return editor;
   return vscode.window.showTextDocument(await vscode.workspace.openTextDocument({language:'markdown',content:''}),vscode.ViewColumn.One);
 }
-const groups={connections:t('Connections'),design:t('Design'),plan:t('Planning'),think:t('Thinking'),data:t('Numbers'),shapes:t('Shapes and sketches')};
-const figureOf=s=>({language:s.language,source:japanese?s.source:s.en??s.source});
+const groups=()=>({connections:t('Connections'),design:t('Design'),plan:t('Planning'),think:t('Thinking'),data:t('Numbers'),shapes:t('Shapes and sketches')});
+const figureOf=s=>({language:s.language,source:japanese()?s.source:s.en??s.source});
 async function insertFigure(panel) {
   const editor=await noteForInsert(),items=[{label:'$(file-media) '+t('Annotate a picture…'),picture:true}];
-  for(const [group,label] of Object.entries(groups)){
+  for(const [group,label] of Object.entries(groups())){
     items.push({label,kind:vscode.QuickPickItemKind.Separator});
     // ZenUML needs an add-on that neither VS Code nor this extension holds.
-    for(const s of samples)if(s.group===group&&s.id!=='zenuml')items.push({label:japanese?s.title.ja:s.title.en,description:s.language==='mermaid'?'Mermaid':'Orbfin',sample:s});
+    for(const s of samples)if(s.group===group&&s.id!=='zenuml')items.push({label:japanese()?s.title.ja:s.title.en,description:s.language==='mermaid'?'Mermaid':'Orbfin',sample:s});
   }
   const picked=await vscode.window.showQuickPick(items,{title:t('Insert a figure'),placeHolder:t('Choose a kind of figure. You can edit it with the mouse next.'),matchOnDescription:true});
   if(picked?.picture)return annotatePicture(panel);
@@ -129,7 +129,7 @@ async function askToSave(document) {
 }
 // A real folder, so that pictures can be added and changes can be kept.
 async function openSample(context,panel) {
-  const dir=vscode.Uri.joinPath(context.globalStorageUri,'sample'),note=vscode.Uri.joinPath(dir,japanese?'orbfin.ja.md':'orbfin.md'),fs=vscode.workspace.fs;
+  const dir=vscode.Uri.joinPath(context.globalStorageUri,'sample'),note=vscode.Uri.joinPath(dir,japanese()?'orbfin.ja.md':'orbfin.md'),fs=vscode.workspace.fs;
   const from=name=>vscode.Uri.joinPath(context.extensionUri,'sample',name),fresh=await fs.readFile(from(path.posix.basename(note.path)));
   let old=null;
   try{old=await fs.readFile(note)}catch{}
@@ -179,6 +179,9 @@ exports.activate=context=>{
   command('openText',()=>notes.text());
   command('previewNote',()=>notes.preview());
   add(panel,notes.register(),links.changed,vscode.languages.registerCodeLensProvider([{language:'markdown'},{language:'orbfin'}],links),
-    vscode.workspace.onDidChangeConfiguration(e=>{if(e.affectsConfiguration('orbfin'))links.changed.fire()}));
+    vscode.workspace.onDidChangeConfiguration(e=>{
+      if(e.affectsConfiguration('orbfin'))links.changed.fire();
+      if(e.affectsConfiguration('orbfin.language')){notes.relabel();panel.relabel()}
+    }));
   return {extendMarkdownIt:md=>md.use(markdownIt,{assets:(source,env)=>load(source,env,'orbfin')}).use(menuContext).use(annotatedMermaid)};
 };

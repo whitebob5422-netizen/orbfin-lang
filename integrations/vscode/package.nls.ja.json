@@ -58,6 +58,8 @@
   "command.editFigure": "図をマウスで編集",
   "command.insertFigure": "図を挿入…",
   "command.annotatePicture": "画像に注釈を付ける…",
+  "config.language": "Orbfin の表示言語です。エディタ、図のメニュー、メッセージに使います。VS Code の右クリックのメニューとコマンド名は、VS Code の表示言語に従います。",
+  "config.language.auto": "VS Code に合わせる",
   "config.codeLens": "Markdown の図と画像の上に「マウスで編集」「この画像に注釈を付ける」を表示します。",
   "walk.title": "Orbfin を使ってみる",
   "walk.description": "Markdown のノートで、図を編集し、画像に注釈を付けます。",

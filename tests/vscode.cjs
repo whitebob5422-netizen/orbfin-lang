@@ -17,7 +17,7 @@ class Uri {
 class Position{constructor(line,character){Object.assign(this,{line,character})}}
 class Range{constructor(a,b,c,d){if(typeof a==='number'){this.start={line:a,character:b};this.end={line:c,character:d}}else{this.start=a;this.end=b}}}
 class EventEmitter{constructor(){this.all=[];this.event=f=>{this.all.push(f);return {dispose(){}}}}fire(e){this.all.forEach(f=>f(e))}}
-const changed=new EventEmitter(),selected=new EventEmitter(),closed=new EventEmitter(),saving=new EventEmitter(),commands={},documents=[],asked=[];
+const changed=new EventEmitter(),selected=new EventEmitter(),closed=new EventEmitter(),saving=new EventEmitter(),configured=new EventEmitter(),commands={},documents=[],settings={codeLens:true,language:'auto'};
 let editor=null,view=null,answer=null,lens=null,provider=null;const opened=[];
 class Document {
   constructor(uri,text,languageId='markdown'){Object.assign(this,{uri,text,languageId,version:1,isUntitled:uri.scheme==='untitled'});documents.push(this)}
@@ -34,10 +34,10 @@ class Document {
 const vscode={Uri,Range,Position,EventEmitter,ViewColumn:{One:1,Beside:-2},EndOfLine:{LF:1,CRLF:2},QuickPickItemKind:{Separator:-1},TextEditorSelectionChangeKind:{Keyboard:1,Mouse:2},TextEditorRevealType:{},
   CodeLens:class{constructor(range,command){Object.assign(this,{range,command})}},
   WorkspaceEdit:class{all=[];replace(uri,range,text){this.uri=uri;this.all.push({range,text})}},
-  env:{language:'en',openExternal:async u=>opened.push(u),clipboard:{writeText:async()=>{},readText:async()=>''}},l10n:{t:(s,...a)=>{asked.push(s);return s.replace(/\{(\d)\}/g,(_,i)=>a[i])}},
+  env:{language:'en',openExternal:async u=>opened.push(u),clipboard:{writeText:async()=>{},readText:async()=>''}},
   commands:{executeCommand:async(...a)=>{opened.push(a)},registerCommand:(n,f)=>{commands[n]=f;return {dispose(){}}}},
   languages:{registerCodeLensProvider:(_,p)=>{lens=p;return {dispose(){}}}},
-  workspace:{textDocuments:documents,getWorkspaceFolder:()=>undefined,getConfiguration:()=>({get:()=>true}),onDidChangeTextDocument:changed.event,onDidCloseTextDocument:closed.event,onDidChangeConfiguration:()=>({dispose(){}}),
+  workspace:{textDocuments:documents,getWorkspaceFolder:()=>undefined,getConfiguration:()=>({get:k=>settings[k]}),onDidChangeTextDocument:changed.event,onDidCloseTextDocument:closed.event,onDidChangeConfiguration:configured.event,
     openTextDocument:async u=>documents.find(d=>d.uri.toString()===u.toString()),
     applyEdit:async e=>{const d=documents.find(d=>d.uri.toString()===e.uri.toString());for(const {range,text} of e.all.reverse())d.edit(d.offsetAt(range.start),d.offsetAt(range.end),text);return true},
     onWillSaveTextDocument:saving.event,
@@ -79,6 +79,12 @@ Module._load=(name,...rest)=>name==='vscode'?vscode:load(name,...rest);
   assert.equal(typeof extendMarkdownIt,'function');
   const links=lens.provideCodeLenses(note).map(l=>[l.command.command,l.range.start.line]);
   assert.deepEqual(links,[['orbfin.editFigure',2],['orbfin.annotatePicture',7]]);
+  // The setting wins over the language of VS Code, in both directions.
+  const title=()=>lens.provideCodeLenses(note)[0].command.title;
+  for(const [setting,language,want] of [['auto','en','Edit with the mouse'],['auto','ja','マウスで編集'],['ja','en','マウスで編集'],['en','ja','Edit with the mouse']]){
+    settings.language=setting;vscode.env.language=language;assert.equal(title(),'$(edit) '+want);
+  }
+  settings.language='auto';vscode.env.language='en';
   const windows=()=>assert.doesNotMatch(note.text,/[^\r]\n|\r(?!\n)/,'mixed line ends');
 
   const {chromium}=require('playwright'),browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined});
@@ -161,6 +167,11 @@ Module._load=(name,...rest)=>name==='vscode'?vscode:load(name,...rest);
     const bare=new Document(Uri.file(path.join(folder,'b.orbfin')),'','orbfin');
     await commands['orbfin.editFigure'](bare.uri,0);await offer.waitFor();assert.equal(await kind('Flowchart').count(),0);
     await kind('Forces').click();for(let i=0;i<100&&!bare.text;i++)await page.waitForTimeout(50);assert.doesNotMatch(bare.text,/```/);assert.ok(bare.text);
+    // The panel turns to another language with the figure it shows.
+    await commands['orbfin.editFigure'](file.uri,0);await shows('Alone');
+    settings.language='ja';configured.fire({affectsConfiguration:k=>'orbfin.language'.startsWith(k)});
+    await page.goto('http://orbfin.test/panel');await shows('Alone');assert.match(await page.locator('#hint').textContent(),/^引くと移動/);
+    assert.equal(view.title,'図: a.orbfin');settings.language='auto';
     await noteEditor(browser,folder);
     await preview(browser,extendMarkdownIt,folder);
     assert.deepEqual(problems,[]);
@@ -195,7 +206,17 @@ async function noteEditor(browser,folder) {
   await page.waitForFunction(()=>document.querySelector('.note-picture img')?.naturalWidth>100);
   await page.locator('.note-link',{hasText:'run'}).click();await page.waitForTimeout(100);assert.deepEqual(opened,[]);
   // The commands of the extension reach the note.
-  await commands['orbfin.insertFigure']();await page.locator('.orbfin-menu').waitFor();
+  await commands['orbfin.insertFigure']();await page.locator('.orbfin-menu').waitFor();await page.keyboard.press('Escape');
+  // Another language: the page starts again with every key typed so far, at the same place.
+  await page.locator('.cm-line',{hasText:'text'}).click();await page.keyboard.press('End');await page.keyboard.type(' last');
+  const before=webview.html;settings.language='ja';configured.fire({affectsConfiguration:k=>'orbfin.language'.startsWith(k)});
+  for(let i=0;i<80&&webview.html===before;i++)await page.waitForTimeout(50);
+  assert.match(webview.html,/<html lang="ja">/);assert.match(doc.text,/text.* last\r\n/);const kept=doc.text;
+  await page.goto('http://orbfin.test/');await page.locator('.note-h1',{hasText:'Another title'}).waitFor();
+  assert.equal(await page.evaluate(()=>document.activeElement.className.includes('cm-content')),false,'the focus stays where it was');
+  await page.locator('.cm-content').focus();await page.keyboard.type('!');await is(kept.replace(' last',' last!'),'the place is kept');
+  await commands['orbfin.insertFigure']();await page.locator('.orbfin-menu button',{hasText:'つながり'}).waitFor();
+  settings.language='auto';
   assert.deepEqual(problems,[]);await page.close();
 }
 // The Markdown preview, beside an extension that draws every Mermaid block itself.

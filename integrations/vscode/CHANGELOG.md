@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.11.1
+
+- The setting `orbfin.language` shows Orbfin in Japanese or English whatever the language of VS Code is. Open editors change at once. / 設定 `orbfin.language` で、VS Code が英語表示のままでも Orbfin を日本語にできます。
+
 ## 0.11.0
 
 - The Orbfin editor: write text, tables and figures in one place, with their finished look. Open it with the button at the top right of any Markdown file, from the Explorer, or with Ctrl+Alt+O.

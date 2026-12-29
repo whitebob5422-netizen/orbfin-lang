@@ -5,7 +5,7 @@ const path=require('node:path');
 const vscode=require('vscode');
 const {figureChange}=require('../lib/dist/orbfin-editor.cjs');
 const {isNote,figures,readPicture,keepPicture,replace,insertAt}=require('./note.cjs');
-const {t}=vscode.l10n;
+const {t,japanese}=require('./words.cjs');
 
 class FigurePanel {
   constructor(extension) {
@@ -18,11 +18,11 @@ class FigurePanel {
   }
   dispose(){this.view?.dispose();for(const s of this.stops)s.dispose()}
   figure(document){return figures(document).find(f=>f.start===this.at.start)}
-  async open(document,start) {
+  async open(document,start,show=true) {
     this.at={uri:document.uri,start};
     if(!this.figure(document))return;
     if(!this.view)this.create();
-    else this.view.reveal(undefined,true);
+    else if(show)this.view.reveal(undefined,true);
     this.view.title=t('Figure: {0}',path.posix.basename(document.uri.path));
     this.show(document,true);
   }
@@ -32,13 +32,20 @@ class FigurePanel {
     view.iconPath=Uri.joinPath(this.extension,'media','icon.png');
     const url=name=>view.webview.asWebviewUri(Uri.joinPath(files,name)),source=view.webview.cspSource;
     // Mermaid and the editor place their styles in the page.
-    view.webview.html='<!DOCTYPE html><html lang="'+(/^ja\b/i.test(vscode.env.language)?'ja':'en')+'"><head><meta charset="utf-8">'+
+    this.page=()=>'<!DOCTYPE html><html lang="'+(japanese()?'ja':'en')+'"><head><meta charset="utf-8">'+
       '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src '+source+'; style-src '+source+' \'unsafe-inline\'; img-src '+source+' data: blob:; font-src '+source+' data:">'+
       ['dist/orbfin-editor.css','panel.css'].map(f=>'<link rel="stylesheet" href="'+url(f)+'">').join('')+'</head><body><main></main><p id="hint"></p>'+
       ['mermaid.min.js','dist/orbfin-editor.js','panel.js'].map(f=>'<script src="'+url(f)+'"></script>').join('')+'</body></html>';
-    this.ready=new Promise(done=>{this.loaded=done});
+    this.load();
     view.webview.onDidReceiveMessage(m=>{this.work=this.work.then(()=>this.receive(m)).catch(e=>console.error(e))});
     view.onDidDispose(()=>{this.view=null;this.at=null});
+  }
+  load(){this.ready=new Promise(done=>{this.loaded=done});this.view.webview.html=this.page()}
+  /** The page again, in the language of now. */
+  async relabel() {
+    if(!this.view||!this.at)return;
+    const {uri}=this.at;this.load();
+    await this.open(await vscode.workspace.openTextDocument(uri),this.at.start,false);
   }
   async post(message){await this.ready;await this.view?.webview.postMessage(message)}
   // fresh starts a new figure. Otherwise the panel keeps its selection.

@@ -11,4 +11,4 @@ let japanese=false;
 export const setWords=locale=>{japanese=locale==='ja'};
 export const w=key=>japanese?ja[key]??key:key;
 // The search panel and other parts of CodeMirror.
-export const phrases=()=>japanese?{Find:'検索',Replace:'置換',next:'次へ',previous:'前へ',all:'すべて','match case':'大文字と小文字を区別',regexp:'正規表現','by word':'単語単位',replace:'置換','replace all':'すべて置換',close:'閉じる'}:{};
+export const phrases=()=>japanese?{Find:'検索',Replace:'置換',next:'次へ',previous:'前へ',all:'すべて','match case':'大文字と小文字を区別',regexp:'正規表現','by word':'単語単位',replace:'置換','replace all':'すべて置換',close:'閉じる','current match':'現在の一致','on line':'行','replaced $ matches':'$件を置換しました','replaced match on line $':'$行目を置換しました',Completions:'候補','Control character':'制御文字','Selection deleted':'選択した部分を削除しました'}:{};
