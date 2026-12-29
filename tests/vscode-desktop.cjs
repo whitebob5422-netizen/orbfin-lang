@@ -9,8 +9,8 @@ if(!code||!vsix)throw Error('Set ORBFIN_CODE and ORBFIN_VSIX.');
 const temp=fs.mkdtempSync(path.join(os.tmpdir(),'orbfin-desktop-')),notes=path.join(temp,'メモ 帳'),shots=process.env.ORBFIN_SHOTS;
 fs.mkdirSync(notes);fs.mkdirSync(path.join(temp,'user','User'),{recursive:true});if(shots)fs.mkdirSync(shots,{recursive:true});
 fs.writeFileSync(path.join(temp,'user','User','settings.json'),JSON.stringify({'telemetry.telemetryLevel':'off','update.mode':'none','workbench.startupEditor':'none','security.workspace.trust.enabled':false,
-  // Menus and dialogs that a test can press.
-  'window.menuStyle':'custom','window.dialogStyle':'custom','files.simpleDialog.enable':true,'files.autoSave':'afterDelay','files.autoSaveDelay':100,'orbfin.language':'en','workbench.secondarySideBar.defaultVisibility':'hidden'}));
+  // Menus and questions that a test can press.
+  'window.menuStyle':'custom','window.dialogStyle':'custom','files.autoSave':'afterDelay','files.autoSaveDelay':100,'orbfin.language':'en','workbench.secondarySideBar.defaultVisibility':'hidden'}));
 const env={...process.env};delete env.ELECTRON_RUN_AS_NODE;
 const places=['--user-data-dir='+path.join(temp,'user'),'--extensions-dir='+path.join(temp,'extensions'),...(process.platform==='linux'?['--no-sandbox','--disable-gpu']:[])];
 {
@@ -24,9 +24,12 @@ const text='# One\n\ntext\n\nlast\n',fence='```',shape='# One\n\n'+fence+'orbfin
 // ORBFIN_PART=2/3 runs every third case, from the second on.
 const [part,parts]=(process.env.ORBFIN_PART??'1/1').split('/').map(Number);
 let failed=0,serial=0,count=0;
+setTimeout(()=>{console.error('FAILED: stopped after 5 minutes.');process.exit(1)},300000).unref();
 (async()=>{
   const app=await _electron.launch({executablePath:code,args:[...places,'--skip-welcome','--skip-release-notes','--disable-workspace-trust',notes],env,timeout:90000});
   const page=await app.firstWindow();page.setDefaultTimeout(8000);await page.waitForSelector('.monaco-workbench',{timeout:90000});await page.waitForTimeout(5000);
+  // The dialog of the system stops everything until a person answers. Here the answer is always the same file.
+  await app.evaluate(({dialog},f)=>{dialog.showOpenDialog=async()=>({canceled:false,filePaths:[f]})},png);
   console.log('VS Code '+await app.evaluate(({app})=>app.getVersion())+' on '+process.platform);
   const copyPicture=()=>app.evaluate(({clipboard,nativeImage},f)=>{clipboard.clear();clipboard.writeImage(nativeImage.createFromPath(f))},png);
   const copyText=()=>app.evaluate(({clipboard})=>{clipboard.clear();clipboard.writeText('pasted words')});
@@ -78,7 +81,7 @@ let failed=0,serial=0,count=0;
   await run('Preview: Paste a Picture in the menu',text,async o=>{await copyPicture();const f=await o.preview();await f.locator('p',{hasText:'text'}).click({button:'right'});await menu('Paste a Picture');await frame('.orbfin-note')},below);
   await run('Preview: Ctrl+V',text,async o=>{await copyPicture();const f=await o.preview();await f.locator('p',{hasText:'text'}).click();await page.keyboard.press('Control+v');await frame('.orbfin-note')},picture);
   await run('Preview beside the Orbfin editor: Ctrl+V',text,async o=>{await copyPicture();const e=await o.note();await line(e).click();await page.locator('.editor-actions a.codicon-open-preview').first().click();const f=await frame('.markdown-body');await page.waitForTimeout(800);await f.locator('p',{hasText:'text'}).click();await page.keyboard.press('Control+v')},below);
-  await run('Preview: Insert a Picture in the menu',text,async o=>{const f=await o.preview();await f.locator('p',{hasText:'text'}).click({button:'right'});await menu('Insert a Picture');const box=page.locator('.quick-input-box input');await box.waitFor();await page.waitForTimeout(500);await box.fill(png);await page.waitForTimeout(500);await page.keyboard.press('Enter');await f.locator('svg image').first().waitFor({state:'attached'})},below);
+  await run('Preview: Insert a Picture in the menu',text,async o=>{const f=await o.preview();await f.locator('p',{hasText:'text'}).click({button:'right'});await menu('Insert a Picture');await f.locator('svg image').first().waitFor({state:'attached'})},below);
   await run('Preview: Copy in the menu',text,async o=>{
     await app.evaluate(({clipboard})=>clipboard.clear());const f=await o.preview();await f.locator('p',{hasText:'text'}).dblclick({position:{x:8,y:8}});await f.locator('p',{hasText:'text'}).click({button:'right',position:{x:8,y:8}});await menu('Copy');
     await until(async()=>await app.evaluate(({clipboard})=>clipboard.readText())==='text','nothing was copied');
