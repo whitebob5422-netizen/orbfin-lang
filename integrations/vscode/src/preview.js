@@ -1,40 +1,49 @@
-// Runs in the preview after the bundled annotations. VS Code keeps the source
-// of each diagram it has drawn in data-vscode-context.
+// Runs in the preview after the bundled annotations. Draws the Mermaid diagrams
+// that have annotations, with a Mermaid of its own.
 (()=>{
 'use strict';
-const {OrbfinMermaid,annotated,problemList,icons}=OrbfinEmbed;
-const done=new WeakMap();
-function sourceOf(holder) {
-  try{return JSON.parse(holder.dataset.vscodeContext).mermaidSource}catch{return null}
+const {OrbfinMermaid,problemList,icons}=OrbfinEmbed,{nonce,src}=document.currentScript;
+const drawn=new Map();
+let library=null,serial=0,work=Promise.resolve();
+const isDark=()=>/\bvscode-(dark|high-contrast(?!-light))\b/.test(document.body.className);
+const read=holder=>{try{return JSON.parse(holder.dataset.vscodeContext).orbfinSource}catch{return null}};
+// Mermaid is large, so it loads with the first such diagram. Another extension
+// may have put its own under the same name. Leave that one in place.
+const load=()=>library??=new Promise((done,fail)=>{
+  const s=document.createElement('script'),old=Object.getOwnPropertyDescriptor(window,'mermaid');
+  s.nonce=nonce;s.src=new URL('mermaid.min.js',src).href;
+  s.onload=()=>{const ours=window.mermaid;if(old)Object.defineProperty(window,'mermaid',old);done(ours)};
+  s.onerror=()=>{library=null;fail(Error('Mermaid could not be loaded.'))};
+  document.head.append(s);
+});
+async function draw(holder,source,key,dark) {
+  const mermaid=await load();
+  if(!holder.isConnected||read(holder)!==source)return;
+  mermaid.initialize({startOnLoad:false,suppressErrorRendering:true,theme:dark?'dark':'default'});
+  let problems=[];
+  try{
+    const {svg}=await mermaid.render('orbfin-preview-'+(++serial),source);
+    holder.innerHTML=svg;
+    let assets={};try{assets=JSON.parse(holder.dataset.assets??'{}')}catch{}
+    problems=OrbfinMermaid.apply(holder.querySelector('svg'),source,{assets,icons}).problems;
+  }catch(e){problems=[{message:e.message}]}
+  if(problems.length)holder.append(problemList(document,problems));
+  holder.drawn=key;drawn.set(key,holder.innerHTML);
+  if(drawn.size>60)drawn.delete(drawn.keys().next().value);
 }
-function assets() {
-  try{return JSON.parse(document.getElementById('orbfin-assets').dataset.assets)}catch{return {}}
-}
-function annotate() {
-  let images;
-  for(const holder of document.querySelectorAll('.mermaid')){
-    const svg=holder.querySelector('svg'),source=sourceOf(holder);
-    if(!svg||typeof source!=='string'||!annotated(source)||done.has(svg))continue;
-    done.set(svg,true);
-    let problems;
-    try{problems=OrbfinMermaid.apply(svg,source,{assets:images??=assets(),icons}).problems}
-    catch(e){problems=[{message:e.message}]}
-    const outer=holder.closest('.mermaid-wrapper')??holder;
-    // A change of theme draws the same block again.
-    if(outer.nextElementSibling?.classList.contains('orbfin-problems'))outer.nextElementSibling.remove();
-    if(problems.length)outer.after(problemList(document,problems));
-    // Annotations may enlarge the drawing. VS Code fits its frame to the
-    // drawing whenever the height of the frame changes.
-    const frame=holder.closest('.mermaid-wrapper');
-    if(frame)frame.style.height=frame.getBoundingClientRect().height+1+'px';
+function update() {
+  const dark=isDark();
+  for(const holder of document.querySelectorAll('.orbfin-mermaid')){
+    const source=read(holder),key=dark+(holder.dataset.assets??'')+source;
+    if(typeof source!=='string'||holder.drawn===key&&holder.querySelector('svg,.orbfin-problems'))continue;
+    // Every edit of the note brings the plain block back. Put a known drawing
+    // there at once, before the page is painted.
+    if(drawn.has(key)){holder.innerHTML=drawn.get(key);holder.drawn=key;continue}
+    if(holder.waiting===key)continue;
+    holder.waiting=key;
+    work=work.then(()=>draw(holder,source,key,dark)).catch(e=>console.error(e)).then(()=>{if(holder.waiting===key)holder.waiting=null});
   }
 }
-let waiting=false;
-new MutationObserver(()=>{
-  if(waiting)return;
-  waiting=true;
-  // Wait until VS Code has given the diagram its size.
-  requestAnimationFrame(()=>requestAnimationFrame(()=>{waiting=false;annotate()}));
-}).observe(document.body,{childList:true,subtree:true});
-annotate();
+new MutationObserver(update).observe(document.documentElement,{childList:true,subtree:true,attributes:true,attributeFilter:['class','data-vscode-context']});
+update();
 })();

@@ -30,4 +30,16 @@ function codeMirror(base) {
   }
   return {modules,imports};
 }
-module.exports={known,install,codeMirror};
+// What the VS Code extension bundles: its packages, without the packaging tool.
+function noteModules() {
+  const wanted=Object.entries(require('../integrations/vscode/package.json').devDependencies).filter(([n])=>!/vsce|^mermaid$/.test(n)).map(([n,v])=>n+'@'+v);
+  const dir=path.join(root,'node_modules/.cache/orbfin-note'),mark=path.join(dir,'installed.txt');
+  if(!fs.existsSync(mark)||fs.readFileSync(mark,'utf8')!==wanted.join('\n')){
+    fs.mkdirSync(dir,{recursive:true});
+    fs.writeFileSync(path.join(dir,'package.json'),'{"private":true}');
+    npm('install','--prefix',dir,'--ignore-scripts','--no-audit','--no-fund','--no-save',...wanted);
+    fs.writeFileSync(mark,wanted.join('\n'));
+  }
+  return path.join(dir,'node_modules');
+}
+module.exports={known,install,codeMirror,noteModules};

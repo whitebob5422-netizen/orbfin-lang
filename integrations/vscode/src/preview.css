@@ -1,1 +1,3 @@
 body.vscode-body{--orbfin-paper:var(--vscode-editor-background)}
+.orbfin-mermaid{margin:1em 0;text-align:center}
+.orbfin-mermaid pre{text-align:left}

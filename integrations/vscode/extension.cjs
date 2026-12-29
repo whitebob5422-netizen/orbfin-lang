@@ -1,6 +1,6 @@
-// Three things: figures in the Markdown preview, an editor for them beside the
-// text, and commands that put new figures into a note. VS Code draws Mermaid in
-// the preview by itself since 1.121.
+// Four things: an editor for a whole note, with its figures in place, figures in
+// the Markdown preview, an editor for one figure beside the text, and commands
+// that put new figures into a note.
 'use strict';
 const path=require('node:path');
 const vscode=require('vscode');
@@ -8,6 +8,7 @@ const {markdownIt,assetNames,annotated}=require('./lib/dist/orbfin-embed.cjs');
 const {samples,pictureFigure}=require('./lib/dist/orbfin-editor.cjs');
 const {loadAssets}=require('./lib/node/assets.cjs');
 const {FigurePanel}=require('./src/panel.cjs');
+const {NoteViews}=require('./src/view.cjs');
 const {isNote,figures,folderOf,readPicture,storePicture,replace,insertAt}=require('./src/note.cjs');
 const {t}=vscode.l10n,japanese=/^ja\b/i.test(vscode.env.language);
 
@@ -17,19 +18,18 @@ function load(source,env,language) {
   if(!at)return {};
   try{return loadAssets(source,{...at,language}).assets}catch{return {}}
 }
-// VS Code names the document only while rendering, not while parsing. Leave a
-// token for the sources, and read their images when it is rendered.
-function mermaidAssets(md) {
-  md.core.ruler.push('orbfin_assets',state=>{
-    const sources=state.tokens.filter(t=>t.type==='fence'&&/^mermaid\b/i.test(t.info.trim())&&annotated(t.content)&&assetNames(t.content,'mermaid').length).map(t=>t.content);
-    if(!sources.length)return;
-    const token=new state.Token('orbfin_assets','',0);
-    token.meta={sources};
-    state.tokens.push(token);
+// A Mermaid diagram with annotations is drawn by the preview script of this
+// extension. Other Mermaid extensions and VS Code draw in their own ways and
+// would drop the annotations, so the block is taken before they see it.
+function annotatedMermaid(md) {
+  md.core.ruler.push('orbfin_mermaid',state=>{
+    for(const t of state.tokens)if(t.type==='fence'&&/^mermaid\b/i.test(t.info.trim())&&annotated(t.content))t.type='orbfin_mermaid';
   });
-  md.renderer.rules.orbfin_assets=(tokens,i,options,env)=>{
-    const assets=Object.assign({},...tokens[i].meta.sources.map(s=>load(s,env,'mermaid')));
-    return '<div id="orbfin-assets" hidden data-assets="'+md.utils.escapeHtml(JSON.stringify(assets))+'"></div>\n';
+  md.renderer.rules.orbfin_mermaid=(tokens,i,options,env)=>{
+    const source=tokens[i].content,e=md.utils.escapeHtml,names=assetNames(source,'mermaid');
+    tokens[i].attrJoin('class','orbfin-mermaid');
+    return '<div'+md.renderer.renderAttrs(tokens[i])+' data-vscode-context="'+e(JSON.stringify({webviewSection:'orbfin',orbfinSource:source}))+'"'+
+      (names.length?' data-assets="'+e(JSON.stringify(load(source,env,'mermaid')))+'"':'')+'><pre><code>'+e(source)+'</code></pre></div>\n';
   };
 }
 // The menu of the preview passes this on to the command. VS Code does the same
@@ -165,15 +165,20 @@ class Links {
 }
 
 exports.activate=context=>{
-  const panel=new FigurePanel(context.extensionUri),links=new Links(),add=(...all)=>context.subscriptions.push(...all);
+  const panel=new FigurePanel(context.extensionUri),links=new Links(),notes=new NoteViews(context.extensionUri),add=(...all)=>context.subscriptions.push(...all);
   const command=(name,run)=>add(vscode.commands.registerCommand('orbfin.'+name,run));
   command('editFigure',(uri,start)=>editFigure(panel,uri,start));
-  command('insertFigure',()=>insertFigure(panel));
+  command('insertFigure',()=>notes.active?notes.active.post({type:'insert'}):insertFigure(panel));
   // The tree in the menu of the text. A menu of VS Code needs a command for each kind.
   for(const s of samples)if(s.id!=='zenuml')command('insert.'+s.id,async()=>put(panel,await noteForInsert(),figureOf(s)));
   command('annotatePicture',(uri,line)=>annotatePicture(panel,uri,line));
   command('openSample',()=>openSample(context,panel));
-  add(panel,links.changed,vscode.languages.registerCodeLensProvider([{language:'markdown'},{language:'orbfin'}],links),
+  command('openNote',uri=>notes.open(uri instanceof vscode.Uri?uri:undefined));
+  command('newNote',uri=>notes.create(uri instanceof vscode.Uri?uri:undefined));
+  command('useForMarkdown',()=>notes.useAlways());
+  command('openText',()=>notes.text());
+  command('previewNote',()=>notes.preview());
+  add(panel,notes.register(),links.changed,vscode.languages.registerCodeLensProvider([{language:'markdown'},{language:'orbfin'}],links),
     vscode.workspace.onDidChangeConfiguration(e=>{if(e.affectsConfiguration('orbfin'))links.changed.fire()}));
-  return {extendMarkdownIt:md=>md.use(markdownIt,{assets:(source,env)=>load(source,env,'orbfin')}).use(menuContext).use(mermaidAssets)};
+  return {extendMarkdownIt:md=>md.use(markdownIt,{assets:(source,env)=>load(source,env,'orbfin')}).use(menuContext).use(annotatedMermaid)};
 };

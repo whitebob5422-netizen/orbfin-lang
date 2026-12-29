@@ -3,9 +3,9 @@
 'use strict';
 const assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path'),Module=require('node:module');
 const {execFileSync}=require('node:child_process');
-const {install}=require('./mermaid-versions.cjs');
+const {install,noteModules}=require('./mermaid-versions.cjs');
 const dir=path.join(__dirname,'../integrations/vscode'),read=f=>fs.readFileSync(path.join(dir,f),'utf8');
-execFileSync(process.execPath,[path.join(dir,'build.cjs')],{env:{...process.env,MERMAID_FILE:install('13.0.0').file}});
+execFileSync(process.execPath,[path.join(dir,'build.cjs')],{env:{...process.env,NOTE_MODULES:noteModules(),MERMAID_FILE:install('13.0.0').file}});
 
 // ---- The stand-in ----
 class Uri {
@@ -14,12 +14,13 @@ class Uri {
   static joinPath(u,...p){return new Uri(u.scheme,path.posix.join(u.path,...p))}
   toString(){return this.scheme+'://'+this.path}
 }
+class Position{constructor(line,character){Object.assign(this,{line,character})}}
 class Range{constructor(a,b,c,d){if(typeof a==='number'){this.start={line:a,character:b};this.end={line:c,character:d}}else{this.start=a;this.end=b}}}
 class EventEmitter{constructor(){this.all=[];this.event=f=>{this.all.push(f);return {dispose(){}}}}fire(e){this.all.forEach(f=>f(e))}}
-const changed=new EventEmitter(),selected=new EventEmitter(),closed=new EventEmitter(),commands={},documents=[],asked=[];
-let editor=null,view=null,answer=null,lens=null;
+const changed=new EventEmitter(),selected=new EventEmitter(),closed=new EventEmitter(),saving=new EventEmitter(),commands={},documents=[],asked=[];
+let editor=null,view=null,answer=null,lens=null,provider=null;const opened=[];
 class Document {
-  constructor(uri,text,languageId='markdown'){Object.assign(this,{uri,text,languageId,isUntitled:uri.scheme==='untitled'});documents.push(this)}
+  constructor(uri,text,languageId='markdown'){Object.assign(this,{uri,text,languageId,version:1,isUntitled:uri.scheme==='untitled'});documents.push(this)}
   getText(){return this.text}
   get eol(){return this.text.includes('\r\n')?2:1}
   get rows(){return this.text.split(/\r?\n/)}
@@ -28,19 +29,20 @@ class Document {
   // As in VS Code, there is no place inside a line end.
   positionAt(at){const before=this.text.slice(0,at).split('\n'),line=before.length-1;return {line,character:Math.min(before.at(-1).length,this.rows[line].length)}}
   offsetAt({line,character}){let at=0;for(let i=0;i<line;i++)at=this.text.indexOf('\n',at)+1;return at+character}
-  edit(from,to,insert){this.text=this.text.slice(0,from)+insert+this.text.slice(to);changed.fire({document:this,contentChanges:[{rangeOffset:from,rangeLength:to-from,text:insert}]})}
+  edit(from,to,insert){this.version++;this.text=this.text.slice(0,from)+insert+this.text.slice(to);changed.fire({document:this,contentChanges:[{rangeOffset:from,rangeLength:to-from,text:insert}]})}
 }
-const vscode={Uri,Range,EventEmitter,ViewColumn:{One:1,Beside:-2},EndOfLine:{LF:1,CRLF:2},QuickPickItemKind:{Separator:-1},TextEditorSelectionChangeKind:{Keyboard:1,Mouse:2},TextEditorRevealType:{},
+const vscode={Uri,Range,Position,EventEmitter,ViewColumn:{One:1,Beside:-2},EndOfLine:{LF:1,CRLF:2},QuickPickItemKind:{Separator:-1},TextEditorSelectionChangeKind:{Keyboard:1,Mouse:2},TextEditorRevealType:{},
   CodeLens:class{constructor(range,command){Object.assign(this,{range,command})}},
-  WorkspaceEdit:class{replace(uri,range,text){Object.assign(this,{uri,range,text})}},
-  env:{language:'en'},l10n:{t:(s,...a)=>{asked.push(s);return s.replace(/\{(\d)\}/g,(_,i)=>a[i])}},
-  commands:{registerCommand:(n,f)=>{commands[n]=f;return {dispose(){}}}},
+  WorkspaceEdit:class{all=[];replace(uri,range,text){this.uri=uri;this.all.push({range,text})}},
+  env:{language:'en',openExternal:async u=>opened.push(u),clipboard:{writeText:async()=>{},readText:async()=>''}},l10n:{t:(s,...a)=>{asked.push(s);return s.replace(/\{(\d)\}/g,(_,i)=>a[i])}},
+  commands:{executeCommand:async(...a)=>{opened.push(a)},registerCommand:(n,f)=>{commands[n]=f;return {dispose(){}}}},
   languages:{registerCodeLensProvider:(_,p)=>{lens=p;return {dispose(){}}}},
   workspace:{textDocuments:documents,getWorkspaceFolder:()=>undefined,getConfiguration:()=>({get:()=>true}),onDidChangeTextDocument:changed.event,onDidCloseTextDocument:closed.event,onDidChangeConfiguration:()=>({dispose(){}}),
     openTextDocument:async u=>documents.find(d=>d.uri.toString()===u.toString()),
-    applyEdit:async e=>{const d=documents.find(d=>d.uri.toString()===e.uri.toString());d.edit(d.offsetAt(e.range.start),d.offsetAt(e.range.end),e.text);return true},
+    applyEdit:async e=>{const d=documents.find(d=>d.uri.toString()===e.uri.toString());for(const {range,text} of e.all.reverse())d.edit(d.offsetAt(range.start),d.offsetAt(range.end),text);return true},
+    onWillSaveTextDocument:saving.event,
     fs:{stat:async u=>fs.statSync(u.fsPath),copy:async(a,b)=>{fs.mkdirSync(path.dirname(b.fsPath),{recursive:true});fs.copyFileSync(a.fsPath,b.fsPath)},writeFile:async(u,b)=>{fs.mkdirSync(path.dirname(u.fsPath),{recursive:true});fs.writeFileSync(u.fsPath,b)}}},
-  window:{get activeTextEditor(){return editor},get visibleTextEditors(){return editor?[editor]:[]},onDidChangeTextEditorSelection:selected.event,setStatusBarMessage(){},
+  window:{registerCustomEditorProvider:(_,p)=>{provider=p;return {dispose(){}}},get activeTextEditor(){return editor},get visibleTextEditors(){return editor?[editor]:[]},onDidChangeTextEditorSelection:selected.event,setStatusBarMessage(){},
     showInformationMessage:async()=>undefined,showWarningMessage:async()=>undefined,showQuickPick:async items=>items.find(answer),showOpenDialog:async()=>[answer],showTextDocument:async()=>editor,
     createWebviewPanel:()=>{
       const got=new EventEmitter(),ended=new EventEmitter();
@@ -55,7 +57,7 @@ Module._load=(name,...rest)=>name==='vscode'?vscode:load(name,...rest);
   // ---- Words ----
   const pack=JSON.parse(read('package.json')),keys=[...JSON.stringify(pack).matchAll(/"%([\w.]+)%"/g)].map(m=>m[1]);
   for(const f of ['package.nls.json','package.nls.ja.json'])assert.deepEqual(Object.keys(JSON.parse(read(f))).sort(),[...new Set(keys)].sort(),f);
-  const words=['extension.cjs','src/panel.cjs'].flatMap(f=>[...read(f).matchAll(/\bt\('((?:[^'\\]|\\.)*)'/g)].map(m=>m[1]));
+  const words=['extension.cjs','src/panel.cjs','src/note.cjs','src/view.cjs'].flatMap(f=>[...read(f).matchAll(/\bt\('((?:[^'\\]|\\.)*)'/g)].map(m=>m[1]));
   assert.deepEqual(Object.keys(JSON.parse(read('l10n/bundle.l10n.ja.json'))).sort(),[...new Set(words)].sort());
 
   // Every figure has a place in the tree of the menu, and stays out of the palette.
@@ -159,7 +161,57 @@ Module._load=(name,...rest)=>name==='vscode'?vscode:load(name,...rest);
     const bare=new Document(Uri.file(path.join(folder,'b.orbfin')),'','orbfin');
     await commands['orbfin.editFigure'](bare.uri,0);await offer.waitFor();assert.equal(await kind('Flowchart').count(),0);
     await kind('Forces').click();for(let i=0;i<100&&!bare.text;i++)await page.waitForTimeout(50);assert.doesNotMatch(bare.text,/```/);assert.ok(bare.text);
+    await noteEditor(browser,folder);
+    await preview(browser,extendMarkdownIt,folder);
     assert.deepEqual(problems,[]);
   }finally{await browser.close();fs.rmSync(folder,{recursive:true,force:true})}
-  console.log('VS Code extension passed: links, panel, undo, pictures, insertion, empty blocks, Windows line ends and '+words.length+' phrases.');
+  console.log('VS Code extension passed: note editor, preview, links, panel, undo, pictures, insertion, empty blocks, Windows line ends and '+words.length+' phrases.');
 })().catch(e=>{console.error(e);process.exitCode=1});
+
+// The Orbfin editor for a whole note, with the text document on the other side.
+async function noteEditor(browser,folder) {
+  const start='# One\r\n\r\ntext\r\n',doc=new Document(Uri.file(path.join(folder,'whole.md')),start),page=await browser.newPage({viewport:{width:900,height:800}}),got=new EventEmitter(),problems=[];
+  page.setDefaultTimeout(5000);page.on('pageerror',e=>problems.push(e.message));
+  await page.exposeFunction('toHost',m=>got.fire(m));
+  await page.addInitScript(()=>{window.acquireVsCodeApi=()=>({postMessage:m=>window.toHost(m),getState(){},setState(){}})});
+  const webview={cspSource:'http://orbfin.test',asWebviewUri:u=>'http://orbfin.test/'+(u.fsPath.startsWith(dir)?path.relative(path.join(dir,'lib'),u.fsPath):'files'),onDidReceiveMessage:got.event,postMessage:m=>page.evaluate(m=>window.postMessage(m,'*'),m)};
+  provider.resolveCustomTextEditor(doc,{active:true,webview,onDidDispose(){},onDidChangeViewState(){}});
+  await page.route('http://orbfin.test/**',r=>{
+    const p=decodeURIComponent(new URL(r.request().url()).pathname);
+    return p==='/'?r.fulfill({contentType:'text/html',body:webview.html}):r.fulfill({path:p.startsWith('/files/')?path.join(folder,p.slice(7)):path.join(dir,'lib',p)});
+  });
+  await page.goto('http://orbfin.test/');await page.locator('.cm-line',{hasText:'text'}).click();
+  const is=async(want,what)=>{for(let i=0;i<80;i++){if(doc.text===want)return;await page.waitForTimeout(50)}assert.equal(doc.text,want,what)};
+  await page.keyboard.press('End');await page.keyboard.type(' more');
+  // Saving waits for every key.
+  const waits=[];saving.fire({document:doc,waitUntil:p=>waits.push(p)});await Promise.all(waits);assert.equal(doc.text,'# One\r\n\r\ntext more\r\n');
+  await page.keyboard.press('Enter');await page.keyboard.type('next');await is('# One\r\n\r\ntext more\r\nnext\r\n','Windows line ends');
+  // An edit of the text editor arrives, and the cursor stays with its words.
+  doc.edit(0,5,'# Another title\r\n');await page.locator('.note-h1',{hasText:'Another title'}).waitFor();
+  await page.keyboard.type('!');await is('# Another title\r\n\r\n\r\ntext more\r\nnext!\r\n');
+  await page.keyboard.press('Control+z');await page.keyboard.press('Control+z');await page.waitForTimeout(200);assert.match(doc.text,/^# Another title/,'undo keeps the edit from elsewhere');
+  // Pictures of the folder, and links that may not start anything else.
+  doc.edit(doc.text.length,doc.text.length,'\r\n![cam](pics/my%20cam.jpg) [run](command:evil) [web](https://example.com)\r\n');
+  await page.waitForFunction(()=>document.querySelector('.note-picture img')?.naturalWidth>100);
+  await page.locator('.note-link',{hasText:'run'}).click();await page.waitForTimeout(100);assert.deepEqual(opened,[]);
+  // The commands of the extension reach the note.
+  await commands['orbfin.insertFigure']();await page.locator('.orbfin-menu').waitFor();
+  assert.deepEqual(problems,[]);await page.close();
+}
+// The Markdown preview, beside an extension that draws every Mermaid block itself.
+async function preview(browser,extend,folder) {
+  const rules=[],escapeHtml=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  const md={core:{ruler:{push:(_,f)=>rules.push(f)}},utils:{escapeHtml},renderer:{rules:{fence:(t,i)=>'<pre class="other">'+escapeHtml(t[i].content)+'</pre>'},renderAttrs:t=>t.attrs.map(([k,v])=>' '+k+'="'+escapeHtml(v)+'"').join('')},use(f,o){f(this,o);return this}};
+  extend(md);
+  const fence=content=>({type:'fence',info:'mermaid',content,attrs:[['data-line','3']],attrJoin(k,v){this.attrs.push([k,v])}}),env={currentDocument:Uri.file(path.join(folder,'note.md'))};
+  const html=source=>{const tokens=[fence(source)];for(const r of rules)r({tokens});return md.renderer.rules[tokens[0].type](tokens,0,{},env)};
+  assert.match(html('flowchart LR\n a-->b\n'),/^<pre class="other">/,'plain diagrams stay with the others');
+  const source='flowchart LR\n  a[One] --> b[Two]\n%% orbfin n1: note "<Here>" labels b\n%% orbfin a image="pics/my cam.jpg"\n';
+  const page=await browser.newPage(),problems=[];page.on('pageerror',e=>problems.push(e.message));page.on('console',m=>{if(m.type()==='error')problems.push(m.text())});
+  await page.route('http://orbfin.test/**',r=>{const p=new URL(r.request().url()).pathname;return p==='/'?r.fulfill({contentType:'text/html',body:'<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src \'none\';img-src data:;style-src \'unsafe-inline\';script-src \'nonce-n1\'"><body class="vscode-light"><script nonce="n1">window.mermaid="theirs"</script><main>'+html(source)+'</main><script nonce="n1" src="/preview.js"></script>'}):r.fulfill({path:path.join(dir,'lib',p)})});
+  await page.goto('http://orbfin.test/');await page.locator('.orbfin-mermaid svg').getByText('Here').waitFor({timeout:15000});
+  assert.equal(await page.locator('.orbfin-mermaid image').count(),1);assert.equal(await page.locator('.orbfin-problems').count(),0);assert.equal(await page.evaluate(()=>window.mermaid),'theirs');
+  // The preview is replaced on every edit. The drawing must be there before the next paint.
+  assert.equal(await page.evaluate(html=>{document.querySelector('main').innerHTML=html;return Promise.resolve().then(()=>!!document.querySelector('.orbfin-mermaid svg'))},html(source)),true);
+  assert.deepEqual(problems,[]);await page.close();
+}

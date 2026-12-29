@@ -1,4 +1,4 @@
-# Orbfin 0.10.1
+# Orbfin 0.11.0
 
 Orbfin is a small text language for diagrams and annotated photographs. The same notation adds notes, numbers, frames and icons to every type of Mermaid diagram, as comment lines that every other Mermaid viewer skips. It embeds in any Markdown application with one call and has no runtime dependencies. MIT licensed. [English quickstart](docs/Quickstart.en.md)
 
@@ -32,7 +32,7 @@ mermaid.initialize({ startOnLoad: false })
 await embed(document.querySelector('#note'), { mermaid })
 ```
 
-ノートの上で図を挿入、編集する画面も `orbfin/editor` として入っています。
+ノートの上で図を挿入、編集する画面も `orbfin/editor` として入っています。文章と表も含めてノート全体を書くエディタは `orbfin/note` です。表示だけの `orbfin/embed` とは別の部品なので、必要な方だけを組み込めます。
 
 [組み込みの手順](docs/Embedding.ja.md) ・ [Electron の例](integrations/electron) ・ [VS Code 拡張機能](integrations/vscode) ・ [PowerPoint アドイン](integrations/powerpoint)
 
