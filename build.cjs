@@ -17,12 +17,12 @@ const runtime=core+'.use('+standard+')';
 const embed=wrap('const Orbfin='+runtime+';\nconst OrbfinMermaid='+mermaid+';\n'+combine(['icons','embed']));
 // The editor contains the viewer. Hosts load one or the other.
 const editor=wrap(embed.slice(embed.indexOf("'use strict';")+13,embed.lastIndexOf('return Object.freeze'))+'\n'+read('src/palette.inc.js')+
-  combine(['words','text','glyphs','flow','sequence','class','lines','data','overlay','figure-source','figure-tools','dark','menu','editor','insert','codemirror'].map(n=>'editor/'+n))
+  combine(['words','text','glyphs','flow','sequence','class','lines','data','overlay','figure-source','figure-tools','dark','menu','editor','code-name','insert','codemirror'].map(n=>'editor/'+n))
     .replace('/*@SAMPLES@*/[]',()=>JSON.stringify(JSON.parse(read('examples/editor-samples.json')))));
 const browser='globalThis.Orbfin='+runtime+';\n';
 for(const [file,name,body] of [['orbfin-core','OrbfinCore',core],['orbfin-standard','OrbfinStandard',standard],['orbfin','Orbfin',runtime],['orbfin-mermaid','OrbfinMermaid',mermaid],['orbfin-embed','OrbfinEmbed',embed],['orbfin-editor','OrbfinEditor',editor]]){
   const bound=name==='OrbfinStandard'?'':name==='OrbfinEditor'?
-    'export const {version,Orbfin,OrbfinMermaid,createEditor,editNote,codeMirror,insertItems,openInsertMenu,openMenu,insertInto,figuresIn,figureFromImage,pictureFigure,imageAsset,findFigures,figureChange,insertChange,samples,setLanguage}='+name+';\n':name==='OrbfinEmbed'?
+    'export const {version,Orbfin,OrbfinMermaid,createEditor,editNote,codeMirror,insertItems,openInsertMenu,openMenu,insertInto,figuresIn,figureFromImage,pictureFigure,imageAsset,findFigures,figureChange,insertChange,codeName,samples,setLanguage}='+name+';\n':name==='OrbfinEmbed'?
     'export const {version,Orbfin,OrbfinMermaid,embed,markdownIt,imageAsset,assetNames,annotated,problemList,icons}='+name+';\n':name==='OrbfinMermaid'?
     'export const {version,kinds,parse,describe,strip,add,setPart,setItem,remove,rename,apply,render}='+name+';\n':'export const {render,parse,describe,readDeck,pages,toJSON,format,expand,run,version,types,assetOK,use,packages}='+name+';\n';
   put(file+'.js','globalThis.'+name+'='+body+';\n');

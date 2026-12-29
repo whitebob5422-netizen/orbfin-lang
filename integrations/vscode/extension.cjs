@@ -5,7 +5,7 @@
 const path=require('node:path');
 const vscode=require('vscode');
 const {markdownIt,assetNames,annotated}=require('./lib/dist/orbfin-embed.cjs');
-const {samples,pictureFigure}=require('./lib/dist/orbfin-editor.cjs');
+const {samples,pictureFigure,codeName}=require('./lib/dist/orbfin-editor.cjs');
 const {loadAssets}=require('./lib/node/assets.cjs');
 const {FigurePanel}=require('./src/panel.cjs');
 const {NoteViews}=require('./src/view.cjs');
@@ -44,6 +44,21 @@ function menuContext(md) {
     if(!/^orbfin(?:\s|$)/i.test(tokens[i].info.trim()))return html;
     return '<div data-vscode-context="'+md.utils.escapeHtml(JSON.stringify({webviewSection:'orbfin',orbfinSource:tokens[i].content}))+'">'+html+'</div>\n';
   };
+}
+// The preview script adds the name of the language and a button to every block
+// of code. Its words come from here.
+function codeBlocks(md) {
+  for(const type of ['fence','code_block']){
+    const next=md.renderer.rules[type];
+    if(next)md.renderer.rules[type]=(tokens,i,...rest)=>{
+      const info=type==='fence'?tokens[i].info:'';
+      if(!/^\s*(orbfin|mermaid)\b/i.test(info)){
+        tokens[i].attrSet('data-orbfin-code',codeName(info));
+        tokens[i].attrSet('data-orbfin-words',JSON.stringify([t('Copy'),t('Copied'),t('Copy code')]));
+      }
+      return next(tokens,i,...rest);
+    };
+  }
 }
 
 // ---- Commands ----
@@ -193,7 +208,7 @@ exports.activate=context=>{
   add(panel,blocks,notes.register(),links.changed,vscode.languages.registerCodeLensProvider([{language:'markdown'},{language:'orbfin'}],links),
     vscode.workspace.onDidChangeConfiguration(e=>{
       if(e.affectsConfiguration('orbfin'))links.changed.fire();
-      if(e.affectsConfiguration('orbfin.language')){notes.relabel();panel.relabel();blocks.relabel()}
+      if(e.affectsConfiguration('orbfin.language')){notes.relabel();panel.relabel();blocks.relabel();void vscode.commands.executeCommand('markdown.preview.refresh')}
     }));
-  return {markdownCodeBlockEditors:blocks.api,extendMarkdownIt:md=>md.use(markdownIt,{assets:(source,env)=>load(source,env,'orbfin')}).use(menuContext).use(annotatedMermaid)};
+  return {markdownCodeBlockEditors:blocks.api,extendMarkdownIt:md=>md.use(markdownIt,{assets:(source,env)=>load(source,env,'orbfin')}).use(menuContext).use(annotatedMermaid).use(codeBlocks)};
 };

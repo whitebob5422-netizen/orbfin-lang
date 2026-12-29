@@ -149,12 +149,14 @@ export declare function findFigures(markdown: string): FigureBlock[];
 export declare function figureChange(markdown: string, block: FigureBlock, source: string, language?: Language): Change;
 /** start is the offset of the new block after the change. An empty block at the offset takes the figure. */
 export declare function insertChange(markdown: string, offset: number, figure: FigureSource): Change & { start: number };
+/** The name of the language of a code block, from the words after its fence: 'py' is Python. Unknown words stay as they are. */
+export declare function codeName(info: string): string;
 export declare const samples: readonly { id: string; language: Language; group: string; title: { ja: string; en: string }; source: string; /** The source with English words, where it has any. */ en?: string }[];
 /** Set the language of the interface. Without a tag, use that of the page. */
 export declare function setLanguage(tag?: string): void;
 declare const OrbfinEditor: {
   version: typeof version; Orbfin: typeof Orbfin; OrbfinMermaid: typeof OrbfinMermaid; createEditor: typeof createEditor; editNote: typeof editNote;
   codeMirror: typeof codeMirror; insertItems: typeof insertItems; openInsertMenu: typeof openInsertMenu; openMenu: typeof openMenu; insertInto: typeof insertInto; figuresIn: typeof figuresIn; figureFromImage: typeof figureFromImage; imageAsset: typeof imageAsset;
-  pictureFigure: typeof pictureFigure; findFigures: typeof findFigures; figureChange: typeof figureChange; insertChange: typeof insertChange; samples: typeof samples; setLanguage: typeof setLanguage;
+  pictureFigure: typeof pictureFigure; findFigures: typeof findFigures; figureChange: typeof figureChange; insertChange: typeof insertChange; codeName: typeof codeName; samples: typeof samples; setLanguage: typeof setLanguage;
 };
 export default OrbfinEditor;

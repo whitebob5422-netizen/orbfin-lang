@@ -1,3 +1,9 @@
 body.vscode-body{--orbfin-paper:var(--vscode-editor-background)}
 .orbfin-mermaid{margin:1em 0;text-align:center}
 .orbfin-mermaid pre{text-align:left}
+/* The name of the language and a button in place of the one of VS Code. */
+pre.orbfin-code{padding-top:0}
+.orbfin-code-head{display:flex;align-items:center;justify-content:space-between;min-height:34px;color:var(--vscode-descriptionForeground);font:12px/1.6 var(--vscode-font-family,sans-serif);user-select:none}
+.orbfin-code-head button{margin-left:auto;padding:1px 10px;border:1px solid var(--vscode-widget-border,#8886);border-radius:4px;background:var(--vscode-editor-background);color:var(--vscode-editor-foreground);font:inherit;cursor:pointer}
+.orbfin-code-head button:hover{background:var(--vscode-toolbar-hoverBackground,#8883)}
+.orbfin-code>.code-block-copy-button{display:none}

@@ -32,6 +32,7 @@ Open a Markdown file you already have with the book button at the top right, or 
 
 ![An empty block and the kinds of figures to choose from](https://raw.githubusercontent.com/whitebob5422-netizen/orbfin-lang/main/integrations/vscode/media/insert.jpg)
 
+- Code blocks show the name of their language and a **Copy** button, in the preview and in the Orbfin editor.
 **Preview.** The built-in Markdown preview shows the figures and annotations. They stay when another Mermaid extension is installed. Right-click a figure there to edit it.
 
 **VS Code's own Markdown Editor (experimental).** Checked with VS Code 1.151. Right-click a file, choose **Open With...** and **Markdown Editor**, then switch to editing with the pencil.

@@ -2,6 +2,7 @@
 import {Decoration,EditorView,ViewPlugin,WidgetType} from '@codemirror/view';
 import {syntaxTree} from '@codemirror/language';
 import {w} from './words.mjs';
+import {codeName} from '../dist/orbfin-editor.mjs';
 
 class Dot extends WidgetType {
   constructor(){super()}
@@ -47,6 +48,36 @@ class Picture extends WidgetType {
   ignoreEvent(e){return !!e.target.closest?.('.note-annotate')}
 }
 
+class CodeName extends WidgetType {
+  constructor(name){super();this.name=name}
+  eq(o){return o.name===this.name}
+  toDOM(){const s=document.createElement('span');s.className='note-code-name';s.textContent=this.name||'\u200b';return s}
+  ignoreEvent(){return false}
+}
+// Copies the lines between the fences, without the marks of a quote or a list.
+class CopyCode extends WidgetType {
+  constructor(host){super();this.host=host}
+  eq(){return true}
+  toDOM(view) {
+    const b=document.createElement('button');let later;
+    b.type='button';b.className='note-copy';b.contentEditable='false';b.textContent=w('Copy');b.title=w('Copy code');b.setAttribute('aria-label',w('Copy code'));
+    b.onmousedown=e=>{e.preventDefault();e.stopPropagation()};
+    b.onclick=async e=>{
+      e.stopPropagation();await this.host.copy(codeOf(view.state,view.posAtDOM(b)));
+      b.textContent=w('Copied');clearTimeout(later);later=setTimeout(()=>{b.textContent=w('Copy')},2000);
+    };
+    return b;
+  }
+  ignoreEvent(){return true}
+}
+function codeOf(state,at) {
+  const line=state.doc.lineAt(at);let text='',block=null;
+  syntaxTree(state).iterate({from:line.from,to:line.to,enter(n){if(!block&&n.name==='FencedCode'&&n.from>=line.from)block=n.node}});
+  // 4 is IterMode.IgnoreMounts: the tree of Markdown, not that of the code.
+  block?.toTree().iterate({mode:4,enter(n){if(n.name==='CodeText')text+=state.sliceDoc(block.from+n.from,block.from+n.to)}});
+  return text;
+}
+
 const hidden=Decoration.replace({}),dot=Decoration.replace({widget:new Dot()}),rule=Decoration.replace({widget:new Rule()});
 const mark=name=>Decoration.mark({class:name}),line=(name,style)=>Decoration.line({class:name,...(style&&{attributes:{style}})});
 const inlines={Emphasis:'note-em',StrongEmphasis:'note-strong',Strikethrough:'note-strike',InlineCode:'note-code'};
@@ -66,7 +97,7 @@ function draw(view,host,definitions) {
   const eachLine=(from,to,f)=>{for(let l=doc.lineAt(from);;l=doc.line(l.number+1)){f(l);if(l.to>=to||l.number===doc.lines)break}};
   const active=n=>{const a=doc.lineAt(n.from),b=doc.lineAt(n.to);return touched(a.from,b.to)};
   const looks=new Map(),look=(l,name)=>{if(!looks.has(l.from))looks.set(l.from,new Set());looks.get(l.from).add(name)};
-  const lists=new Map();
+  const lists=new Map(),blocks=new Set(),copy=Decoration.widget({widget:new CopyCode(host),side:1});
   for(const {from,to} of view.visibleRanges)syntaxTree(state).iterate({from,to,enter(n){
     const {name}=n;let m;
     if(m=name.match(/^(?:ATX|Setext)Heading(\d)$/)){eachLine(n.from,n.to,l=>look(l,'note-h note-h'+m[1]));return}
@@ -132,7 +163,16 @@ function draw(view,host,definitions) {
     if(name==='HorizontalRule'){active(n)?add(mark('note-mark'),n.from,n.to):add(rule,n.from,n.to);return}
     if(name==='FencedCode'||name==='CodeBlock'){
       const a=doc.lineAt(n.from),b=doc.lineAt(n.to);
-      eachLine(n.from,n.to,l=>{look(l,'note-block'+(l.from===a.from?' note-first':'')+(l.to===b.to?' note-last':''));lists.delete(l.from)});return;
+      eachLine(n.from,n.to,l=>{look(l,'note-block'+(l.from===a.from?' note-first':'')+(l.to===b.to?' note-last':''));lists.delete(l.from)});
+      // A block that reaches over two visible ranges comes twice.
+      if(name==='CodeBlock'||blocks.has(n.from))return;
+      blocks.add(n.from);
+      const info=n.node.getChild('CodeInfo'),end=n.node.lastChild;
+      if(!touched(n.from,n.to)){
+        add(Decoration.replace({widget:new CodeName(codeName(info?doc.sliceString(info.from,info.to):''))}),n.from,a.to);
+        if(end.name==='CodeMark'&&end.from>a.to)hide(end.from,end.to);
+      }
+      out.push(copy.range(a.to));return;
     }
     if(name==='CodeMark'||name==='CodeInfo'){add(mark('note-mark'),n.from,n.to);return}
     if(/^(HTMLBlock|CommentBlock|ProcessingInstructionBlock|HTMLTag|Comment|LinkReference)$/.test(name)){add(mark('note-html'),n.from,n.to);return name==='HTMLBlock'?undefined:false}
