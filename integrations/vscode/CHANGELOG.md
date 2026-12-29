@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Experimental: figures, annotated pictures and sketches can be edited inside VS Code's own Markdown Editor, and inserted from its **+** menu. / 試験的: VS Code 標準の Markdown Editor の中で、図と画像の注釈を編集し、「+」のメニューから挿入できます。
+
 ## 0.11.1
 
 - The setting `orbfin.language` shows Orbfin in Japanese or English whatever the language of VS Code is. Open editors change at once. / 設定 `orbfin.language` で、VS Code が英語表示のままでも Orbfin を日本語にできます。

@@ -1,0 +1,11 @@
+/* One figure in a frame of VS Code's Markdown Editor. */
+body{margin:0;background:var(--vscode-editor-background);color:var(--vscode-editor-foreground)}
+main{display:flow-root}
+.orbfin-ui,.orbfin-ui[data-dark]{--orbfin-dark-paper:var(--vscode-editorWidget-background,#1b2028)}
+.orbfin-editor,.orbfin-editor:hover,.orbfin-editor.orbfin-active{margin:0;border-color:transparent;outline:0}
+/* The frame clips what sticks out, so the buttons stand in its corner. */
+.orbfin-editor .orbfin-bar{top:4px}
+.orbfin-stage{padding:0 8px}
+/* Mermaid leaves no margin around a diagram, so its first part needs one. */
+[data-language=mermaid] .orbfin-stage:has(>svg){padding-top:44px}
+[data-language=mermaid] .orbfin-editor:has(>.orbfin-bar[hidden]) .orbfin-stage{padding-top:0}

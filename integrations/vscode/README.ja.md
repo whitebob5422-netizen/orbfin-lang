@@ -30,6 +30,11 @@ Markdown の中で、Mermaid の図をマウスで編集し、画像に注釈を
 
 - **プレビュー**　VS Code の Markdown プレビューに、図と注釈が出ます。ほかの Mermaid の拡張機能があっても、注釈と動かした位置は残ります。図を右クリックすると編集画面を開けます。
 
+- **VS Code 標準の Markdown Editor(試験的)**　VS Code 1.151 で確かめました。ファイルを右クリックして「Open With...」から「Markdown Editor」を選び、鉛筆のボタンで編集に切り替えます。
+  - `orbfin` のブロックの図、画像の注釈、ポンチ絵は、その場でマウスで編集できます。空の行の「+」(`Alt+Insert`)の「Blocks」から挿入できます。
+  - `mermaid` のブロックは VS Code が描くので、注釈と動かした位置は出ません。右上の鉛筆のボタン「図をマウスで編集」で、横に編集画面を開けます。
+  - Mermaid の図もその場で編集するには、拡張機能の画面で `@builtin mermaid` を検索し、「Mermaid Markdown Features」を無効にして、VS Code を再起動します。Markdown プレビューの Mermaid の図は Orbfin が描きます。チャットなど、ほかの場所の図は出なくなります。
+
 ![写真の2か所を指す説明](media/picture.ja.jpg)
 
 ## 保存のしかた
