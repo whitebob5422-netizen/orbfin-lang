@@ -33,6 +33,9 @@ function codeMirror(base) {
 // What the VS Code extension bundles: its packages, without the packaging tool.
 function noteModules() {
   const wanted=Object.entries(require('../integrations/vscode/package.json').devDependencies).filter(([n])=>!/vsce|^mermaid$/.test(n)).map(([n,v])=>n+'@'+v);
+  // Packages already installed in the extension are the ones that ship. Beside a second copy, CodeMirror fails.
+  const own=path.join(root,'integrations/vscode/node_modules');
+  if(wanted.every(w=>{const at=w.lastIndexOf('@'),f=path.join(own,w.slice(0,at),'package.json');return fs.existsSync(f)&&JSON.parse(fs.readFileSync(f,'utf8')).version===w.slice(at+1)}))return own;
   const dir=path.join(root,'node_modules/.cache/orbfin-note'),mark=path.join(dir,'installed.txt');
   if(!fs.existsSync(mark)||fs.readFileSync(mark,'utf8')!==wanted.join('\n')){
     fs.mkdirSync(dir,{recursive:true});
