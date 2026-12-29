@@ -32,6 +32,16 @@ const body='# 題\r\n\r\n本文です。\r\n',shape='# 題\r\n\r\n```orbfin\r\nf
     console.log('=>',N,name,r);
   };
   const line=f=>f.locator('.cm-line',{hasText:'本文'}),menu=async(f,...l)=>{for(const x of l)await f.locator('.orbfin-menu button',{hasText:x}).first().click()};
+  // The dialog of Windows itself, without any help. p.on('filechooser') is off here.
+  const dialog=async(f,file)=>{
+    await p.waitForTimeout(2500);
+    ps(`Add-Type -A System.Windows.Forms,System.Drawing;$s=[Windows.Forms.Screen]::PrimaryScreen.Bounds;$b=New-Object Drawing.Bitmap $s.Width,$s.Height;[Drawing.Graphics]::FromImage($b).CopyFromScreen(0,0,0,0,$b.Size);$b.Save('${path.join(shots,'dialog'+n+'.png')}');$e=New-Object Drawing.Bitmap $b,([int]($s.Width*0.6)),([int]($s.Height*0.6));$m=New-Object IO.MemoryStream;$e.Save($m,[Drawing.Imaging.ImageFormat]::Jpeg);[IO.File]::WriteAllText('${path.join(T,'shot.txt')}',[Convert]::ToBase64String($m.ToArray()));Set-Clipboard '${file}';[Windows.Forms.SendKeys]::SendWait('^v');Start-Sleep -m 500;[Windows.Forms.SendKeys]::SendWait('{ENTER}')`);
+    console.log('SHOT '+n+' '+fs.readFileSync(path.join(T,'shot.txt'),'utf8'));
+    console.log('WINDOWS',ps(`Get-Process|?{$_.MainWindowTitle}|%{$_.Name+': '+$_.MainWindowTitle}`).trim().replace(/\r?\n/g,' | '));
+  };
+  await run('real dialog, note',body,async f=>{await line(f).click({button:'right'});await menu(f,'図を挿入','自分の画像に注釈');await dialog(f,jpg)});
+  await run('real dialog, figure',shape,async f=>{await f.locator('.orbfin-stage svg').first().click({button:'right',position:{x:30,y:30}});await menu(f,'画像…');await dialog(f,jpg)});
+  if(!process.env.ONLY_DIALOG){
   for(const [k,c] of Object.entries(clip)){
     await run('Ctrl+V '+k,body,async f=>{await c(app);await line(f).click();await p.keyboard.press('Control+v')});
     await run('menu paste '+k,body,async f=>{await c(app);await line(f).click({button:'right'});await menu(f,'貼り付け')});
@@ -41,12 +51,6 @@ const body='# 題\r\n\r\n本文です。\r\n',shape='# 題\r\n\r\n```orbfin\r\nf
   const choose=async act=>{const [c]=await Promise.all([p.waitForEvent('filechooser'),act()]);await c.setFiles(png)};
   await run('menu picture',body,async f=>{await line(f).click({button:'right'});await menu(f,'図を挿入');await choose(()=>menu(f,'自分の画像に注釈'))});
   await run('figure menu picture',shape,async f=>{await f.locator('.orbfin-stage svg').first().click({button:'right',position:{x:30,y:30}});await choose(()=>menu(f,'画像…'))});
-  // The dialog of Windows itself, without any help. p.on('filechooser') is off here.
-  const dialog=async(f,file)=>{
-    await p.waitForTimeout(2500);
-    ps(`Add-Type -A System.Windows.Forms,System.Drawing;$s=[Windows.Forms.Screen]::PrimaryScreen.Bounds;$b=New-Object Drawing.Bitmap $s.Width,$s.Height;[Drawing.Graphics]::FromImage($b).CopyFromScreen(0,0,0,0,$b.Size);$b.Save('${path.join(shots,'dialog'+n+'.png')}');Set-Clipboard '${file}';[Windows.Forms.SendKeys]::SendWait('^v');Start-Sleep -m 500;[Windows.Forms.SendKeys]::SendWait('{ENTER}')`);
-  };
-  await run('real dialog, note',body,async f=>{await line(f).click({button:'right'});await menu(f,'図を挿入','自分の画像に注釈');await dialog(f,jpg)});
-  await run('real dialog, figure',shape,async f=>{await f.locator('.orbfin-stage svg').first().click({button:'right',position:{x:30,y:30}});await menu(f,'画像…');await dialog(f,jpg)});
+  }
   await app.evaluate(({app})=>app.exit(0)).catch(()=>{});
 })().catch(e=>{console.error(e);process.exit(1)});

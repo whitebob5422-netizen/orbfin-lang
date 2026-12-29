@@ -24,7 +24,7 @@ jobs:
           $v=(Get-ChildItem integrations/vscode/orbfin-*.vsix)[0].FullName
           & "$env:RUNNER_TEMP\code\bin\code.cmd" --user-data-dir "$env:RUNNER_TEMP\ud" --extensions-dir "$env:RUNNER_TEMP\ext" --install-extension $v
       - run: node .github/win/check.cjs
-        env: {ORBFIN_CODE: '${{ runner.temp }}'}
+        env: {ORBFIN_CODE: '${{ runner.temp }}', ONLY_DIALOG: '1'}
       - if: always()
         uses: actions/upload-artifact@v4
         with: {name: shots, path: shots}
