@@ -34,6 +34,8 @@ await embed(document.querySelector('#note'), { mermaid })
 
 ノートの上で図を挿入、編集する画面も `orbfin/editor` として入っています。文章と表も含めてノート全体を書くエディタは `orbfin/note` です。表示だけの `orbfin/embed` とは別の部品なので、必要な方だけを組み込めます。
 
+AI に文書を書かせるときは、[AI に渡す手引き](skills/README.md)を入れると、図や注釈に orbfin を使うようになります。
+
 [組み込みの手順](docs/Embedding.ja.md) ・ [Electron の例](integrations/electron) ・ [VS Code 拡張機能](integrations/vscode) ・ [PowerPoint アドイン](integrations/powerpoint)
 
 ## v0.10　図と写真と Mermaid に注釈を付ける
