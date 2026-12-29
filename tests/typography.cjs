@@ -1,4 +1,5 @@
 'use strict';
+const proved=require('./proof.cjs');
 const assert=require('node:assert/strict');
 const D=require('../dist/orbfin.cjs');
 const label=(text,props='')=>'p: text '+JSON.stringify(text)+' '+props;
@@ -62,4 +63,4 @@ for(const style of ['url(javascript:bad)','bold,bold','blue,red','#fff','" oncli
   assert.throws(()=>D.render('p0: text "ok"\n'+label('[例]('+style+')','rich')),/Line 2:/);
 assert.throws(()=>D.render(label('[例](red','rich')));
 for(const prop of ['wrap=120','leading=1.2','rich'])assert.throws(()=>D.render('x: box "例" '+prop));
-console.log('Paragraphs passed: Japanese breaks, mixed scripts, rich spans, layout, escaping, validation and round trips.');
+proved('LANG-08');console.log('Paragraphs passed: Japanese breaks, mixed scripts, rich spans, layout, escaping, validation and round trips.');

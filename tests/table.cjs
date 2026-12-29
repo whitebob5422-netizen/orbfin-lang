@@ -1,4 +1,5 @@
 'use strict';
+const proved=require('./proof.cjs');
 const assert=require('node:assert/strict');
 const D=require('../dist/orbfin.cjs');
 const core=require('../dist/orbfin-core.cjs');
@@ -104,4 +105,4 @@ assert.equal(shapes(bounded).get('project__c1').text,'一二三四\n五');
 assert.deepEqual(D.toJSON(D.format(bounded)),D.toJSON(bounded));
 assert.deepEqual(meta(bounded.replace('=180','=250')),meta(source));
 for(const v of [0,159,100001,'x'])assert.throws(()=>D.render(bounded.replace('=180','='+v)),/maxHeight/);
-console.log('Native tables: row layout, rich cells, geometry, editing, validation and round trips passed.');
+proved('LANG-09');console.log('Native tables: row layout, rich cells, geometry, editing, validation and round trips passed.');

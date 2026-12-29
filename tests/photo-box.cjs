@@ -1,4 +1,5 @@
 'use strict';
+const proved=require('./proof.cjs');
 const assert=require('node:assert/strict');
 const D=require('../dist/orbfin.cjs'), assets=require('../examples/assets.json');
 const source='figure structure "Inspection"\ncell: network {\n  capture: zone "Capture" {\n    cam: box "Camera" src="camera" alt="Machine vision camera" color=mint bold\n  }\n  pc: box "PC"\n  result: box "Two rings" src="parts" alt="Rings on slate" color=navy solid\n}\ncam -> pc "image"\npc -> result "review"';
@@ -69,4 +70,4 @@ for(const bad of [
   'x: box src=camera','x: box "No space" src="camera" size=[80,14]',
   'x: image "caption" src="camera"','x: text "x" src="camera"'
 ])assert.throws(()=>D.render(bad,assets),undefined,bad);
-console.log('Photo boxes passed: geometry, captions, routing, semantic metadata, image sharing, placeholders, escaping and round trips.');
+proved('LANG-06');console.log('Photo boxes passed: geometry, captions, routing, semantic metadata, image sharing, placeholders, escaping and round trips.');

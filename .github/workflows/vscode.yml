@@ -7,12 +7,14 @@ on:
 permissions:
   contents: read
   id-token: write
+  issues: write
 jobs:
   marketplace:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        with: {fetch-depth: 0}
       - uses: actions/setup-node@v7
         with: {node-version: 22}
       - run: node build.cjs
@@ -20,10 +22,16 @@ jobs:
         run: git diff --exit-code --stat
       - run: npm install --ignore-scripts --no-audit --no-fund
         working-directory: integrations/vscode
-      - run: npm install --no-save playwright@1.63.0
-      - run: npx playwright install --with-deps chromium
-      - run: node tests/vscode.cjs
+      # Nothing is published unless every requirement is shown to work.
+      - uses: ./.github/actions/verify
       - run: npm run package
         working-directory: integrations/vscode
       - run: npx vsce publish --oidc --packagePath orbfin-*.vsix
         working-directory: integrations/vscode
+      - name: Note the publication on the checklist
+        run: bash .github/checklist.sh published "Visual Studio Marketplace"
+        # The extension is out by now, whatever happens here.
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}

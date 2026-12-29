@@ -1,6 +1,7 @@
 // The call a host makes: draw every block of a rendered note. A stand-in for
 // Mermaid is enough here. tests/mermaid-browser.cjs uses the real ones.
 'use strict';
+const proved=require('./proof.cjs');
 const assert=require('node:assert/strict'),path=require('node:path');
 const {camera}=require('../examples/assets.json');
 const {chromium}=require('playwright');
@@ -31,6 +32,6 @@ const {chromium}=require('playwright');
     assert.deepEqual(got.list.map(r=>r[1]),['orbfin-figure','orbfin-error','orbfin-figure','orbfin-error','orbfin-figure']);
     assert.match(got.list[1][2],/nothing/);assert.equal(got.list[3][2],'Parse error');
     assert.deepEqual(got.list[2][3],['unreadable-diagram']);assert.match(got.shown,/No parts were recognized/);
-    console.log('Embedding in a page passed: code blocks, images on demand, mistakes and repeated calls.');
+    proved('EMBED-01');console.log('Embedding in a page passed: code blocks, images on demand, mistakes and repeated calls.');
   }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});
