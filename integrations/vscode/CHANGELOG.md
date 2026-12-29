@@ -1,9 +1,5 @@
 # Changelog
 
-## Unreleased
-
-- Copilot Chat can show Mermaid diagrams with notes, annotated photos and sketches in its replies (experimental). / Copilot のチャットの返事に、注釈つきの Mermaid の図、写真、ポンチ絵を出せるようにしました(試験的)。
-
 ## 0.13.0
 
 - **Align** puts a figure at the left, center or right of the text, also in the preview. Without a choice it stays at the left. / 「揃え」で、図を本文の左、中央、右に置けます。プレビューでも同じ位置です。選ばなければ左に置きます。

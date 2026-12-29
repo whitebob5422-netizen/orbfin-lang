@@ -36,8 +36,6 @@ Open a Markdown file you already have with the book button at the top right, or 
 
 **Code blocks.** The preview and the Orbfin editor show the name of the language and a **Copy** button that takes the code alone.
 
-**Figures in Copilot Chat (experimental).** The extension gives Copilot a tool, **Show a figure**, and a guide to the notation. Ask for the steps of a task as a figure, or for notes on a photo in the open folder, and the figure appears in the reply. Click it to enlarge it. Checked in VS Code 1.151 with a stand-in for Copilot. If no figure appears, type `#show_figure` in your request.
-
 **Preview.** The built-in Markdown preview shows the figures and annotations. They stay when another Mermaid extension is installed. Right-click a figure there to edit it.
 
 **VS Code's own Markdown Editor (experimental).** Checked with VS Code 1.151. Right-click a file, choose **Open With...** and **Markdown Editor**, then switch to editing with the pencil.

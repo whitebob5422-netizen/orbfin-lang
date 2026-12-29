@@ -42,8 +42,6 @@
       },
       {"id": "mermaid", "selector": {"languagePrefix": "mermaid"}, "source": {"kind": "exportApi", "apiVersion": 2}, "contentType": "text"}
     ],
-    "mcpServerDefinitionProviders": [{"id": "orbfin", "label": "Orbfin"}],
-    "chatSkills": [{"path": "./lib/skills/orbfin/SKILL.md"}],
     "commands": [
       {"command": "orbfin.openSample", "title": "%command.openSample%", "category": "Orbfin"},
       {"command": "orbfin.newNote", "title": "%command.newNote%", "shortTitle": "%command.newNote.short%", "category": "Orbfin"},
@@ -272,7 +270,7 @@
   "devDependencies": {
     "@codemirror/autocomplete": "6.20.4", "@codemirror/commands": "6.11.2", "@codemirror/lang-javascript": "6.2.5", "@codemirror/lang-json": "6.0.2", "@codemirror/lang-markdown": "6.5.3",
     "@codemirror/lang-python": "6.2.1", "@codemirror/lang-yaml": "6.1.4", "@codemirror/language": "6.13.1", "@codemirror/legacy-modes": "6.5.5", "@codemirror/search": "6.7.3",
-    "@codemirror/state": "6.7.6", "@codemirror/view": "6.44.5", "@lezer/highlight": "1.2.5", "@modelcontextprotocol/ext-apps": "2.2.0", "@modelcontextprotocol/sdk": "1.32.3", "@vscode/vsce": "4.1.1", "@vscode/web-editors": "0.0.2-189", "esbuild": "0.28.2", "mermaid": "13.0.0", "zod": "4.6.7"
+    "@codemirror/state": "6.7.6", "@codemirror/view": "6.44.5", "@lezer/highlight": "1.2.5", "@vscode/vsce": "4.1.1", "@vscode/web-editors": "0.0.2-189", "esbuild": "0.28.2", "mermaid": "13.0.0"
   },
   "files": ["extension.cjs", "src/*.cjs", "src/preview.css", "lib", "l10n", "media", "sample", "syntaxes", "package.nls*.json", "README.md", "README.ja.md", "CHANGELOG.md", "LICENSE"]
 }

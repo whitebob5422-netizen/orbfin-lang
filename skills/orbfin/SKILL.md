@@ -1,9 +1,9 @@
 ---
 name: orbfin
-description: Draws diagrams, annotated photographs and simple illustrations in Markdown documents and in chat replies with Mermaid and Orbfin. Use it whenever a Markdown document (.md) such as a report, design, plan, procedure or notes, or an answer in the chat, has a figure or would be clearer with one, or when asked for orbfin, 図, 注釈 or ポンチ絵.
+description: Draws diagrams, annotated photographs and simple illustrations in Markdown documents with Mermaid and Orbfin. Use it whenever you write or edit a Markdown document (.md) such as a report, design, plan, procedure or notes that has a figure or would be clearer with one, or when asked for orbfin, 図, 注釈 or ポンチ絵.
 ---
 
-# Figures with Orbfin
+# Figures in Markdown with Orbfin
 
 Orbfin adds notes to Mermaid diagrams and photographs, and draws figures that Mermaid cannot. People open your document in an Orbfin editor and move things with the mouse. Get the content right and leave the placement to them.
 
@@ -101,10 +101,6 @@ station: radial {
 - Icons: `camera database user server computer phone cloud file mail lock clock search check alert star factory`. There are no others.
 - One statement per line. Text is in straight double quotes, with `\n` for a line break.
 - Do not invent syntax. If something is not described here, use plain Mermaid or a table.
-
-## In a chat reply
-
-If you have the tool `show_figure`, call it instead of writing the figure as a code block. Pass the figure without its fence, and for a picture the folder it is in. The chat is narrow, so keep a figure small: `flowchart TD`, short labels, at most 8 parts. If the tool returns a link, give the link to the user. Without the tool, write a plain `mermaid` block and say in the text what the notes would say. Do not create a file just to answer a question.
 
 ## Before you finish
 
