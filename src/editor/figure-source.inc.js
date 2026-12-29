@@ -130,9 +130,20 @@ const figure={
   // ---- Positions ----
   // A line has a length only.
   span:(x,size)=>x.type==='line'?size[0]:list(size),
-  place(M,x,cx,cy) {
-    const p=M.area[this.get(x,'ref')],r=n=>Math.round(n*100)/100;
-    return p?list([r((cx-p[0]+p[2]/2)/p[2]*100)+'%',r((cy-p[1]+p[3]/2)/p[3]*100)+'%']):list([cx,cy].map(v=>Math.round(v*2)/2));
+  // Put the center of a shape exactly at a point, whatever its statement says.
+  place(M,x,cx,cy,w=M.bounds[x.id]?.[2]??0) {
+    const p=M.area[this.get(x,'ref')],align=x.type==='text'?this.get(x,'align'):null,r=n=>Math.round(n*100)/100;
+    cx+=align==='left'?-w/2:align==='right'?w/2:0;
+    x=this.set(x,'offset',null);
+    if(p){
+      const at=[r((cx-p[0]+p[2]/2)/p[2]*100),r((cy-p[1]+p[3]/2)/p[3]*100)],inside=at.map(v=>Math.max(0,Math.min(100,v)));
+      if(x.type==='focus'||at.every((v,i)=>v===inside[i]))return this.set(x,'at',list(inside.map(v=>v+'%')));
+      // A share of the picture cannot lie outside it. Count from the page instead.
+      const size=this.get(x,'size');
+      if(/%/.test(size??'')){const s=numbers(size);x=this.set(x,'size',/\[/.test(size)?list(s.map((v,i)=>r(v/100*p[2+i]))):r(s[0]/100*p[2]))}
+      x=this.set(x,'ref',null);
+    }
+    return this.set(x,'at',list([cx,cy].map(v=>x.type==='line'?+v.toFixed(1):Math.round(v*2)/2)));
   },
   measure(M,x,w,h) {
     const p=M.area[this.get(x,'ref')];
@@ -153,22 +164,25 @@ const figure={
   move(source,M,id,cx,cy) {
     const b=M.bounds[id],x=M.items.get(id);
     if(x.note)return this.moveNote(source,M,id,cx-b[0],cy-b[1]);
-    if(M.slide!==null&&id!==M.photo){
-      // A free page follows the shape, up to half its size at a time.
-      const more=this.sized(M)&&!this.slots(M)?.5:0,hold=(v,n)=>Math.max(-n*more,Math.min(n*(1+more),v));
-      cx=hold(cx,M.width);cy=hold(cy,M.height);
+    if(M.slide!==null&&id!==M.photo&&(!this.sized(M)||this.slots(M))){
+      // 16:9 and the like have a fixed edge. Any other page follows the shape.
+      cx=Math.max(0,Math.min(M.width,cx));cy=Math.max(0,Math.min(M.height,cy));
     }
     source=this.settle(source,M);
-    source=this.put(source,M,{k:'item',id},q=>this.set(['in','left','right','above','below','gap'].reduce((o,k)=>this.set(o,k,null),q),'at',this.place(M,q,cx,cy)));
+    source=this.put(source,M,{k:'item',id},q=>this.place(M,['in','left','right','above','below','gap'].reduce((o,k)=>this.set(o,k,null),q),cx,cy));
     // An older caption is a box of its own. It travels with the enlargement.
     const c=x.type==='zoom'?this.detail(M,id).caption:null;
-    if(c&&!M.items.get(c).note){const q=M.bounds[c];source=this.put(source,M,{k:'item',id:c},o=>this.set(o,'at',this.place(M,o,q[0]+cx-b[0],q[1]+cy-b[1])))}
+    if(c&&!M.items.get(c).note){const q=M.bounds[c];source=this.put(source,M,{k:'item',id:c},o=>this.place(M,o,q[0]+cx-b[0],q[1]+cy-b[1]))}
     return source;
   },
   moveNote(source,M,id,dx,dy) {
     const x=M.items.get(id),parent=M.bounds[x.note],now=M.placed.find(q=>q.id===id),b=M.bounds[id];
     if(x.type==='frame'||x.type==='badge'&&this.get(x,'at')!==undefined&&M.items.get(x.note)?.type==='image'){
       const o=numbers(this.get(x,'offset'));
+      const u=(b[0]+dx-(o[0]??0)-parent[0])/parent[2]*100+50,v=(b[1]+dy-(o[1]??0)-parent[1])/parent[3]*100+50,hold=n=>Math.max(0,Math.min(100,n));
+      // A number may stand beside its picture. The offset takes what is left over.
+      const rest=[(u-hold(u))/100*parent[2],(v-hold(v))/100*parent[3]].map(Math.round);
+      if(x.type==='badge'&&rest.some(Boolean))return this.put(source,M,{k:'item',id},q=>this.set(this.set(q,'at',list([percent(u),percent(v)])),'offset',list(rest.map((n,i)=>n+(o[i]??0)))));
       return this.put(source,M,{k:'item',id},q=>this.set(q,'at',list([percent((b[0]+dx-(o[0]??0)-parent[0])/parent[2]*100+50),percent((b[1]+dy-(o[1]??0)-parent[1])/parent[3]*100+50)])));
     }
     return this.put(source,M,{k:'item',id},q=>this.set(q,'offset',list([(now?.offset?.[0]??0)+dx,(now?.offset?.[1]??0)+dy].map(Math.round))));
@@ -181,6 +195,19 @@ const figure={
     const size='size='+list([w,h]);
     return head+(/\bsize\s*=/.test(rest)?rest.replace(/\bsize\s*=\s*\[[^\]]*\]/,()=>size):' '+size+rest.replace(/^\s*\d+:\d+/,''));
   }),
+  // The place of the whole figure in the text around it.
+  align:M=>(M.slide!==null&&figure.cut(M.lines[M.slide])[0].match(/\balign\s*=\s*(\w+)/)?.[1])||'left',
+  setAlign(source,M,to) {
+    if(M.slide===null){
+      if(to==='left')return source;
+      // Without a page there is no line to write it on. Add a page that fits.
+      source=this.settle(source,M);
+      const N=this.read(source,M),head=N.lines.findIndex(l=>/^\s*figure\s/.test(l));
+      source=this.fit(splice(source,head+1,0,'slide size=[900,600]'),M);M=this.read(source,M);
+    }
+    const line=M.lines[M.slide],[body,comment]=this.cut(line),rest=body.replace(/\s+align\s*=\s*\w+/,'').trimEnd();
+    return splice(source,M.slide,1,rest+(to==='left'?'':' align='+to)+(comment?' '+comment:''));
+  },
   // Everything visible, with its lines, angles, words and connectors. Only a
   // picture may touch the edge of the page. Other things get some air.
   extent(source,M,air=0) {
@@ -229,6 +256,8 @@ const figure={
       const over=(e,P)=>e?[-e[0],-e[1],e[2]-P.width,e[3]-P.height]:[0,0,0,0];
       const now=over(this.extent(source,M),N),old=over(this.extent(M.lines.join('\n'),M),M),want=over(this.extent(source,M,pageAir),N);
       const by=now.map((v,i)=>v>Math.max(0,old[i])+.5?Math.ceil(want[i]):0);
+      // A centered page grows on both sides, so that nothing moves on the screen.
+      if(this.align(N)==='center')by[0]=by[2]=Math.max(by[0],by[2]);
       return by.some(Boolean)?this.frame(source,M,by):source;
     }catch{return source}
   },

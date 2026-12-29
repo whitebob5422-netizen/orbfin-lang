@@ -1404,7 +1404,8 @@ function englishMessage(msg) {
       if(!figureKinds.includes(figure.kind)||!isStr(figure.summary)||!figure.summary.trim())err(figure,'Use figure '+figureKinds.join(' | ')+' followed by a quoted summary.');
     }
     if(own(doc,'slide')){
-      allowed(slide,['ratio','size','background'],loc(slide));
+      allowed(slide,['ratio','size','background','align'],loc(slide));
+      if(own(slide,'align')&&!['left','center','right'].includes(slide.align))err(slide,'Use align=left, align=center or align=right for the place of the figure in the text.');
       if(own(slide,'ratio')&&!['16:9','1:1','9:16','4:3'].includes(slide.ratio))err(slide,'Unknown slide ratio.');
       if(own(slide,'size')&&(slide.ratio||!isPair(slide.size,isNum)))err(slide,'Choose a ratio or size=[width,height].');
       if(own(slide,'background')&&!(typeof slide.background==='string'&&color(slide.background)))err(slide,'Invalid slide background.');
@@ -1539,8 +1540,10 @@ function englishMessage(msg) {
 
     const state=compile(s,a);
     const data=render(state.raw,a,state.doc.nodes,state.doc.relations);
-    if(!state.doc.figure)return data;
-    return data.replace(/aria-label="[^"]*"/,()=> 'aria-label="'+esc(state.doc.figure.summary)+'"');
+    // The host reads this to place the figure in its text.
+    const placed=state.doc.slide?.align?data.replace('<svg ','<svg data-align="'+state.doc.slide.align+'" '):data;
+    if(!state.doc.figure)return placed;
+    return placed.replace(/aria-label="[^"]*"/,()=> 'aria-label="'+esc(state.doc.figure.summary)+'"');
   }
   function extent(s,a={}){
     const state=compile(s,a);
@@ -3231,7 +3234,7 @@ function run(root=document,assets={}){
     const container=pre.ownerDocument.createElement('div');
     container.className='orbfin-figure';
     container.innerHTML=pages(pre.textContent).map(p=>render(p,assets)).join('');
-    for(const svg of container.children)svg.style.cssText='max-width:100%;height:auto;display:block';
+    for(const svg of container.children)svg.style.cssText='max-width:100%;height:auto;display:block'+({center:';margin:0 auto',right:';margin:0 0 0 auto'}[svg.dataset.align]??'');
     pre.replaceWith(container); results.push(container);
   }
   return results;
@@ -5259,9 +5262,10 @@ function assetNames(source,language='orbfin',engine=Orbfin) {
   for(const page of engine.pages(source))try{walk(engine.toJSON(page).nodes)}catch{}
   return [...found];
 }
+const alignMargin={left:'0 auto 0 0',center:'0 auto',right:'0 0 0 auto'};
 function figureHTML(source,assets={},engine=Orbfin) {
   return engine.pages(source).map(p=>engine.render(p,assets)).join('')
-    .replace(/<svg /g,'<svg style="max-width:100%;height:auto;display:block" ');
+    .replace(/<svg (?:data-align="(\w+)" )?(?=xmlns=)/g,(_,align)=>'<svg style="max-width:100%;height:auto;display:block'+(align?';margin:'+alignMargin[align]:'')+'" '+(align?'data-align="'+align+'" ':''));
 }
 const errorHTML=(message,source)=>'<strong>'+escapeHTML(message)+'</strong>\n'+escapeHTML(source.trimEnd());
 
@@ -5389,7 +5393,7 @@ const palette = {
 const words={ja:{
   blue:'青',navy:'紺',mint:'緑',amber:'橙',red:'赤',purple:'紫',pink:'ピンク',gray:'灰',
   'A group cannot connect to a part inside it.':'囲みと、その中の部品はつなげません。','A picture is missing.':'画像が見つかりません。','A word':'ひとこと',
-  'Add below':'下に追加','Add beside':'隣に追加','Add inside':'中に追加','Add next':'つなげて追加','Added a participant first.':'先に参加者を足しました。',
+  Align:'揃え','Align left':'左揃え','Align center':'中央揃え','Align right':'右揃え','Add below':'下に追加','Add beside':'隣に追加','Add inside':'中に追加','Add next':'つなげて追加','Added a participant first.':'先に参加者を足しました。',
   'Also removed {n} attached annotations.':'付いていた注釈{n}件も消しました。','Also removed {n} connectors.':'つながる線{n}本も消しました。','Also removed {n} messages and notes.':'やり取りとメモ{n}件も消しました。','Also removed {n} relations.':'関係{n}本も消しました。',
   'An annotation cannot point at itself.':'注釈の相手を、その注釈自身にはできません。','Annotate here':'ここに注釈',Annotate:'注釈','Annotated picture…':'自分の画像に注釈を付ける…','Annotated picture':'画像の注釈',Annotation:'注釈','Automatic layout':'自動配置に戻す',
   Back:'戻る',Box:'箱','Change target':'相手を変える','Changed the target.':'注釈の相手を変えました。',Class:'クラス',Cloud:'雲',Color:'色',Column:'列を追加','Connected.':'つなぎました。','Choose a kind of figure':'図の種類を選んでください','Copied.':'コピーしました。','Copy source':'記法をコピー','Could not copy.':'コピーできませんでした。',
@@ -5530,6 +5534,9 @@ const glyphs={
   photo:'<rect x="3" y="5" width="18" height="14" rx="1"/><circle cx="8" cy="10" r="1.5"/><path d="m5 18 5-5 3 3 3-4 5 6"/>',
   open:'<path d="M12 16V4m-4 4 4-4 4 4M4 15v5h16v-5"/>',
   frame:'<path d="M4 6h16v12H4z" stroke-dasharray="3 2.5"/>',
+  alignleft:'<path d="M3 4v16M7 7h13v4H7zM7 15h8v3H7z"/>',
+  aligncenter:'<path d="M12 3v4M12 11v4M12 18v3M5 7h14v4H5zM8 15h8v3H8z"/>',
+  alignright:'<path d="M21 4v16M4 7h13v4H4zM9 15h8v3H9z"/>',
   line:'<path d="M4 20 20 4"/>',
   polygon:'<path d="m12 3 8 4.5v9L12 21l-8-4.500v-9z"/>',
   box:'<rect x="3" y="6" width="18" height="12" rx="1"/>',
@@ -6718,9 +6725,20 @@ const figure={
   // ---- Positions ----
   // A line has a length only.
   span:(x,size)=>x.type==='line'?size[0]:list(size),
-  place(M,x,cx,cy) {
-    const p=M.area[this.get(x,'ref')],r=n=>Math.round(n*100)/100;
-    return p?list([r((cx-p[0]+p[2]/2)/p[2]*100)+'%',r((cy-p[1]+p[3]/2)/p[3]*100)+'%']):list([cx,cy].map(v=>Math.round(v*2)/2));
+  // Put the center of a shape exactly at a point, whatever its statement says.
+  place(M,x,cx,cy,w=M.bounds[x.id]?.[2]??0) {
+    const p=M.area[this.get(x,'ref')],align=x.type==='text'?this.get(x,'align'):null,r=n=>Math.round(n*100)/100;
+    cx+=align==='left'?-w/2:align==='right'?w/2:0;
+    x=this.set(x,'offset',null);
+    if(p){
+      const at=[r((cx-p[0]+p[2]/2)/p[2]*100),r((cy-p[1]+p[3]/2)/p[3]*100)],inside=at.map(v=>Math.max(0,Math.min(100,v)));
+      if(x.type==='focus'||at.every((v,i)=>v===inside[i]))return this.set(x,'at',list(inside.map(v=>v+'%')));
+      // A share of the picture cannot lie outside it. Count from the page instead.
+      const size=this.get(x,'size');
+      if(/%/.test(size??'')){const s=numbers(size);x=this.set(x,'size',/\[/.test(size)?list(s.map((v,i)=>r(v/100*p[2+i]))):r(s[0]/100*p[2]))}
+      x=this.set(x,'ref',null);
+    }
+    return this.set(x,'at',list([cx,cy].map(v=>x.type==='line'?+v.toFixed(1):Math.round(v*2)/2)));
   },
   measure(M,x,w,h) {
     const p=M.area[this.get(x,'ref')];
@@ -6741,22 +6759,25 @@ const figure={
   move(source,M,id,cx,cy) {
     const b=M.bounds[id],x=M.items.get(id);
     if(x.note)return this.moveNote(source,M,id,cx-b[0],cy-b[1]);
-    if(M.slide!==null&&id!==M.photo){
-      // A free page follows the shape, up to half its size at a time.
-      const more=this.sized(M)&&!this.slots(M)?.5:0,hold=(v,n)=>Math.max(-n*more,Math.min(n*(1+more),v));
-      cx=hold(cx,M.width);cy=hold(cy,M.height);
+    if(M.slide!==null&&id!==M.photo&&(!this.sized(M)||this.slots(M))){
+      // 16:9 and the like have a fixed edge. Any other page follows the shape.
+      cx=Math.max(0,Math.min(M.width,cx));cy=Math.max(0,Math.min(M.height,cy));
     }
     source=this.settle(source,M);
-    source=this.put(source,M,{k:'item',id},q=>this.set(['in','left','right','above','below','gap'].reduce((o,k)=>this.set(o,k,null),q),'at',this.place(M,q,cx,cy)));
+    source=this.put(source,M,{k:'item',id},q=>this.place(M,['in','left','right','above','below','gap'].reduce((o,k)=>this.set(o,k,null),q),cx,cy));
     // An older caption is a box of its own. It travels with the enlargement.
     const c=x.type==='zoom'?this.detail(M,id).caption:null;
-    if(c&&!M.items.get(c).note){const q=M.bounds[c];source=this.put(source,M,{k:'item',id:c},o=>this.set(o,'at',this.place(M,o,q[0]+cx-b[0],q[1]+cy-b[1])))}
+    if(c&&!M.items.get(c).note){const q=M.bounds[c];source=this.put(source,M,{k:'item',id:c},o=>this.place(M,o,q[0]+cx-b[0],q[1]+cy-b[1]))}
     return source;
   },
   moveNote(source,M,id,dx,dy) {
     const x=M.items.get(id),parent=M.bounds[x.note],now=M.placed.find(q=>q.id===id),b=M.bounds[id];
     if(x.type==='frame'||x.type==='badge'&&this.get(x,'at')!==undefined&&M.items.get(x.note)?.type==='image'){
       const o=numbers(this.get(x,'offset'));
+      const u=(b[0]+dx-(o[0]??0)-parent[0])/parent[2]*100+50,v=(b[1]+dy-(o[1]??0)-parent[1])/parent[3]*100+50,hold=n=>Math.max(0,Math.min(100,n));
+      // A number may stand beside its picture. The offset takes what is left over.
+      const rest=[(u-hold(u))/100*parent[2],(v-hold(v))/100*parent[3]].map(Math.round);
+      if(x.type==='badge'&&rest.some(Boolean))return this.put(source,M,{k:'item',id},q=>this.set(this.set(q,'at',list([percent(u),percent(v)])),'offset',list(rest.map((n,i)=>n+(o[i]??0)))));
       return this.put(source,M,{k:'item',id},q=>this.set(q,'at',list([percent((b[0]+dx-(o[0]??0)-parent[0])/parent[2]*100+50),percent((b[1]+dy-(o[1]??0)-parent[1])/parent[3]*100+50)])));
     }
     return this.put(source,M,{k:'item',id},q=>this.set(q,'offset',list([(now?.offset?.[0]??0)+dx,(now?.offset?.[1]??0)+dy].map(Math.round))));
@@ -6769,6 +6790,19 @@ const figure={
     const size='size='+list([w,h]);
     return head+(/\bsize\s*=/.test(rest)?rest.replace(/\bsize\s*=\s*\[[^\]]*\]/,()=>size):' '+size+rest.replace(/^\s*\d+:\d+/,''));
   }),
+  // The place of the whole figure in the text around it.
+  align:M=>(M.slide!==null&&figure.cut(M.lines[M.slide])[0].match(/\balign\s*=\s*(\w+)/)?.[1])||'left',
+  setAlign(source,M,to) {
+    if(M.slide===null){
+      if(to==='left')return source;
+      // Without a page there is no line to write it on. Add a page that fits.
+      source=this.settle(source,M);
+      const N=this.read(source,M),head=N.lines.findIndex(l=>/^\s*figure\s/.test(l));
+      source=this.fit(splice(source,head+1,0,'slide size=[900,600]'),M);M=this.read(source,M);
+    }
+    const line=M.lines[M.slide],[body,comment]=this.cut(line),rest=body.replace(/\s+align\s*=\s*\w+/,'').trimEnd();
+    return splice(source,M.slide,1,rest+(to==='left'?'':' align='+to)+(comment?' '+comment:''));
+  },
   // Everything visible, with its lines, angles, words and connectors. Only a
   // picture may touch the edge of the page. Other things get some air.
   extent(source,M,air=0) {
@@ -6817,6 +6851,8 @@ const figure={
       const over=(e,P)=>e?[-e[0],-e[1],e[2]-P.width,e[3]-P.height]:[0,0,0,0];
       const now=over(this.extent(source,M),N),old=over(this.extent(M.lines.join('\n'),M),M),want=over(this.extent(source,M,pageAir),N);
       const by=now.map((v,i)=>v>Math.max(0,old[i])+.5?Math.ceil(want[i]):0);
+      // A centered page grows on both sides, so that nothing moves on the screen.
+      if(this.align(N)==='center')by[0]=by[2]=Math.max(by[0],by[2]);
       return by.some(Boolean)?this.frame(source,M,by):source;
     }catch{return source}
   },
@@ -6982,6 +7018,11 @@ const figureAdapter={
   shapeItems(M) {
     return [...figureShapes.map(([type,label])=>({label:T(label),icon:type,run:(s,p)=>this.add(s,M,type,p)})),{divider:true},{label:T('Picture…'),icon:'open',pick:(name,a)=>(s,p)=>this.placeImage(s,M,name,a,p)}];
   },
+  // Left, center or right in the text around the figure.
+  align(M,select=null) {
+    return [{label:T('Align'),icon:'alignleft',plain:true,whole:true,items:[['left','Align left'],['center','Align center'],['right','Align right']].map(([to,label])=>
+      ({label:T(label),icon:'align'+to,on:figure.align(M)===to,run:s=>({source:figure.setAlign(s,M,to),select})}))}];
+  },
   // Free space around the drawing.
   margin(M,select=null) {
     if(M.slide===null||figure.slots(M))return [];
@@ -6990,7 +7031,7 @@ const figureAdapter={
       wider('Wider',0,0,220,0),wider('Taller',0,0,0,160),wider('Wider on the left',220,0,0,0),wider('Taller at the top',0,160,0,0)]}];
   },
   adds(M) {
-    return [...(M.photo?[{label:T('Annotation'),icon:'explain',items:this.noteKinds(M,M.photo)}]:[]),{label:T('Shape'),icon:'shapes',items:this.shapeItems(M)},...this.margin(M)];
+    return [...(M.photo?[{label:T('Annotation'),icon:'explain',items:this.noteKinds(M,M.photo)}]:[]),{label:T('Shape'),icon:'shapes',items:this.shapeItems(M)},...this.align(M),...this.margin(M)];
   },
   tools(M,key) {
     const x=figure.look(M,key);
@@ -7007,7 +7048,7 @@ const figureAdapter={
         ...(figure.get(x,'offset')&&x.type!=='frame'?[{label:T('Reset position'),icon:'undo',run:put(q=>figure.set(q,'offset',null))}]:[]),target,remove];
     }
     if(x.type==='image')return [{label:T('Annotate here'),icon:'explain',items:this.noteKinds(M,key.id)},swap,
-      ...(key.id===M.photo?this.margin(M,key):[]),remove];
+      ...(key.id===M.photo?[...this.align(M,key),...this.margin(M,key)]:[]),remove];
     if(x.type==='focus'||x.type==='zoom'){
       const {region}=figure.detail(M,key.id),r=M.items.get(region),now=figure.get(r,'round')?'round':figure.get(r,'radius')?'soft':'';
       return [text,color,{label:T('Outline'),icon:'box',items:[['','Rectangle'],['soft','Rounded'],['round','Circle']].map(([v,label])=>({label:T(label),on:now===v,run:s=>{
@@ -7024,7 +7065,7 @@ const figureAdapter={
       ...(free?[{label:T('Rotate'),icon:'rotate',menu:true,items:[0,45,90,135,180,-45,-90].map(a=>({label:a+'°',on:turn===a,run:put(q=>figure.set(q,'rotate',a||null))}))},
         {label:T('Duplicate'),icon:'copy',run:s=>{
           const id=freshId(s,key.id.replace(/\d+$/,'')||'s'),out=figure.settle(s,M),b=M.bounds[key.id],q=figure.read(out,M).items.get(key.id);
-          return {source:figure.append(out,figure.write(figure.set({...q,id,comment:''},'at',figure.place(M,q,b[0]+24,b[1]+24)))),select:{k:'item',id}};
+          return {source:figure.append(out,figure.write({...figure.place(M,q,b[0]+24,b[1]+24),id,comment:''})),select:{k:'item',id}};
         }},
         {label:T('Order'),icon:'layers',menu:true,items:[[1,'Bring forward','up'],[-1,'Send backward','down']].map(([d,label,icon])=>({label:T(label),icon,run:s=>{
           const peers=M.order.filter(id=>!M.items.get(id).parent&&!M.items.get(id).note),o=peers[peers.indexOf(key.id)+d],q=M.items.get(o);
@@ -7056,14 +7097,14 @@ const figureAdapter={
     if(!figure.free(M,x))return null;
     // A line is held at its two ends. They set the length and the angle.
     if(type==='line')return {box,ends:true,angle:+figure.get(x,'rotate')||0,apply:(s,cx,cy,w,angle)=>figure.put(figure.settle(s,M),M,key,q=>
-      figure.set(figure.set(figure.set(q,'size',+w.toFixed(1)),'rotate',+angle.toFixed(2)||null),'at',figure.get(q,'ref')===undefined?list([cx,cy].map(v=>+v.toFixed(1))):figure.place(M,q,cx,cy)))};
+      figure.place(M,figure.set(figure.set(q,'size',+w.toFixed(1)),'rotate',+angle.toFixed(2)||null),cx,cy))};
     const single=!/\[/.test(figure.get(x,'size')??'[')&&['circle','star','ring','burst','pin'].includes(type),picture=pictureTypes.includes(type);
     return {box,turn:picture?null:(s,a)=>figure.put(figure.settle(s,M),M,key,q=>figure.set(q,'rotate',a||null)),angle:picture?0:+figure.get(x,'rotate')||0,
       corners:type==='image'||type==='text'||single,keep:['image','zoom','text'].includes(type)||single,
       apply:(s,cx,cy,w,h,grip)=>{
         s=figure.settle(s,M);
-        if(type==='text')return figure.put(s,M,key,q=>figure.set(figure.set(figure.set(q,'size',null),'font',Math.max(8,Math.round((+figure.get(x,'font')||18)*w/b[2]))),'at',figure.place(M,q,cx,cy)));
-        let out=figure.put(s,M,key,q=>figure.set(figure.set(q,'size',single?Math.round(w):figure.measure(M,q,w,h)),'at',figure.place(M,q,cx,cy)));
+        if(type==='text')return figure.put(s,M,key,q=>figure.place(M,figure.set(figure.set(q,'size',null),'font',Math.max(8,Math.round((+figure.get(x,'font')||18)*w/b[2]))),cx,cy,w));
+        let out=figure.put(s,M,key,q=>figure.place(M,figure.set(q,'size',single?Math.round(w):figure.measure(M,q,w,h)),cx,cy));
         if(type==='image')return out;
         if(type==='focus')return figure.match(out,M,key.id);
         if(type!=='zoom')return out;
@@ -7079,7 +7120,7 @@ const figureAdapter={
           if(Math.abs(at[1])>=b[3]/2)out=figure.put(out,M,{k:'item',id:caption},q=>figure.set(q,'offset',list([at[0],at[1]+Math.sign(at[1])*(h-b[3])/2].map(Math.round))));
         }else if(o){
           const below=o[1]>b[1]?1:-1;
-          out=figure.put(out,M,{k:'item',id:caption},q=>figure.set(q,'at',figure.place(M,q,o[0]+cx-b[0],o[1]+cy-b[1]+below*(h-b[3])/2)));
+          out=figure.put(out,M,{k:'item',id:caption},q=>figure.place(M,q,o[0]+cx-b[0],o[1]+cy-b[1]+below*(h-b[3])/2));
         }
         return out;
       }};
@@ -7426,6 +7467,8 @@ class FigureEditor {
     this.svg.classList.toggle('orbfin-page',this.svg.querySelector(':scope > g[clip-path]')!==null);
     this.svg.removeAttribute('height');this.svg.setAttribute('width','100%');
     this.svg.style.maxWidth=v.width+'px';this.svg.style.height='auto';
+    // The same place in the text as in a preview.
+    this.svg.style.margin=alignMargin[this.svg.dataset.align??'left'];
   }
   read() {
     const {source}=this;this.lines=null;

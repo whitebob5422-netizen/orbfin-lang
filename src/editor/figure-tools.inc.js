@@ -151,6 +151,11 @@ const figureAdapter={
   shapeItems(M) {
     return [...figureShapes.map(([type,label])=>({label:T(label),icon:type,run:(s,p)=>this.add(s,M,type,p)})),{divider:true},{label:T('Picture…'),icon:'open',pick:(name,a)=>(s,p)=>this.placeImage(s,M,name,a,p)}];
   },
+  // Left, center or right in the text around the figure.
+  align(M,select=null) {
+    return [{label:T('Align'),icon:'alignleft',plain:true,whole:true,items:[['left','Align left'],['center','Align center'],['right','Align right']].map(([to,label])=>
+      ({label:T(label),icon:'align'+to,on:figure.align(M)===to,run:s=>({source:figure.setAlign(s,M,to),select})}))}];
+  },
   // Free space around the drawing.
   margin(M,select=null) {
     if(M.slide===null||figure.slots(M))return [];
@@ -159,7 +164,7 @@ const figureAdapter={
       wider('Wider',0,0,220,0),wider('Taller',0,0,0,160),wider('Wider on the left',220,0,0,0),wider('Taller at the top',0,160,0,0)]}];
   },
   adds(M) {
-    return [...(M.photo?[{label:T('Annotation'),icon:'explain',items:this.noteKinds(M,M.photo)}]:[]),{label:T('Shape'),icon:'shapes',items:this.shapeItems(M)},...this.margin(M)];
+    return [...(M.photo?[{label:T('Annotation'),icon:'explain',items:this.noteKinds(M,M.photo)}]:[]),{label:T('Shape'),icon:'shapes',items:this.shapeItems(M)},...this.align(M),...this.margin(M)];
   },
   tools(M,key) {
     const x=figure.look(M,key);
@@ -176,7 +181,7 @@ const figureAdapter={
         ...(figure.get(x,'offset')&&x.type!=='frame'?[{label:T('Reset position'),icon:'undo',run:put(q=>figure.set(q,'offset',null))}]:[]),target,remove];
     }
     if(x.type==='image')return [{label:T('Annotate here'),icon:'explain',items:this.noteKinds(M,key.id)},swap,
-      ...(key.id===M.photo?this.margin(M,key):[]),remove];
+      ...(key.id===M.photo?[...this.align(M,key),...this.margin(M,key)]:[]),remove];
     if(x.type==='focus'||x.type==='zoom'){
       const {region}=figure.detail(M,key.id),r=M.items.get(region),now=figure.get(r,'round')?'round':figure.get(r,'radius')?'soft':'';
       return [text,color,{label:T('Outline'),icon:'box',items:[['','Rectangle'],['soft','Rounded'],['round','Circle']].map(([v,label])=>({label:T(label),on:now===v,run:s=>{
@@ -193,7 +198,7 @@ const figureAdapter={
       ...(free?[{label:T('Rotate'),icon:'rotate',menu:true,items:[0,45,90,135,180,-45,-90].map(a=>({label:a+'°',on:turn===a,run:put(q=>figure.set(q,'rotate',a||null))}))},
         {label:T('Duplicate'),icon:'copy',run:s=>{
           const id=freshId(s,key.id.replace(/\d+$/,'')||'s'),out=figure.settle(s,M),b=M.bounds[key.id],q=figure.read(out,M).items.get(key.id);
-          return {source:figure.append(out,figure.write(figure.set({...q,id,comment:''},'at',figure.place(M,q,b[0]+24,b[1]+24)))),select:{k:'item',id}};
+          return {source:figure.append(out,figure.write({...figure.place(M,q,b[0]+24,b[1]+24),id,comment:''})),select:{k:'item',id}};
         }},
         {label:T('Order'),icon:'layers',menu:true,items:[[1,'Bring forward','up'],[-1,'Send backward','down']].map(([d,label,icon])=>({label:T(label),icon,run:s=>{
           const peers=M.order.filter(id=>!M.items.get(id).parent&&!M.items.get(id).note),o=peers[peers.indexOf(key.id)+d],q=M.items.get(o);
@@ -225,14 +230,14 @@ const figureAdapter={
     if(!figure.free(M,x))return null;
     // A line is held at its two ends. They set the length and the angle.
     if(type==='line')return {box,ends:true,angle:+figure.get(x,'rotate')||0,apply:(s,cx,cy,w,angle)=>figure.put(figure.settle(s,M),M,key,q=>
-      figure.set(figure.set(figure.set(q,'size',+w.toFixed(1)),'rotate',+angle.toFixed(2)||null),'at',figure.get(q,'ref')===undefined?list([cx,cy].map(v=>+v.toFixed(1))):figure.place(M,q,cx,cy)))};
+      figure.place(M,figure.set(figure.set(q,'size',+w.toFixed(1)),'rotate',+angle.toFixed(2)||null),cx,cy))};
     const single=!/\[/.test(figure.get(x,'size')??'[')&&['circle','star','ring','burst','pin'].includes(type),picture=pictureTypes.includes(type);
     return {box,turn:picture?null:(s,a)=>figure.put(figure.settle(s,M),M,key,q=>figure.set(q,'rotate',a||null)),angle:picture?0:+figure.get(x,'rotate')||0,
       corners:type==='image'||type==='text'||single,keep:['image','zoom','text'].includes(type)||single,
       apply:(s,cx,cy,w,h,grip)=>{
         s=figure.settle(s,M);
-        if(type==='text')return figure.put(s,M,key,q=>figure.set(figure.set(figure.set(q,'size',null),'font',Math.max(8,Math.round((+figure.get(x,'font')||18)*w/b[2]))),'at',figure.place(M,q,cx,cy)));
-        let out=figure.put(s,M,key,q=>figure.set(figure.set(q,'size',single?Math.round(w):figure.measure(M,q,w,h)),'at',figure.place(M,q,cx,cy)));
+        if(type==='text')return figure.put(s,M,key,q=>figure.place(M,figure.set(figure.set(q,'size',null),'font',Math.max(8,Math.round((+figure.get(x,'font')||18)*w/b[2]))),cx,cy,w));
+        let out=figure.put(s,M,key,q=>figure.place(M,figure.set(q,'size',single?Math.round(w):figure.measure(M,q,w,h)),cx,cy));
         if(type==='image')return out;
         if(type==='focus')return figure.match(out,M,key.id);
         if(type!=='zoom')return out;
@@ -248,7 +253,7 @@ const figureAdapter={
           if(Math.abs(at[1])>=b[3]/2)out=figure.put(out,M,{k:'item',id:caption},q=>figure.set(q,'offset',list([at[0],at[1]+Math.sign(at[1])*(h-b[3])/2].map(Math.round))));
         }else if(o){
           const below=o[1]>b[1]?1:-1;
-          out=figure.put(out,M,{k:'item',id:caption},q=>figure.set(q,'at',figure.place(M,q,o[0]+cx-b[0],o[1]+cy-b[1]+below*(h-b[3])/2)));
+          out=figure.put(out,M,{k:'item',id:caption},q=>figure.place(M,q,o[0]+cx-b[0],o[1]+cy-b[1]+below*(h-b[3])/2));
         }
         return out;
       }};
