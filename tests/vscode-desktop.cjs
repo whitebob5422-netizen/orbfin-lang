@@ -55,7 +55,10 @@ setTimeout(()=>{console.error('FAILED: stopped after 5 minutes.');process.exit(1
     if(shots)await page.screenshot({path:path.join(shots,file+'.png')}).catch(()=>{});
     console.log((problem?'FAILED ':'ok     ')+name+(problem?': '+problem:''));
     await page.keyboard.press('Escape');await page.waitForTimeout(300);
-    for(let i=0;i<4&&await page.locator('.tab').count();i++){await page.keyboard.press('Control+F4');await page.waitForTimeout(250)}
+    for(let i=0;i<4&&await page.locator('.tab').count();i++){
+      // The page that has the keys may close before it answers this one.
+      await Promise.race([page.keyboard.press('Control+F4').catch(()=>{}),new Promise(done=>setTimeout(done,2000))]);await page.waitForTimeout(250);
+    }
   };
   const line=(f,words='text')=>f.locator('.cm-line',{hasText:words}).first(),press=async(f,...labels)=>{for(const l of labels)await f.locator('.orbfin-menu button',{hasText:l}).first().click()};
   const stage=f=>f.locator('.orbfin-stage svg').first(),corner={position:{x:20,y:20}},figures=s=>s.match(/```(orbfin|mermaid)/g)?.length??0,picture=s=>/image src="images\/[^"]+"/.test(s);
