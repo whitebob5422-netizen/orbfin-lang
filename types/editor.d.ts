@@ -18,6 +18,8 @@ export interface MenuItem {
   label?: string; divider?: boolean; icon?: string; items?: MenuItem[]; disabled?: boolean; on?: boolean; remove?: boolean;
   run?: () => void; preview?: (card: HTMLElement) => void | Promise<void>;
 }
+/** A drawn figure as a file. url is a data URL, and w and h are in pixels. */
+export interface FigureFile { name: string; type: 'image/svg+xml' | 'image/png'; url: string; w: number; h: number }
 export interface PictureOptions {
   /** Pictures by name. */
   assets?: Assets;
@@ -29,6 +31,9 @@ export interface PictureOptions {
    *  it, a smaller copy is kept in memory and onAsset receives it. */
   saveImage?: (file: File | Blob, asset: Asset) => string | { name: string; asset?: Asset } | null | Promise<string | { name: string; asset?: Asset } | null>;
   onAsset?: (name: string, asset: Asset) => void;
+  /** Store a figure that the person saves as a picture. The default downloads
+   *  it. false takes the command away. */
+  saveFigure?: false | ((file: FigureFile & { alt: string }) => unknown);
   /** The longest side of a picture without saveImage. Default 1600. */
   imageLimit?: number;
 }
@@ -85,6 +90,9 @@ export interface FigureEditor {
   setReadOnly(on: boolean): void;
   /** Draw again, after the host has changed Mermaid's theme. */
   refresh(): Promise<void>;
+  /** The figure as a file that looks right without Orbfin: light, on white,
+   *  with its pictures inside and its words as SVG text. Default svg. */
+  exportImage(type?: 'svg' | 'png'): Promise<FigureFile>;
   undo(): Promise<void>;
   redo(): Promise<void>;
   focus(): void;
@@ -102,10 +110,11 @@ export interface NoteOptions extends Omit<EditorOptions, 'source' | 'language' |
   markdown: string;
   onChange?: (markdown: string) => void;
 }
-export interface CodeMirrorOptions extends Omit<EditorOptions, 'source' | 'language' | 'onChange' | 'onRemove' | 'onReplace' | 'onInsert' | 'onUndo' | 'onRedo' | 'resolve' | 'saveImage' | 'pickImage' | 'onAsset' | 'onDraw'> {
+export interface CodeMirrorOptions extends Omit<EditorOptions, 'source' | 'language' | 'onChange' | 'onRemove' | 'onReplace' | 'onInsert' | 'onUndo' | 'onRedo' | 'resolve' | 'saveImage' | 'saveFigure' | 'pickImage' | 'onAsset' | 'onDraw'> {
   /** These get the CodeMirror view last, since one extension can serve many notes. */
   resolve?: (name: string, view: any) => Asset | null | undefined | Promise<Asset | null | undefined>;
   saveImage?: (file: File | Blob, asset: Asset, view: any) => string | { name: string; asset?: Asset } | null | Promise<string | { name: string; asset?: Asset } | null>;
+  saveFigure?: false | ((file: FigureFile & { alt: string }, view: any) => unknown);
   pickImage?: (view: any) => File | Blob | null | undefined | Promise<File | Blob | null | undefined>;
   onAsset?: (name: string, asset: Asset, view: any) => void;
   onDraw?: (editor: FigureEditor, view: any) => void;

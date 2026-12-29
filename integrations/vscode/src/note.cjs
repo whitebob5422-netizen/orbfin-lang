@@ -59,6 +59,24 @@ async function keepPicture(uri,m) {
   try{return await savePicture(uri,stem+'.'+(type==='jpeg'?'jpg':type),Buffer.from(m.url.slice(m.url.indexOf(',')+1),'base64'))}
   catch(e){void vscode.window.showErrorMessage(t('The picture could not be saved in the folder images beside the note. {0}',e.message));return null}
 }
+// A figure from one of our pages, {name, alt, url}, becomes a picture file where
+// the person chooses. GitHub shows such a file, but not the annotations.
+async function saveFigure(uri,m) {
+  const type=m.url.match(/^data:image\/(png|svg\+xml);base64,/)?.[1];
+  if(!type)return;
+  const at=folderOf(uri),name=path.basename(m.name),near=at??(vscode.workspace.workspaceFolders?.[0]&&{dir:vscode.workspace.workspaceFolders[0].uri.fsPath});
+  const file=await vscode.window.showSaveDialog({title:t('Save the figure as a picture'),filters:type==='png'?{PNG:['png']}:{SVG:['svg']},
+    ...(near&&{defaultUri:vscode.Uri.file(path.join(near.dir,(at?path.parse(uri.fsPath).name+'-':'')+name))})});
+  if(!file)return;
+  try{await vscode.workspace.fs.writeFile(file,Buffer.from(m.url.slice(m.url.indexOf(',')+1),'base64'))}
+  catch(e){return void vscode.window.showErrorMessage(t('The picture file could not be saved. {0}',e.message))}
+  const saved=t('Saved {0}.',path.basename(file.fsPath));
+  // A link only works from a note that has a place of its own.
+  if(!at||file.scheme!=='file')return void vscode.window.showInformationMessage(saved);
+  const copy=t('Copy Markdown'),link='!['+String(m.alt??'').replace(/[\[\]\n]/g,' ')+']('+relative(at.dir,file.fsPath).split('/').map(encodeURIComponent).join('/')+')';
+  // Not awaited: the page goes on without an answer.
+  vscode.window.showInformationMessage(saved,copy).then(a=>a===copy&&vscode.env.clipboard.writeText(link));
+}
 // A message of a page. Something that did not happen must not be overlooked.
 function tell({text,problem}) {
   if(problem)void vscode.window.showWarningMessage(text);
@@ -85,4 +103,4 @@ async function insertAt(document,offset,figure) {
   if(inside(change.from)){change.from--;if(change.start>change.from)change.start--}
   return await replace(document,change)?change.start:null;
 }
-module.exports={insertAt,isNote,figures,folderOf,readPicture,storePicture,keepPicture,replace,tell};
+module.exports={insertAt,isNote,figures,folderOf,readPicture,storePicture,keepPicture,saveFigure,replace,tell};

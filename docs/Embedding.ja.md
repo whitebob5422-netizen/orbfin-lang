@@ -94,7 +94,7 @@ new view.EditorView({ parent, doc: ノート, extensions: [commands.history(), f
 
 中身が空のコードブロックは、図の種類を選ぶ画面になります。選んだ図はそのブロックに入り、すぐにマウスで編集できます。
 
-`resolve`、`saveImage`、`pickImage`、`onAsset`、`onDraw` の最後の引数には、図のある `view` が入ります。1つの拡張を複数のノートで使うときに、どのノートの画像かを見分けられます。
+`resolve`、`saveImage`、`saveFigure`、`pickImage`、`onAsset`、`onDraw` の最後の引数には、図のある `view` が入ります。1つの拡張を複数のノートで使うときに、どのノートの画像かを見分けられます。
 
 `figuresIn(view)` は、ノートの中の図と編集画面の一覧を返します。`EditorState.readOnly` か `EditorView.editable` で編集を止めると、図の編集も止まります。
 
@@ -159,11 +159,14 @@ const editor = createEditor(要素, { language: 'mermaid', source, mermaid, onCh
 |---|---|
 | `assets`、`resolve(name)`、`icons`、`engine` | `embed` と同じ |
 | `saveImage(file, asset)` | 追加された画像を保存し、原稿に書く名前を返す。`null` で取り消し。省くと縮小した画像を `onAsset(name, asset)` に渡す |
+| `saveFigure({ name, type, url, w, h, alt })` | 「画像として保存」で作った SVG か PNG(`url` はデータ URL)を受け取って保存する。省くとブラウザーのダウンロードになる。`false` でボタンを出さない |
 | `pickImage()` | アプリのファイル選択を使う |
 | `readOnly` | 選択だけできる表示にする |
 | `theme` | `'light'` か `'dark'`。省くと、図の後ろの背景の明るさに合わせる |
 | `locale` | `'ja'` か `'en'`。省くとページの言語に合わせる |
 | `onMessage(text)` | 短い知らせをアプリの表示で出す |
+
+`editor.exportImage('svg')` か `editor.exportImage('png')` で、同じファイルをプログラムから作れます。白い背景の明るい配色で、画像はファイルの中に入り、文字は SVG の文字になります。
 
 図には下地がなく、ノートの背景の上に直接描きます。暗い背景では、読めなくなる文字と線の色だけを変えます。Mermaid の配色もそろえる場合は、描く直前に設定を替えます。
 

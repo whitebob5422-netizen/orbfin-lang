@@ -188,6 +188,19 @@ Module._load=(name,...rest)=>name==='vscode'?vscode:load(name,...rest);
       assert.match(own.text,want,name);await page.locator('.orbfin-stage image').first().waitFor({state:'attached'});
     }
     proved('VSCODE-15');
+    // A figure becomes a picture file where the person chooses, with a link to it for the note.
+    const target=path.join(folder,'my pics','フロー.svg'),told=[];let asked=null,copied='';
+    const {showInformationMessage}=vscode.window,{writeText}=vscode.env.clipboard;
+    vscode.window.showSaveDialog=async o=>{asked=o;return Uri.file(target)};
+    vscode.window.showInformationMessage=async(...a)=>{told.push(a);return a[1]};vscode.env.clipboard.writeText=async s=>{copied=s};
+    const own=new Document(Uri.file(path.join(folder,'export.md')),'```mermaid\nflowchart LR\n  a[One] --> b[Two]\n%% orbfin n: note "Look" labels b\n```\n');
+    await commands['orbfin.editFigure'](own.uri,0);await shows('Look');const unchanged=own.text;
+    await page.locator('.orbfin-bar').getByRole('button',{name:'Save as a picture'}).click();await page.locator('.orbfin-menu').getByRole('menuitem',{name:'SVG'}).click();
+    for(let i=0;i<100&&!copied;i++)await page.waitForTimeout(50);
+    assert.equal(asked.defaultUri.fsPath,path.join(folder,'export-flowchart.svg'));assert.match(fs.readFileSync(target,'utf8'),/^<svg[\s\S]*Look[\s\S]*<\/svg>$/);
+    assert.deepEqual(told,[['Saved フロー.svg.','Copy Markdown']]);assert.equal(copied,'![Flowchart](my%20pics/%E3%83%95%E3%83%AD%E3%83%BC.svg)');assert.equal(own.text,unchanged);
+    Object.assign(vscode.window,{showInformationMessage});vscode.env.clipboard.writeText=writeText;
+    proved('VSCODE-18');
     // The figure of an .orbfin file is the whole file.
     const file=new Document(Uri.file(path.join(folder,'a.orbfin')),'a: box "Alone" at=[100,100]\n','orbfin');
     await commands['orbfin.editFigure'](file.uri,0);await shows('Alone');

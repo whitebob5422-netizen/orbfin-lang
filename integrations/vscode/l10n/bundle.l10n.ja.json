@@ -39,5 +39,9 @@
   "Copy": "コピー",
   "Copied": "コピーしました",
   "Copy code": "コードをコピー",
-  "The picture could not be saved in the folder images beside the note. {0}": "ノートの隣の images フォルダーに、画像を保存できませんでした。{0}"
+  "The picture could not be saved in the folder images beside the note. {0}": "ノートの隣の images フォルダーに、画像を保存できませんでした。{0}",
+  "Save the figure as a picture": "図を画像として保存",
+  "The picture file could not be saved. {0}": "画像のファイルを保存できませんでした。{0}",
+  "Saved {0}.": "{0} を保存しました。",
+  "Copy Markdown": "Markdown をコピー"
 }

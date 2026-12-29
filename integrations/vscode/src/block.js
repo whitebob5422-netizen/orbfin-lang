@@ -44,6 +44,8 @@ function show() {
     language,source:plain(content),locale,mermaid,readOnly:client.getReadOnly(),
     resolve:name=>ask({type:'picture',name}),
     saveImage:async(file,asset)=>{const name=await ask({type:'save',name:file.name,url:asset.url});return name&&{name,asset}},
+    // A frame may not save files itself.
+    saveFigure:!!client.hostTransport&&(({name,alt,url})=>send({type:'export',name,alt,url})),
     onChange:write,
     ...(client.hostTransport&&{onReplace:f=>{write(f.source);send({type:'turn',from:language,language:f.language,source:f.source.replace(/\n$/,'')})}}),
     onMessage:say

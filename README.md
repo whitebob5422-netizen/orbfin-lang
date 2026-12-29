@@ -27,7 +27,7 @@ flowchart LR
 
 ![The same diagram twice. Without Orbfin it has no notes. With Orbfin two notes point at its parts.](https://raw.githubusercontent.com/whitebob5422-netizen/orbfin-lang/main/docs/images/compare.png)
 
-The notes themselves are visible only where Orbfin runs. GitHub shows the diagram without them.
+The notes themselves are visible only where Orbfin runs. GitHub shows the diagram without them. For a README or an issue, use **Save as a picture** above the figure to get an SVG or PNG with the notes in it (from version 0.14).
 
 ## Explain a screenshot
 
@@ -74,7 +74,6 @@ This draws every `mermaid` and `orbfin` code block inside `#note`, with its anno
 
 - **Free drawing on a large canvas:** [Excalidraw](https://excalidraw.com/) and [draw.io](https://www.drawio.com/).
 - **Changing labels and arrows of a flowchart, without notes:** the Mermaid editing in VS Code itself may be enough. It is experimental.
-- **Notes that everyone must see on GitHub:** a picture made with an image editor.
 
 ## More
 

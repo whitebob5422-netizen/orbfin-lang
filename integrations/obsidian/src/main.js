@@ -7,8 +7,8 @@ import {Plugin,PluginSettingTab,Setting,Notice,MarkdownRenderChild,editorInfoFie
 import {codeMirror,createEditor,figureFromImage,figuresIn,imageAsset,insertChange,insertItems,openInsertMenu} from '../../../dist/orbfin-editor.mjs';
 
 const words={
-  ja:{insert:'図を挿入',annotate:'この画像に注釈を付ける',mermaid:'Mermaid の図も Orbfin で表示する',mermaidMore:'オンにすると、Mermaid の図もマウスで編集でき、注釈や画像を付けられます。オフにすると、Obsidian 標準の表示に戻ります。'},
-  en:{insert:'Insert figure',annotate:'Annotate this picture',mermaid:'Show Mermaid diagrams with Orbfin',mermaidMore:'When on, Mermaid diagrams can be edited with the mouse and take annotations and pictures. When off, Obsidian draws them.'}
+  ja:{insert:'図を挿入',annotate:'この画像に注釈を付ける',saved:'{0} に保存しました。',mermaid:'Mermaid の図も Orbfin で表示する',mermaidMore:'オンにすると、Mermaid の図もマウスで編集でき、注釈や画像を付けられます。オフにすると、Obsidian 標準の表示に戻ります。'},
+  en:{insert:'Insert figure',annotate:'Annotate this picture',saved:'Saved as {0}.',mermaid:'Show Mermaid diagrams with Orbfin',mermaidMore:'When on, Mermaid diagrams can be edited with the mouse and take annotations and pictures. When off, Obsidian draws them.'}
 };
 const isPicture=f=>/^(png|jpe?g|webp)$/i.test(f?.extension??'');
 const isDark=(doc=document)=>doc.body.classList.contains('theme-dark');
@@ -63,7 +63,8 @@ export default class OrbfinPlugin extends Plugin {
       menu:false,pastePictures:false,sourceInNote:false,
       showSource:s=>!s.field(editorLivePreviewField,false),
       resolve:(name,v)=>this.picture(name,path(v)),
-      saveImage:(file,asset,v)=>this.savePicture(file,asset,path(v))
+      saveImage:(file,asset,v)=>this.savePicture(file,asset,path(v)),
+      saveFigure:(file,v)=>this.saveFigure(file,path(v))
     })));
   }
   async setMermaid(on) {
@@ -118,6 +119,13 @@ export default class OrbfinPlugin extends Plugin {
     const path=await this.app.fileManager.getAvailablePathForAttachment(name+'.'+(type==='jpeg'?'jpg':type),from);
     const saved=await this.app.vault.createBinary(path,await file.arrayBuffer());
     return {name:this.app.metadataCache.fileToLinktext(saved,from),asset};
+  }
+  /** Keep a figure as a picture file beside the other attachments. */
+  async saveFigure({name,url},from) {
+    const [,stem,type]=name.match(/^(.*)\.(\w+)$/),note=from.split('/').pop().replace(/\.md$/,'');
+    const path=await this.app.fileManager.getAvailablePathForAttachment((note?note+'-':'')+stem+'.'+type,from),bytes=Uint8Array.from(atob(url.split(',')[1]),c=>c.charCodeAt(0));
+    await this.app.vault.createBinary(path,bytes.buffer);
+    new Notice(this.words.saved.replace('{0}',path));
   }
   /** The embedded picture at the cursor, or the only one on its line. */
   pictureAt(cm,head=cm.state.selection.main.head) {

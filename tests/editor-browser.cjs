@@ -264,6 +264,36 @@ async function check(browser,{version,file}) {
     await tool('枠の形');await tool('丸');assert.match(await source(),/^focus1:.*round/m);
     await tool('色');await tool('青');s=await source();assert.equal(s.match(/=blue/g).length,4,s);
   });
+  await step('the figure as a picture file',['FIGURE-24'],async()=>{
+    const noted='flowchart LR\n  a["撮影<br/>する"] -->|はい| b{合格?}\n%% orbfin n1: note "ここが大事" labels b\n%% orbfin a image="camera"';
+    const read=type=>page.evaluate(async type=>{
+      const f=await ed.exportImage(type),img=new Image();img.src=f.url;await img.decode();
+      const c=document.createElement('canvas'),g=c.getContext('2d');c.width=img.naturalWidth;c.height=img.naturalHeight;g.drawImage(img,0,0);
+      const d=g.getImageData(0,0,c.width,c.height).data,at=i=>[...d.slice(i,i+4)];let red=0,dark=0;
+      for(let i=0;i<d.length;i+=4){if(d[i]>190&&d[i+1]<110&&d[i+2]<110)red++;if(d[i]+d[i+1]+d[i+2]<150)dark++}
+      return {name:f.name,type:f.type,w:f.w,wide:img.naturalWidth,corner:at(0),red,dark:dark/(d.length/4),text:type==='svg'?new TextDecoder().decode(Uint8Array.from(atob(f.url.split(',')[1]),c=>c.charCodeAt(0))):''};
+    },type);
+    for(const dark of [false,true]){
+      await page.evaluate(dark=>{document.body.style.background=dark?'#111':'';mermaid.initialize({startOnLoad:false,theme:dark?'dark':'default'})},dark);
+      await open('mermaid',noted);const live=await page.evaluate(()=>ed.svg.outerHTML),svg=await read('svg'),png=await read('png');
+      assert.deepEqual([svg.name,png.name],['flowchart.svg','flowchart.png']);assert.equal(png.wide,2*svg.w);
+      for(const f of [svg,png]){assert.deepEqual(f.corner,[255,255,255,255],'a white page');assert.ok(f.red>100,'the note is in it');assert.ok(f.dark<.15,'light')}
+      assert.doesNotMatch(svg.text,/<foreignObject|href="(?!data:|#)/);assert.match(svg.text,/<image[^>]+href="data:image\//);
+      for(const t of ['撮影','する','はい','合格?','ここが大事'])assert.ok(svg.text.includes('>'+t+'<'),t);
+      assert.equal(await page.evaluate(()=>ed.svg.outerHTML),live,'the figure on the page stays');
+    }
+    await page.evaluate(()=>{document.body.style.background='';mermaid.initialize({startOnLoad:false,theme:'default'})});
+    // Shapes that Orbfin draws, through the button and the download of the browser.
+    await open('orbfin','slide size=[400,300]\na: box "箱" at=[200,150] size=[140,60]\np: image src="camera" at=[80,60] size=[90,60] alt="x"');
+    await page.locator('.orbfin-bar').getByRole('button',{name:'画像として保存'}).click();
+    const [file]=await Promise.all([page.waitForEvent('download'),page.locator('.orbfin-menu').getByRole('menuitem',{name:'SVG'}).click()]);
+    assert.equal(file.suggestedFilename(),'annotation.svg');const s=require('node:fs').readFileSync(await file.path(),'utf8');
+    assert.match(s,/^<svg[^>]+width="400" height="300"/);assert.match(s,/箱/);assert.match(s,/data:image\//);
+    // A host may keep the file itself, or leave the command out.
+    await page.evaluate(()=>{ed.options.saveFigure=f=>{window.kept=f};return ed.saveImageFile('png')});
+    assert.match(await page.evaluate(()=>kept.url),/^data:image\/png;base64,/);
+    await open('mermaid',noted,{saveFigure:false});assert.equal(await page.locator('.orbfin-bar').getByRole('button',{name:'画像として保存'}).count(),0);
+  });
   await step('a broken edit changes nothing',[],async()=>{
     await open('mermaid',flow);
     const ok=await page.evaluate(()=>ed.act(s=>({source:s+'\n  ]] broken'})));

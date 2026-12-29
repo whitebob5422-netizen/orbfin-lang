@@ -43,6 +43,7 @@ const glyphs={
   explain:'<rect x="10" y="3" width="12" height="8" rx="1"/><circle cx="4" cy="19" r="1.5"/><path d="m5 18 6-7"/>',
   zoom:'<circle cx="10" cy="10" r="7"/><path d="m15 15 6 6M10 7v6M7 10h6"/>',
   photo:'<rect x="3" y="5" width="18" height="14" rx="1"/><circle cx="8" cy="10" r="1.5"/><path d="m5 18 5-5 3 3 3-4 5 6"/>',
+  save:'<path d="M12 4v12m-4-4 4 4 4-4M4 15v5h16v-5"/>',
   open:'<path d="M12 16V4m-4 4 4-4 4 4M4 15v5h16v-5"/>',
   frame:'<path d="M4 6h16v12H4z" stroke-dasharray="3 2.5"/>',
   alignleft:'<path d="M3 4v16M7 7h13v4H7zM7 15h8v3H7z"/>',

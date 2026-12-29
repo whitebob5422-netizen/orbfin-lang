@@ -48,7 +48,7 @@ Open a Markdown file you already have with the book button at the top right, or 
 
 ## How it is stored
 
-Annotations on a Mermaid diagram are comment lines. Viewers without Orbfin, such as GitHub, skip them and still draw the diagram.
+Annotations on a Mermaid diagram are comment lines. Viewers without Orbfin, such as GitHub, skip them and still draw the diagram. **Save as a picture** above the figure gives an SVG or PNG with the annotations in it, for places like these.
 
 ````markdown
 ```mermaid
@@ -58,7 +58,7 @@ flowchart LR
 ```
 ````
 
-Annotated pictures and sketches use an `orbfin` block. Viewers without Orbfin show it as text, so an annotated picture is not visible on GitHub.
+Annotated pictures and sketches use an `orbfin` block. Viewers without Orbfin show it as text, so on GitHub, use **Save as a picture** and link to the file.
 
 ````markdown
 ```orbfin

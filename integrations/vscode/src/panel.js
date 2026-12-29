@@ -27,6 +27,7 @@ const options={
   resolve:name=>ask({type:'picture',name}),
   saveImage:async(file,asset)=>{const name=await ask({type:'save',name:file.name,url:asset.url});return name&&{name,asset}},
   onChange:source=>{past.push({language:editor.language,source:shown});future=[];change(source)},
+  saveFigure:({name,alt,url})=>vscode.postMessage({type:'export',name,alt,url}),
   onUndo:()=>step(past,future),
   onRedo:()=>step(future,past),
   onToggleSource:()=>vscode.postMessage({type:'reveal'}),
