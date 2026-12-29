@@ -18,6 +18,12 @@
 
 会社の契約や管理者の設定によって、Cowork やエージェントの作成を使えないことがあります。Microsoft 365 Copilot の画面では orbfin の図は描かれません。返ってきた Markdown を `.md` ファイルに保存し、Orbfin のエディタで開きます。
 
+## チャットの返事に図を出す
+
+VS Code の拡張機能 Orbfin は、この手引きと、図を出す道具 `show_figure` を Copilot のチャットに渡します(試験的)。拡張機能を入れたら、Copilot のための手引きを別に置く必要はありません。道具のソースは [integrations/mcp](../integrations/mcp) です。
+
+ほかの AI には、まだ道具を配っていません。手引きだけのときは、チャットの返事は注釈のない Mermaid になります。
+
 ## 試し方
 
 次の2つを頼み、できた `.md` を Orbfin のエディタで開きます。

@@ -255,6 +255,9 @@ exports.activate=context=>{
   command('previewPaste',at=>previewPaste(notes,at));
   command('previewPicture',at=>previewPicture(at));
   command('previewCopy',()=>vscode.commands.executeCommand('editor.action.clipboardCopyAction'));
+  // Figures in the chat. The tool runs in the Node.js of VS Code, so nothing else has to be installed.
+  const {version}=context.extension.packageJSON,tool=vscode.Uri.joinPath(context.extensionUri,'lib/mcp/server.mjs').fsPath;
+  add(vscode.lm.registerMcpServerDefinitionProvider('orbfin',{provideMcpServerDefinitions:()=>[new vscode.McpStdioServerDefinition('Orbfin',process.execPath,[tool],{ELECTRON_RUN_AS_NODE:'1'},version)]}));
   add(panel,blocks,notes.register(),links.changed,vscode.languages.registerCodeLensProvider([{language:'markdown'},{language:'orbfin'}],links),
     vscode.workspace.onDidChangeConfiguration(e=>{
       if(e.affectsConfiguration('orbfin'))links.changed.fire();

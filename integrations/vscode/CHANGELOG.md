@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Copilot Chat can show Mermaid diagrams with notes, annotated photos and sketches in its replies (experimental). / Copilot のチャットの返事に、注釈つきの Mermaid の図、写真、ポンチ絵を出せるようにしました(試験的)。
+
 ## 0.12.1
 
 - **Paste** in the right-click menu of the Orbfin editor now takes pictures and copied picture files, not only text. / Orbfin のエディタの右クリックの「貼り付け」で、コピーした画像と画像ファイルも入るようにしました。

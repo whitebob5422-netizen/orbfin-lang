@@ -19,7 +19,7 @@ class Position{constructor(line,character){Object.assign(this,{line,character})}
 class Range{constructor(a,b,c,d){if(typeof a==='number'){this.start={line:a,character:b};this.end={line:c,character:d}}else{this.start=a;this.end=b}}}
 class EventEmitter{constructor(){this.all=[];this.event=f=>{this.all.push(f);return {dispose(){}}}}fire(e){this.all.forEach(f=>f(e))}}
 const changed=new EventEmitter(),selected=new EventEmitter(),closed=new EventEmitter(),saving=new EventEmitter(),configured=new EventEmitter(),commands={},documents=[],settings={codeLens:true,language:'auto'};
-let editor=null,view=null,answer=null,lens=null,provider=null;const opened=[];
+let editor=null,view=null,answer=null,lens=null,provider=null;const opened=[],tools={};
 class Document {
   constructor(uri,text,languageId='markdown'){Object.assign(this,{uri,text,languageId,version:1,isUntitled:uri.scheme==='untitled'});documents.push(this)}
   getText(r){return r?this.text.slice(this.offsetAt(r.start),this.offsetAt(r.end)):this.text}
@@ -43,6 +43,8 @@ const vscode={Uri,Range,Position,EventEmitter,ViewColumn:{One:1,Beside:-2},EndOf
     applyEdit:async e=>{const d=documents.find(d=>d.uri.toString()===e.uri.toString());for(const {range,text} of e.all.reverse())d.edit(d.offsetAt(range.start),d.offsetAt(range.end),text);return true},
     onWillSaveTextDocument:saving.event,
     fs:{stat:async u=>fs.statSync(u.fsPath),copy:async(a,b)=>{fs.mkdirSync(path.dirname(b.fsPath),{recursive:true});fs.copyFileSync(a.fsPath,b.fsPath)},writeFile:async(u,b)=>{fs.mkdirSync(path.dirname(u.fsPath),{recursive:true});fs.writeFileSync(u.fsPath,b)}}},
+  lm:{registerMcpServerDefinitionProvider:(id,p)=>{tools[id]=p;return {dispose(){}}}},
+  McpStdioServerDefinition:class{constructor(label,command,args,env,version){Object.assign(this,{label,command,args,env,version})}},
   extensions:{all:[],getExtension:id=>vscode.extensions.all.find(e=>e.id===id)},
   window:{tabGroups:{activeTabGroup:{}},registerCustomEditorProvider:(_,p)=>{provider=p;return {dispose(){}}},get activeTextEditor(){return editor},get visibleTextEditors(){return editor?[editor]:[]},onDidChangeTextEditorSelection:selected.event,setStatusBarMessage(){},
     showInformationMessage:async()=>undefined,showWarningMessage:async()=>undefined,showQuickPick:async items=>items.find(answer),showOpenDialog:async()=>[answer],showTextDocument:async()=>editor,
@@ -86,8 +88,17 @@ Module._load=(name,...rest)=>name==='vscode'?vscode:load(name,...rest);
   const start='# Note\r\n\r\n```mermaid\r\nflowchart LR\r\n  a[One] --> b[Two]\r\n```\r\n\r\n![Camera](pics/my%20cam.jpg)\r\n\r\n```js\r\n![no](a.png)\r\n```\r\n';
   const note=new Document(Uri.file(path.join(folder,'note.md')),start);
   editor={document:note,selection:{active:{line:0,character:0}}};
-  const {extendMarkdownIt,markdownCodeBlockEditors}=require(path.join(dir,'extension.cjs')).activate({subscriptions:[],extensionUri:Uri.file(dir)});
+  const {extendMarkdownIt,markdownCodeBlockEditors}=require(path.join(dir,'extension.cjs')).activate({subscriptions:[],extensionUri:Uri.file(dir),extension:{packageJSON:pack}});
   assert.equal(typeof extendMarkdownIt,'function');
+
+  // The chat gets the tool that shows figures, and the guide to the notation.
+  const [{id}]=pack.contributes.mcpServerDefinitionProviders,[figureTool]=tools[id].provideMcpServerDefinitions();
+  assert.deepEqual([figureTool.command,figureTool.env.ELECTRON_RUN_AS_NODE,figureTool.version],[process.execPath,'1',pack.version]);
+  assert.ok(figureTool.args.every(f=>fs.existsSync(f)));
+  const [skill]=pack.contributes.chatSkills;
+  assert.equal(read(skill.path),fs.readFileSync(path.join(__dirname,'../skills/orbfin/SKILL.md'),'utf8'));
+  assert.equal(/^name: (.+)$/m.exec(read(skill.path))[1],path.basename(path.dirname(skill.path)));
+  proved('AI-04');
   const links=lens.provideCodeLenses(note).map(l=>[l.command.command,l.range.start.line]);
   assert.deepEqual(links,[['orbfin.editFigure',2],['orbfin.annotatePicture',7]]);
   proved('VSCODE-01');

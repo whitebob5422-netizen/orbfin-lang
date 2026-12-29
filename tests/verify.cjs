@@ -24,6 +24,7 @@ function surface() {
   for(const [menu,items] of Object.entries(c.menus))if(menu!=='commandPalette')put('VS Code のメニュー '+menu,items.map(x=>x.command??x.submenu));
   put('VS Code の画面',c.customEditors.map(x=>x.viewType));put('VS Code の色分け',c.grammars.map(x=>x.scopeName));
   put('VS Code の標準エディタ',c['markdown.codeBlockEditorProviders'].map(x=>x.id));
+  put('AI のチャットの道具',(c.mcpServerDefinitionProviders??[]).map(x=>x.id));put('AI に渡す手引き',(c.chatSkills??[]).map(x=>path.basename(path.dirname(x.path))));
   put('Obsidian のコマンド',[...read('integrations/obsidian/src/main.js').matchAll(/addCommand\(\{id:'([^']+)'/g)].map(m=>m[1]));
   for(const [name,e] of Object.entries(json('package.json').exports)){
     put('npm の入口',['orbfin'+name.slice(1)]);
