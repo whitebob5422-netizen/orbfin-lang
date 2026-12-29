@@ -4,7 +4,7 @@ const path=require('node:path');
 const vscode=require('vscode');
 const {findFigures,insertChange}=require('../lib/dist/orbfin-editor.cjs');
 const {loadAssets}=require('../lib/node/assets.cjs');
-const {t}=vscode.l10n;
+const {t}=require('./words.cjs');
 
 const isNote=document=>/^(markdown|orbfin)$/.test(document.languageId)&&/^(file|untitled)$/.test(document.uri.scheme);
 // An .orbfin file is one figure without fences.

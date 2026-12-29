@@ -41,7 +41,8 @@ function open(m) {
   if(m.at)view.dispatch({effects:EditorView.scrollIntoView(at,{y:'center'})});
   else if(old?.scroll)view.requestMeasure({read(){},write(){scrollDOM.scrollTop=old.scroll}});
   scrollDOM.addEventListener('scroll',()=>{clearTimeout(later);later=setTimeout(()=>vscode.setState({scroll:scrollDOM.scrollTop,at:view.state.selection.main.head}),300)});
-  note.focus();
+  // A page that only changed its language leaves the keys where they are.
+  if(!m.quiet)note.focus();
 }
 addEventListener('message',({data:m})=>{
   if(m.type==='reply'){asked.get(m.id)?.(m.value);asked.delete(m.id)}

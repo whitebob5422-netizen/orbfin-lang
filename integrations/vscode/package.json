@@ -3,7 +3,7 @@
   "displayName": "%displayName%",
   "description": "%description%",
   "license": "MIT",
-  "version": "0.11.0",
+  "version": "0.11.1",
   "publisher": "orbfin",
   "icon": "media/icon.png",
   "galleryBanner": {"color": "#f4f7ff", "theme": "light"},
@@ -20,7 +20,6 @@
   "categories": ["Visualization", "Education", "Other"],
   "keywords": ["mermaid", "markdown", "diagram", "flowchart", "image annotation", "annotate", "screenshot", "visual editor", "drag and drop", "作図", "図", "注釈"],
   "main": "./extension.cjs",
-  "l10n": "./l10n",
   "activationEvents": [],
   "capabilities": {
     "untrustedWorkspaces": {"supported": true},
@@ -216,6 +215,7 @@
     "configuration": {
       "title": "Orbfin",
       "properties": {
+        "orbfin.language": {"type": "string", "enum": ["auto", "ja", "en"], "enumItemLabels": ["%config.language.auto%", "日本語", "English"], "default": "auto", "scope": "window", "markdownDescription": "%config.language%"},
         "orbfin.codeLens": {"type": "boolean", "default": true, "scope": "resource", "description": "%config.codeLens%"}
       }
     },

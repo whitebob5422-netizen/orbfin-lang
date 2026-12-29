@@ -58,6 +58,8 @@
   "command.editFigure": "Edit Figure with the Mouse",
   "command.insertFigure": "Insert Figure…",
   "command.annotatePicture": "Annotate a Picture…",
+  "config.language": "Language of Orbfin (日本語 / English): the editors, the figure menus and the messages. The menus and command names of VS Code itself follow the display language of VS Code.",
+  "config.language.auto": "Same as VS Code",
   "config.codeLens": "Show the links Edit with the mouse and Annotate this picture above figures and pictures in Markdown.",
   "walk.title": "Get started with Orbfin",
   "walk.description": "Edit diagrams and annotate pictures in your Markdown notes.",

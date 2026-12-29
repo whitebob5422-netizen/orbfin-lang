@@ -5,7 +5,7 @@
 const path=require('node:path');
 const vscode=require('vscode');
 const {folderOf,readPicture,keepPicture}=require('./note.cjs');
-const {t}=vscode.l10n;
+const {t,japanese}=require('./words.cjs');
 
 // CodeMirror counts a line end as one character, also in a Windows file.
 const plain=s=>s.replace(/\r\n?/g,'\n');
@@ -23,17 +23,18 @@ function apply(text,changes) {
 
 class NoteView {
   constructor(views,document,view) {
-    Object.assign(this,{views,document,view,at:null,serial:0,text:plain(document.getText()),expected:null,settling:new Map(),work:Promise.resolve()});
+    Object.assign(this,{views,document,view,at:null,again:null,serial:0,text:plain(document.getText()),expected:null,settling:new Map(),work:Promise.resolve()});
     this.uri=document.uri.toString();
     const {Uri}=vscode,{webview}=view,files=Uri.joinPath(views.extension,'lib'),folder=folderOf(document.uri);
     const folders=folder?[Uri.file(folder.dir),Uri.file(folder.root)]:[];
     webview.options={enableScripts:true,localResourceRoots:[files,...folders]};
     this.base=folders.map(u=>webview.asWebviewUri(u).toString().replace(/\/$/,''));
     const url=name=>webview.asWebviewUri(Uri.joinPath(files,name)),source=webview.cspSource;
-    webview.html='<!DOCTYPE html><html lang="'+(/^ja\b/i.test(vscode.env.language)?'ja':'en')+'"><head><meta charset="utf-8">'+
+    this.page=()=>'<!DOCTYPE html><html lang="'+(japanese()?'ja':'en')+'"><head><meta charset="utf-8">'+
       '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src '+source+'; style-src '+source+' \'unsafe-inline\'; img-src '+source+' https: data: blob:; font-src '+source+' data:">'+
       ['dist/orbfin-editor.css','note.css'].map(f=>'<link rel="stylesheet" href="'+url(f)+'">').join('')+'</head><body><main></main>'+
       ['mermaid.min.js','note.js'].map(f=>'<script src="'+url(f)+'"></script>').join('')+'</body></html>';
+    webview.html=this.page();
     this.stops=[
       webview.onDidReceiveMessage(m=>this.receive(m)),
       vscode.workspace.onDidChangeTextDocument(e=>{if(e.contentChanges.length&&e.document.uri.toString()===this.uri)this.follow()}),
@@ -52,6 +53,8 @@ class NoteView {
       this.settling.set(id,end);this.post({type:'settle',id});
     });
   }
+  /** The page again, in the language of now, at the same place. */
+  async relabel(){await this.settle();this.again=this.at??0;this.view.webview.html=this.page()}
   position(at){const before=this.text.slice(0,at),line=before.split('\n').length-1;return new vscode.Position(line,at-before.lastIndexOf('\n')-1)}
   /** The document has changed, by this page or by anything else. */
   follow() {
@@ -75,7 +78,7 @@ class NoteView {
   async receive(m) {
     const {uri}=this.document,reply=value=>this.post({type:'reply',id:m.id,value});
     if(m.type==='edit'){this.work=this.work.then(()=>this.edit(m)).catch(e=>console.error(e));return}
-    if(m.type==='ready'){this.text=plain(this.document.getText());this.expected=null;return this.post({type:'open',text:this.text,version:this.document.version,base:this.base[0]??'',root:this.base[1]??'',at:this.views.start(this.uri)})}
+    if(m.type==='ready'){this.text=plain(this.document.getText());this.expected=null;return this.post({type:'open',text:this.text,version:this.document.version,base:this.base[0]??'',root:this.base[1]??'',at:this.views.start(this.uri)??this.again??undefined,quiet:this.again!==null}).then(()=>{this.again=null})}
     if(m.type==='settled'){this.settling.get(m.id)?.();return}
     if(m.type==='at'){this.at=m.at;return}
     if(m.type==='say')return void vscode.window.setStatusBarMessage(m.text,8000);
@@ -104,6 +107,7 @@ class NoteViews {
   resolveCustomTextEditor(document,view){const v=new NoteView(this,document,view);this.all.add(v);this.mark(v)}
   mark(v){if(v.view.active)this.active=v;else if(this.active===v)this.active=null}
   remove(v){this.all.delete(v);if(this.active===v)this.active=null}
+  relabel(){for(const v of this.all)v.relabel()}
   start(uri){const at=this.starts.get(uri);this.starts.delete(uri);return at}
   /** Open a file with one editor in place of the other, in the same tab group. */
   async swap(uri,type) {
