@@ -344,6 +344,7 @@ array      = "[", value, { ",", value }, "]" ;
 | `figure` | `annotation`、`comparison`、`layout`、`structure`、`concept`、`report`、`slide` のいずれかと要約 |
 | `slide` | `16:9` は 960×540、`4:3` は 720×540、`1:1` は 720×720、`9:16` は 540×960 |
 | `slide size=[w,h]` | 独自寸法。縦横比とは併用しません。背景は `background=#F7FAFC` のように指定 |
+| `slide … align=center` | 図を本文のどこに置くか。`left`(既定)、`center`、`right`。図の中の配置は変わらない |
 | スライド指定なし | 内容の外接領域から一枚の図の大きさを計算。文書への埋め込み向け |
 
 `slide` と `figure` はそれぞれ先頭で1回まで指定できます。スライド左上が原点で、右方向が正の x、下方向が正の y です。スライドの外側は切り取られます。

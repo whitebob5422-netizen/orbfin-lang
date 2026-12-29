@@ -48,6 +48,11 @@ const html=draw(token('orbfin','a: box "A"\n---\nb: box "B"',[['class','code-lin
 assert.match(html,/^<div class="orbfin-figure code-line" data-line="3"><svg /);
 assert.equal(html.match(/<svg /g).length,2);
 assert.deepEqual(asked,['n.md']);
+for(const [align,margin] of [['left','0 auto 0 0'],['center','0 auto'],['right','0 0 0 auto']])
+  assert.match(draw(token('orbfin','slide size=[200,100] align='+align+'\na: box "A"')),new RegExp('<svg style="[^"]*;margin:'+margin+'" data-align="'+align+'" '));
+assert.doesNotMatch(html,/margin:|data-align/);
+assert.throws(()=>E.Orbfin.render('slide size=[200,100] align=top\na: box "A"'),/align=left/);
+proved('EMBED-07');
 const wrong=draw(token('orbfin','a: nothing "<img onerror=1>"'));
 assert.match(wrong,/^<pre class="orbfin-error">/);
 assert.ok(!wrong.includes('<img'));

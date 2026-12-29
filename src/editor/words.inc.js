@@ -3,7 +3,7 @@
 const words={ja:{
   blue:'青',navy:'紺',mint:'緑',amber:'橙',red:'赤',purple:'紫',pink:'ピンク',gray:'灰',
   'A group cannot connect to a part inside it.':'囲みと、その中の部品はつなげません。','A picture is missing.':'画像が見つかりません。','A word':'ひとこと',
-  'Add below':'下に追加','Add beside':'隣に追加','Add inside':'中に追加','Add next':'つなげて追加','Added a participant first.':'先に参加者を足しました。',
+  Align:'揃え','Align left':'左揃え','Align center':'中央揃え','Align right':'右揃え','Add below':'下に追加','Add beside':'隣に追加','Add inside':'中に追加','Add next':'つなげて追加','Added a participant first.':'先に参加者を足しました。',
   'Also removed {n} attached annotations.':'付いていた注釈{n}件も消しました。','Also removed {n} connectors.':'つながる線{n}本も消しました。','Also removed {n} messages and notes.':'やり取りとメモ{n}件も消しました。','Also removed {n} relations.':'関係{n}本も消しました。',
   'An annotation cannot point at itself.':'注釈の相手を、その注釈自身にはできません。','Annotate here':'ここに注釈',Annotate:'注釈','Annotated picture…':'自分の画像に注釈を付ける…','Annotated picture':'画像の注釈',Annotation:'注釈','Automatic layout':'自動配置に戻す',
   Back:'戻る',Box:'箱','Change target':'相手を変える','Changed the target.':'注釈の相手を変えました。',Class:'クラス',Cloud:'雲',Color:'色',Column:'列を追加','Connected.':'つなぎました。','Choose a kind of figure':'図の種類を選んでください','Copied.':'コピーしました。','Copy source':'記法をコピー','Could not copy.':'コピーできませんでした。',

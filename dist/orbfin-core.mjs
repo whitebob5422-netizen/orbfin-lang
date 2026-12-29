@@ -1400,7 +1400,8 @@ function englishMessage(msg) {
       if(!figureKinds.includes(figure.kind)||!isStr(figure.summary)||!figure.summary.trim())err(figure,'Use figure '+figureKinds.join(' | ')+' followed by a quoted summary.');
     }
     if(own(doc,'slide')){
-      allowed(slide,['ratio','size','background'],loc(slide));
+      allowed(slide,['ratio','size','background','align'],loc(slide));
+      if(own(slide,'align')&&!['left','center','right'].includes(slide.align))err(slide,'Use align=left, align=center or align=right for the place of the figure in the text.');
       if(own(slide,'ratio')&&!['16:9','1:1','9:16','4:3'].includes(slide.ratio))err(slide,'Unknown slide ratio.');
       if(own(slide,'size')&&(slide.ratio||!isPair(slide.size,isNum)))err(slide,'Choose a ratio or size=[width,height].');
       if(own(slide,'background')&&!(typeof slide.background==='string'&&color(slide.background)))err(slide,'Invalid slide background.');
@@ -1535,8 +1536,10 @@ function englishMessage(msg) {
 
     const state=compile(s,a);
     const data=render(state.raw,a,state.doc.nodes,state.doc.relations);
-    if(!state.doc.figure)return data;
-    return data.replace(/aria-label="[^"]*"/,()=> 'aria-label="'+esc(state.doc.figure.summary)+'"');
+    // The host reads this to place the figure in its text.
+    const placed=state.doc.slide?.align?data.replace('<svg ','<svg data-align="'+state.doc.slide.align+'" '):data;
+    if(!state.doc.figure)return placed;
+    return placed.replace(/aria-label="[^"]*"/,()=> 'aria-label="'+esc(state.doc.figure.summary)+'"');
   }
   function extent(s,a={}){
     const state=compile(s,a);
@@ -3227,7 +3230,7 @@ function run(root=document,assets={}){
     const container=pre.ownerDocument.createElement('div');
     container.className='orbfin-figure';
     container.innerHTML=pages(pre.textContent).map(p=>render(p,assets)).join('');
-    for(const svg of container.children)svg.style.cssText='max-width:100%;height:auto;display:block';
+    for(const svg of container.children)svg.style.cssText='max-width:100%;height:auto;display:block'+({center:';margin:0 auto',right:';margin:0 0 0 auto'}[svg.dataset.align]??'');
     pre.replaceWith(container); results.push(container);
   }
   return results;
