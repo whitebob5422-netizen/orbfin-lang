@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Draw straight lines and polygons. Pull either end of a line, and choose the number of corners of a polygon. / 図形に「直線」と「多角形」を追加。直線は端を引いて長さと向きを、多角形は角の数を変えられます。
+- **Fit to content** no longer cuts off borders, turned shapes, words or connectors, and trims the left and the top too. The page grows when a shape leaves it, and the new **Margin** button works without a picture. / 「中身に合わせる」で端が切れないようにし、左と上の余白もそろえます。図形が紙からはみ出すと紙が広がります。「余白」は画像のない図でも使えます。
 - Experimental: figures, annotated pictures and sketches can be edited inside VS Code's own Markdown Editor, and inserted from its **+** menu. / 試験的: VS Code 標準の Markdown Editor の中で、図と画像の注釈を編集し、「+」のメニューから挿入できます。
 
 ## 0.11.1

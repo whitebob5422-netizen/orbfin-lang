@@ -159,6 +159,60 @@ async function check(browser,{version,file}) {
     assert.match(await source(),new RegExp(`^${id} -> b$`,'m'));
     await page.keyboard.press('Escape');
   });
+  // What the browser really draws must lie on the page.
+  const onPage=async(air,what)=>{
+    await settle();
+    const r=await page.evaluate(()=>{
+      const v=ed.svg.viewBox.baseVal,m=ed.scale().inverse(),own=ed.svg.getScreenCTM(),out=[1e9,1e9,-1e9,-1e9];
+      for(const e of ed.svg.querySelectorAll('[data-node] :is(rect,ellipse,polygon,path,line,text),[data-edge] :is(path,text,polygon)')){
+        if(e.closest('defs')||/transparent/.test(e.getAttribute('style')??'')||e.closest('[fill-opacity="0"]'))continue;
+        const b=e.getBBox(),half=(parseFloat(getComputedStyle(e).strokeWidth)||0)*(getComputedStyle(e).stroke==='none'?0:.5),t=m.multiply(e.getScreenCTM());
+        for(const x of [b.x-half,b.x+b.width+half])for(const y of [b.y-half,b.y+b.height+half]){const p=new DOMPoint(x,y).matrixTransform(t);out[0]=Math.min(out[0],p.x);out[1]=Math.min(out[1],p.y);out[2]=Math.max(out[2],p.x);out[3]=Math.max(out[3],p.y)}
+      }
+      return {gaps:[out[0],out[1],v.width-out[2],v.height-out[3]],said:said.join()};
+    });
+    for(const g of r.gaps)assert.ok(g>=air[0]&&g<=air[1],`${what}: margins ${r.gaps.map(Math.round)}`);
+  };
+  const margin=async name=>{await page.evaluate(()=>ed.select(null));await page.mouse.move(...Object.values(await handle('.orbfin-stage')));await page.locator('.orbfin-bar').getByRole('button',{name:'余白'}).click();await item(name)};
+  await step('fit the page without cutting anything off',async()=>{
+    const samples=require('../examples/editor-samples.json').filter(s=>s.language==='orbfin');
+    for(const s of samples){await open('orbfin',s.source);await margin('中身に合わせる');await onPage([10,34],s.id);const once=await source();await margin('中身に合わせる');assert.equal(await source(),once,'twice')}
+    // Thick, turned, shared, noted and off the page on the left.
+    await open('orbfin','slide size=[900,480] // page\na: box "A" at=[20,30] size=[160,80] rotate=40 stroke=12\nb: ellipse "B" at=[50%,50%] size=[20%,20%]\nn: note "説明" labels b\na -> b "とても長い線の説明"');
+    await margin('中身に合わせる');await onPage([10,34],'mixed');assert.match(await source(),/\/\/ page/);
+    // A picture alone keeps no border.
+    await open('orbfin','slide size=[800,600]\nphoto: image src="camera" at=[300,250] size=[400,267] alt="x"');
+    await margin('中身に合わせる');near(+(await source()).match(/slide size=\[(\d+)/)[1],400,1);
+    await page.keyboard.press('Control+z');assert.match(await source(),/slide size=\[800,600\]/);
+  });
+  await step('the page follows what leaves it',async()=>{
+    await open('orbfin','slide size=[600,300]\na: box "A" at=[200,150] size=[140,60]\nb: box "B" at=[450,150] size=[120,60]\na -> b');
+    const a=await box('a');await pull(a,by(a,-190,-120),'Alt');await onPage([15,400],'left and top');
+    let s=await source();assert.match(s,/slide size=\[(6[4-9]|7)\d+,3[1-9]\d\]/);
+    const [,x]=s.match(/^b:.*at=\[([\d.]+),/m),[,y]=s.match(/^a:.*at=\[([\d.]+),/m);near(x-y,440,2,'distance kept');
+    const b=await box('b');await pull(b,by(b,200,170),'Alt');await onPage([15,400],'right and bottom');
+    await click('b');await page.locator('.orbfin-plus').nth(1).click();await settle();await page.keyboard.press('Escape');await onPage([15,400],'added beside');
+  });
+  await step('straight lines and polygons',async()=>{
+    await open('orbfin','slide size=[700,400]\na: box "A" at=[120,80] size=[120,60]');
+    const o=await box('a');await page.mouse.click(o.x+250,o.y+150,{button:'right'});await item('直線');
+    assert.match(await source(),/^s1: line at=\[370,230\] size=200 color=blue$/m);
+    const left=await handle('.orbfin-size',0),right=await handle('.orbfin-size',1);
+    await pull(right,by(right,-60,-90),'Alt');
+    let s=await source();near(+s.match(/^s1:.*rotate=(-?[\d.]+)/m)[1],-32.7,1.5);
+    const now=await handle('.orbfin-size',0);near(now.x,left.x,5);near(now.y,left.y,5);
+    const r=await handle('.orbfin-size',1);await pull(r,{x:left.x+4,y:r.y-60});near(+(await source()).match(/^s1:.*rotate=(-?[\d.]+)/m)[1],-90,.01,'upright');
+    // A press beside the thin line still selects it, and it moves.
+    const l=await box('s1');await click(by(l,6,20));assert.equal(await page.evaluate(()=>ed.selection?.id),'s1');
+    await pull(by(l,5,20),by(l,105,20),'Alt');near((await box('s1')).x-l.x,100,3);
+    await tool('点線');await tool('色');await tool('赤');assert.match(await source(),/^s1: line .*color=red.*dashed|^s1: line .*dashed.*color=red/m);
+    await page.mouse.click(o.x+60,o.y+200,{button:'right'});await item('多角形');
+    assert.match(await source(),/^s2: polygon .*sides=6/m);
+    await tool('角の数');await tool('5');assert.match(await source(),/^s2: polygon .*sides=5/m);
+    assert.equal(await page.evaluate(()=>ed.svg.querySelector('[data-node=s2] polygon').points.numberOfItems),5);
+    await tool('形');await tool('四角');assert.match(await source(),/^s2: box /m);assert.doesNotMatch(await source(),/sides/);
+    await tool('形');await tool('多角形');assert.match(await source(),/^s2: polygon .*sides=6/m);
+  });
   await step('magnified detail keeps one shape and one color',async()=>{
     await open('orbfin','figure annotation "x"\nslide size=[800,600]\nphoto: image src="camera" at=[400,300] size=[800,600] alt="x"');
     const p=await box('photo');await page.mouse.click(p.x-p.w*.2,p.y+p.h*.1,{button:'right'});await item('拡大図');await type('傷');

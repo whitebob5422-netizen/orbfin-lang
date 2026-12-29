@@ -17,7 +17,7 @@ gui=(()=>{
   star:['星','M20 2 24 12 35 13 27 20 29 30 20 24 11 30 13 20 5 13 16 12Z'],
   callout:['吹き出し','M4 4h32v19H19l-8 6v-6H4Z']
  };
- const square=n=>['circle','pin','ring','star','burst'].includes(n.type);
+ const square=n=>['circle','pin','ring','star','burst','line'].includes(n.type);
  const numericPair=v=>Array.isArray(v)&&v.length===2&&v.every(Number.isFinite);
  const fixed=n=>numericPair(n.at)&&!n.ref;
  const isRow=n=>n?.type==='head'||n?.type==='tr';

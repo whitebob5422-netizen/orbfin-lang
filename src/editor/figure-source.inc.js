@@ -2,6 +2,7 @@
 // Statements keep their tokens and comments. Only the edited ones are rewritten.
 const quotedText='"(?:[^"\\\\]|\\\\.)*"';
 const annotationTypes={note:'labels',badge:'labels',frame:'labels',image:'shows'};
+const pageAir=20;
 const near=(a,b,air=0)=>Math.abs(a[0]-b[0])<(a[2]+b[2])/2+air&&Math.abs(a[1]-b[1])<(a[3]+b[3])/2+air;
 const numbers=s=>(String(s??'').match(/-?[\d.]+/g)??[]).map(Number);
 const list=v=>'['+v.join(',')+']';
@@ -127,6 +128,8 @@ const figure={
   },
 
   // ---- Positions ----
+  // A line has a length only.
+  span:(x,size)=>x.type==='line'?size[0]:list(size),
   place(M,x,cx,cy) {
     const p=M.area[this.get(x,'ref')],r=n=>Math.round(n*100)/100;
     return p?list([r((cx-p[0]+p[2]/2)/p[2]*100)+'%',r((cy-p[1]+p[3]/2)/p[3]*100)+'%']):list([cx,cy].map(v=>Math.round(v*2)/2));
@@ -142,7 +145,7 @@ const figure={
     for(const x of N.items.values()){
       if(x.parent||x.block||x.note||['at','in','left','right','above','below','ref'].some(k=>this.get(x,k)!==undefined&&(k!=='ref'||this.get(x,'at')!==undefined)))continue;
       const b=N.bounds[x.id];
-      if(b)source=this.put(source,M,{k:'item',id:x.id},q=>this.set(this.get(q,'size')===undefined?this.set(q,'size',list(b.slice(2).map(Math.round))):q,'at',list(b.slice(0,2).map(v=>Math.round(v*2)/2))));
+      if(b)source=this.put(source,M,{k:'item',id:x.id},q=>this.set(this.get(q,'size')===undefined?this.set(q,'size',this.span(q,b.slice(2).map(Math.round))):q,'at',list(b.slice(0,2).map(v=>Math.round(v*2)/2))));
     }
     return source;
   },
@@ -150,13 +153,17 @@ const figure={
   move(source,M,id,cx,cy) {
     const b=M.bounds[id],x=M.items.get(id);
     if(x.note)return this.moveNote(source,M,id,cx-b[0],cy-b[1]);
-    if(M.slide!==null&&id!==M.photo){cx=Math.max(0,Math.min(M.width,cx));cy=Math.max(0,Math.min(M.height,cy))}
+    if(M.slide!==null&&id!==M.photo){
+      // A free page follows the shape, up to half its size at a time.
+      const more=this.sized(M)&&!this.slots(M)?.5:0,hold=(v,n)=>Math.max(-n*more,Math.min(n*(1+more),v));
+      cx=hold(cx,M.width);cy=hold(cy,M.height);
+    }
     source=this.settle(source,M);
     source=this.put(source,M,{k:'item',id},q=>this.set(['in','left','right','above','below','gap'].reduce((o,k)=>this.set(o,k,null),q),'at',this.place(M,q,cx,cy)));
     // An older caption is a box of its own. It travels with the enlargement.
     const c=x.type==='zoom'?this.detail(M,id).caption:null;
     if(c&&!M.items.get(c).note){const q=M.bounds[c];source=this.put(source,M,{k:'item',id:c},o=>this.set(o,'at',this.place(M,o,q[0]+cx-b[0],q[1]+cy-b[1])))}
-    return id===M.photo?this.grow(source,M):source;
+    return source;
   },
   moveNote(source,M,id,dx,dy) {
     const x=M.items.get(id),parent=M.bounds[x.note],now=M.placed.find(q=>q.id===id),b=M.bounds[id];
@@ -166,16 +173,65 @@ const figure={
     }
     return this.put(source,M,{k:'item',id},q=>this.set(q,'offset',list([(now?.offset?.[0]??0)+dx,(now?.offset?.[1]??0)+dy].map(Math.round))));
   },
-  // Widen the page to the right and downwards when something sticks out.
-  grow(source,M,tight=false) {
-    const N=this.read(source,M);
-    if(N.slide===null)return source;
-    const list_=N.order.map(id=>N.bounds[id]).filter(Boolean);
-    if(!list_.length)return source;
-    const w=Math.ceil(Math.max(tight?40:N.width,...list_.map(b=>b[0]+b[2]/2))),h=Math.ceil(Math.max(tight?40:N.height,...list_.map(b=>b[1]+b[3]/2)));
-    return w===N.width&&h===N.height?source:source.replace(/^(\s*slide\b[^\n]*?\bsize\s*=\s*)\[[^\]]*\]/m,'$1'+list([w,h]));
+  // ---- The page ----
+  // Free pages have a size of their own. 16:9 and the like stay as they are.
+  sized:M=>M.slide!==null&&/\bsize\s*=/.test(figure.cut(M.lines[M.slide])[0]),
+  slots(M){return [...M.items.values()].some(x=>this.get(x,'in')!==undefined)},
+  setPage:(source,w,h)=>source.replace(/^(\s*slide\b)([^\n]*)/m,(_,head,rest)=>{
+    const size='size='+list([w,h]);
+    return head+(/\bsize\s*=/.test(rest)?rest.replace(/\bsize\s*=\s*\[[^\]]*\]/,()=>size):' '+size+rest.replace(/^\s*\d+:\d+/,''));
+  }),
+  // Everything visible, with its lines, angles, words and connectors. Only a
+  // picture may touch the edge of the page. Other things get some air.
+  extent(source,M,air=0) {
+    const {flush:p,ink:q}=M.engine.extent(source,M.assets);
+    return p||q?[0,1,2,3].map(i=>{const s=i<2?-1:1;return !q?p[i]:p&&p[i]*s>=q[i]*s?p[i]:q[i]+s*air}):null;
   },
-  widen:(source,M,dx,dy)=>source.replace(/^(\s*slide\b[^\n]*?\bsize\s*=\s*)\[[^\]]*\]/m,'$1'+list([M.width+dx,M.height+dy])),
+  // Change the page by whole units on each side and keep the drawing in place.
+  frame(source,M,[left,top,right,bottom]) {
+    source=this.settle(source,M);
+    const N=this.read(source,M),w=Math.max(40,N.width+left+right),h=Math.max(40,N.height+top+bottom);
+    for(const x of N.items.values()){
+      const at=this.get(x,'at'),size=this.get(x,'size'),b=N.bounds[x.id];
+      if(x.parent||x.note||this.get(x,'ref')!==undefined)continue;
+      source=this.put(source,M,{k:'item',id:x.id},q=>{
+        // Shares of the page would change along with it.
+        if(b&&/%/.test(size??''))q=this.set(q,'size',this.span(q,b.slice(2)));
+        return /^\[/.test(at??'')?this.set(q,'at',list(numbers(at).map((v,i)=>+((/%/.test(at)?v/100*[N.width,N.height][i]:v)+[left,top][i]).toFixed(2)))):q;
+      });
+    }
+    source=this.setPage(source,w,h);
+    // Notes choose their place by the page. Hold those that would jump.
+    const now=this.read(source,M).placed;
+    for(const o of N.placed){
+      const q=now.find(q=>q.id===o.id);
+      if(o.offset&&q?.offset&&Math.hypot(o.offset[0]-q.offset[0],o.offset[1]-q.offset[1])>1)source=this.put(source,M,{k:'item',id:o.id},x=>this.set(x,'offset',list(o.offset.map(Math.round))));
+    }
+    return source;
+  },
+  fit(source,M) {
+    // A layout may center itself again on the new page, so look twice.
+    for(let i=0;i<3;i++){
+      const N=this.read(source,M),e=this.extent(source,M,pageAir);
+      if(!e)return source;
+      const by=[-Math.floor(e[0]),-Math.floor(e[1]),Math.ceil(e[2])-N.width,Math.ceil(e[3])-N.height];
+      if(by.every(v=>!v))break;
+      source=this.frame(source,M,by);
+    }
+    return source;
+  },
+  // Extend the page where a change has pushed something over its edge. What was
+  // cut off before stays so, because the author may want it that way.
+  room(source,M) {
+    try{
+      const N=this.read(source,M);
+      if(!this.sized(N)||this.slots(N))return source;
+      const over=(e,P)=>e?[-e[0],-e[1],e[2]-P.width,e[3]-P.height]:[0,0,0,0];
+      const now=over(this.extent(source,M),N),old=over(this.extent(M.lines.join('\n'),M),M),want=over(this.extent(source,M,pageAir),N);
+      const by=now.map((v,i)=>v>Math.max(0,old[i])+.5?Math.ceil(want[i]):0);
+      return by.some(Boolean)?this.frame(source,M,by):source;
+    }catch{return source}
+  },
   // Swap places in an automatic layout.
   reorder(source,M,id,other) {
     const a=M.items.get(id),b=M.items.get(other);

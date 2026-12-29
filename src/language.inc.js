@@ -461,7 +461,7 @@ function lower(source,assets={}) {
           t.size=squareTypes.has(t.type)?r(m.bodyW):
             flex?[r(w),r(h)]:[r(m.bodyW),r(m.bodyH)];
         }
-      }else if(t.type!=='text'&&t.size===undefined)t.size=squareTypes.has(t.type)?r(Math.min(w,h)):[r(w),r(h)];
+      }else if(t.type!=='text'&&t.size===undefined)t.size=t.type==='line'?r(w):squareTypes.has(t.type)?r(Math.min(w,h)):[r(w),r(h)];
     }
     emit(t,'nodes',n);
   }
@@ -518,7 +518,11 @@ function lower(source,assets={}) {
     const base=Core.compile({...flat,relations:flat.relations.filter(q=>!ids.has(q?.from)&&!ids.has(q?.to))},assets,outMarks).scene;
     Core.route(base.shapes,base.edges);
     const boxes=new Map(),shapes=new Map(base.shapes.map(s=>[s.id,s]));
-    const visible=s=>s.photo&&s.type==='image'?{x:s.photo.x,y:s.photo.y,w:s.photo.w,h:s.photo.h,image:true}:{x:s.x,y:s.y,w:s.w,h:s.h};
+    // Point at the middle of a line, or at its end when the leader would run
+    // along it.
+    const along=(s,u,v)=>{const a=(s.rotate||0)*Math.PI/180;return Math.abs(u*Math.cos(a)+v*Math.sin(a))>.95?s.w/2:0};
+    const turned=s=>{const a=(s.rotate||0)*Math.PI/180,c=Math.abs(Math.cos(a)),d=Math.abs(Math.sin(a));return {x:s.x,y:s.y,w:s.w*c+s.h*d,h:s.w*d+s.h*c}};
+    const visible=s=>s.type==='line'?turned(s):s.photo&&s.type==='image'?{x:s.photo.x,y:s.photo.y,w:s.photo.w,h:s.photo.h,image:true}:{x:s.x,y:s.y,w:s.w,h:s.h};
     for(const s of base.shapes)boxes.set(s.id,visible(s));
     const members=new Map();
     for(const n of flat.nodes)for(let g=n.group;g;g=flat.relations.find(q=>q.kind==='partOf'&&q.from===g)?.to){
@@ -579,7 +583,7 @@ function lower(source,assets={}) {
       }
       if(n.type==='note')emit({id:n.id,type:'box',text:box.display,...place,font:annotationStyle.note.font,color:c,fill:'white',border:c,ink:c,stroke:2,radius:6,bold:true},'nodes',n);
       else emit({id:n.id,type:'image',src:n.src,...(n.alt?{alt:n.alt}:{}),...place,border:c,stroke:1.5},'nodes',n);
-      const shape=shapes.get(to),tip=annotationTip(n,target,box,shape&&!shape.rotate&&!target.image?(u,v)=>Core.reach(shape,u,v):null);
+      const shape=shapes.get(to),tip=annotationTip(n,target,box,shape?.type==='line'?(u,v)=>along(shape,u,v):shape&&!shape.rotate&&!target.image?(u,v)=>Core.reach(shape,u,v):null);
       if(!annotationLeader(box,tip)&&n.at===undefined)continue;
       const dot=n.id+'__point';
       emit({id:dot,type:'circle',at:[r(tip.x),r(tip.y)],size:n.type==='image'?6:9,color:c,solid:true,border:'white',stroke:1.5,decorative:true,mark:true},'nodes',n);
@@ -589,6 +593,8 @@ function lower(source,assets={}) {
   }
 }
 function render(s,a={}){return Core.render(lower(s,a).flat,a)}
+// How far the drawing reaches, also beyond the page.
+function extent(s,a={}){return Core.extent(lower(s,a).flat,a)}
 function describe(s,a={}){
   const {flat,hierarchy,projections,doc,annotations,scene:geometry}=lower(s,a);
   const report=Core.describe(flat,a);
@@ -664,7 +670,7 @@ const format=s=>{
   return printTree(toJSON(s));
 };
 const expand=(s,a={})=>Core.serialize(lower(s,a).flat);
-return Object.freeze({version:'0.10.1',packages,use,render,parse,describe,readDeck,pages,expand,format,toJSON,run,
+return Object.freeze({version:'0.10.1',packages,use,render,extent,parse,describe,readDeck,pages,expand,format,toJSON,run,
   types:Object.freeze([...Core.types,'code','note','badge','frame','tr','head',...blocks]),assetOK:Core.assetOK});
 }
 return createEngine({registry:new Map(),packages:Object.freeze([])});
