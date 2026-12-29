@@ -4,7 +4,7 @@ const read=k=>fs.readFileSync(path.resolve(__dirname,'..',k),'utf8');
 const D=require('../dist/orbfin.cjs'),assets=require('../examples/assets.json');
 require('../baseline/orbfin-0.6.0.js');
 const old=globalThis.Orbfin;
-assert.equal(old.version,'0.6.0');assert.equal(D.version,'0.10.0');
+assert.equal(old.version,'0.6.0');assert.equal(D.version,'0.10.1');
 const survey=['systems','business','tech','pages','data'].flatMap(k=>require('../examples/survey/'+k+'.json'));
 const norm=s=>s.replace(/od\d+_/g,'od_');
 assert.equal(survey.length,40);

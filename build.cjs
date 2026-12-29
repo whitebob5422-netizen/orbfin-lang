@@ -4,7 +4,7 @@ const read=file=>fs.readFileSync(path.join(__dirname,file),'utf8');
 const put=(file,s)=>fs.writeFileSync(path.join(__dirname,'dist',file),s);
 fs.mkdirSync(path.join(__dirname,'dist'),{recursive:true});
 const combine=items=>items.map(n=>read('src/'+n+'.inc.js')).join('\n');
-const wrap=body=>"/* Orbfin 0.10.0 | MIT License */\n(()=>{\n'use strict';\n"+body+"\n})()";
+const wrap=body=>"/* Orbfin 0.10.1 | MIT License */\n(()=>{\n'use strict';\n"+body+"\n})()";
 const core=wrap(combine(['typography','core','polar','natural','annotation','network','registry','masters','table','language']).replace('/*@PALETTE@*/',()=>read('src/palette.inc.js')).replace('/*@ROUTING@*/',()=>combine(['orthogonal','routing'])));
 const standard=wrap(combine(['standard']).replace('/*@STANDARD_FUNCTIONS@*/',()=>combine(['concept-measure','concepts','photo'])));
 // Annotations for Mermaid stand alone. They share the vocabulary and the text

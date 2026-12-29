@@ -1,7 +1,7 @@
-const OrbfinEmbed=/* Orbfin 0.10.0 | MIT License */
+const OrbfinEmbed=/* Orbfin 0.10.1 | MIT License */
 (()=>{
 'use strict';
-const Orbfin=/* Orbfin 0.10.0 | MIT License */
+const Orbfin=/* Orbfin 0.10.1 | MIT License */
 (()=>{
 'use strict';
 // Keep automatic breaks out of authored text. Layout and rendering share
@@ -3228,12 +3228,12 @@ const format=s=>{
   return printTree(toJSON(s));
 };
 const expand=(s,a={})=>Core.serialize(lower(s,a).flat);
-return Object.freeze({version:'0.10.0',packages,use,render,parse,describe,readDeck,pages,expand,format,toJSON,run,
+return Object.freeze({version:'0.10.1',packages,use,render,parse,describe,readDeck,pages,expand,format,toJSON,run,
   types:Object.freeze([...Core.types,'code','note','badge','frame','tr','head',...blocks]),assetOK:Core.assetOK});
 }
 return createEngine({registry:new Map(),packages:Object.freeze([])});
 
-})().use(/* Orbfin 0.10.0 | MIT License */
+})().use(/* Orbfin 0.10.1 | MIT License */
 (()=>{
 'use strict';
 // Standard concepts use the same public registration contract as third-party
@@ -3591,10 +3591,10 @@ for(const def of Object.values(definitions)){
   if(def.options)Object.freeze(def.options);
   Object.freeze(def);
 }
-return Object.freeze({api:1,name:'standard',version:'0.10.0',concepts:Object.freeze(definitions)});
+return Object.freeze({api:1,name:'standard',version:'0.10.1',concepts:Object.freeze(definitions)});
 
 })());
-const OrbfinMermaid=/* Orbfin 0.10.0 | MIT License */
+const OrbfinMermaid=/* Orbfin 0.10.1 | MIT License */
 (()=>{
 'use strict';
 // Light fill, contour / solid fill, text.
@@ -5189,7 +5189,7 @@ async function render(mermaid,container,source,options={}) {
   bindFunctions?.(container);
   return apply(el,source,options);
 }
-return Object.freeze({version:'0.10.0',kinds:Object.freeze(Object.keys(diagramKinds)),parse,describe,strip,add,setPart,setItem,remove,rename,apply,render});
+return Object.freeze({version:'0.10.1',kinds:Object.freeze(Object.keys(diagramKinds)),parse,describe,strip,add,setPart,setItem,remove,rename,apply,render});
 
 })();
 // Line icons on a 24 x 24 grid. Hosts can add their own or replace these.

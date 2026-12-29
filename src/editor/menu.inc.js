@@ -79,7 +79,13 @@ const menu={
     const card=this.card=this.doc.createElement('div'),{innerWidth:W,innerHeight:H}=this.doc.defaultView;
     card.className='orbfin-preview orbfin-ui';card.toggleAttribute('data-dark',!!this.night);
     this.doc.body.append(card);
-    const r=b.closest('.orbfin-menu').getBoundingClientRect();let x=r.right+6;
+    const list=b.closest('.orbfin-menu'),r=(list??b).getBoundingClientRect();let x=r.right+6;
+    // Outside a menu the picture goes above or below, not over the next button.
+    if(!list){
+      const h=226;
+      card.style.left=Math.max(8,Math.min(r.left,this.doc.documentElement.clientWidth-288))+'px';card.style.top=(r.bottom+6+h>H&&r.top-6-h>0?r.top-6-h:r.bottom+6)+'px';
+      return void Promise.resolve(b.item.preview(card)).catch(()=>{if(this.card===card)this.peek(null)});
+    }
     if(x+280>W-8)x=Math.min(...this.levels.map(m=>m.getBoundingClientRect().left))-286;
     if(x<4){card.remove();this.card=null;return}
     card.style.left=x+'px';card.style.top=Math.max(8,Math.min(b.getBoundingClientRect().top-20,H-230))+'px';

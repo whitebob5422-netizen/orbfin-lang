@@ -74,6 +74,6 @@ for(const k of ['intro','gallery','auto','references','atlas'])for(const src of 
 }
 Promise.all([import('orbfin/core'),import('orbfin/standard'),import('orbfin')]).then(([c,s,all])=>{
  assert.equal(c.use(s.default).use(factory).describe(pages[0],assets).edges.length,2);
- assert.equal(all.default.version,'0.10.0');
+ assert.equal(all.default.version,'0.10.1');
  console.log('Extensions passed: isolated registries, JSON rules, custom compiler, browser, ESM, CommonJS, '+pages.length+' photo examples and '+count+' unchanged v0.7 displays.');
 }).catch(e=>{console.error(e);process.exitCode=1});

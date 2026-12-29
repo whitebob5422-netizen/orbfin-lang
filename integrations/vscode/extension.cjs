@@ -5,10 +5,10 @@
 const path=require('node:path');
 const vscode=require('vscode');
 const {markdownIt,assetNames,annotated}=require('./lib/dist/orbfin-embed.cjs');
-const {samples,insertChange,pictureFigure}=require('./lib/dist/orbfin-editor.cjs');
+const {samples,pictureFigure}=require('./lib/dist/orbfin-editor.cjs');
 const {loadAssets}=require('./lib/node/assets.cjs');
 const {FigurePanel}=require('./src/panel.cjs');
-const {isNote,figures,folderOf,readPicture,storePicture,replace}=require('./src/note.cjs');
+const {isNote,figures,folderOf,readPicture,storePicture,replace,insertAt}=require('./src/note.cjs');
 const {t}=vscode.l10n,japanese=/^ja\b/i.test(vscode.env.language);
 
 // ---- The Markdown preview ----
@@ -68,12 +68,8 @@ async function editFigure(panel,uri,start) {
   return panel.open(editor.document,f.start);
 }
 async function put(panel,editor,figure) {
-  const {document}=editor,text=document.getText(),change=insertChange(text,document.offsetAt(editor.selection.active),figure);
-  // VS Code has no position between the two characters of a Windows line end.
-  const inside=at=>text[at-1]==='\r'&&text[at]==='\n';
-  if(inside(change.to))change.to--;
-  if(inside(change.from)){change.from--;change.start--}
-  if(await replace(document,change))await panel.open(document,change.start);
+  const {document}=editor,start=await insertAt(document,document.offsetAt(editor.selection.active),figure);
+  if(start!==null)await panel.open(document,start);
 }
 async function noteForInsert() {
   const editor=activeNote();
@@ -81,6 +77,7 @@ async function noteForInsert() {
   return vscode.window.showTextDocument(await vscode.workspace.openTextDocument({language:'markdown',content:''}),vscode.ViewColumn.One);
 }
 const groups={connections:t('Connections'),design:t('Design'),plan:t('Planning'),think:t('Thinking'),data:t('Numbers'),shapes:t('Shapes and sketches')};
+const figureOf=s=>({language:s.language,source:japanese?s.source:s.en??s.source});
 async function insertFigure(panel) {
   const editor=await noteForInsert(),items=[{label:'$(file-media) '+t('Annotate a picture…'),picture:true}];
   for(const [group,label] of Object.entries(groups)){
@@ -90,7 +87,7 @@ async function insertFigure(panel) {
   }
   const picked=await vscode.window.showQuickPick(items,{title:t('Insert a figure'),placeHolder:t('Choose a kind of figure. You can edit it with the mouse next.'),matchOnDescription:true});
   if(picked?.picture)return annotatePicture(panel);
-  if(picked)await put(panel,editor,{language:picked.sample.language,source:japanese?picked.sample.source:picked.sample.en??picked.sample.source});
+  if(picked)await put(panel,editor,figureOf(picked.sample));
 }
 // ![text](picture.png) on a line, when the file can be read.
 const pictureLine=/!\[([^\]]*)\]\(\s*(?:<([^>]+)>|([^\s)]+))(?:\s+["'(][^)]*)?\)/;
@@ -172,6 +169,8 @@ exports.activate=context=>{
   const command=(name,run)=>add(vscode.commands.registerCommand('orbfin.'+name,run));
   command('editFigure',(uri,start)=>editFigure(panel,uri,start));
   command('insertFigure',()=>insertFigure(panel));
+  // The tree in the menu of the text. A menu of VS Code needs a command for each kind.
+  for(const s of samples)if(s.id!=='zenuml')command('insert.'+s.id,async()=>put(panel,await noteForInsert(),figureOf(s)));
   command('annotatePicture',(uri,line)=>annotatePicture(panel,uri,line));
   command('openSample',()=>openSample(context,panel));
   add(panel,links.changed,vscode.languages.registerCodeLensProvider([{language:'markdown'},{language:'orbfin'}],links),

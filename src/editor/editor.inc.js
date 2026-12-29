@@ -95,12 +95,51 @@ class FigureEditor {
   }
   load(source) {
     const ticket=++this.ticket;this.source=source;
+    if(!this.bodyOf(source).trim())return Promise.resolve(this.offer());
     return this.paint(source).then(drawn=>{if(ticket===this.ticket&&!this.dead)this.put(source,drawn)},e=>{
       if(ticket!==this.ticket||this.dead)return;
       this.failed=true;this.kind??=this.language==='orbfin'?'orbfin':mermaidKind(source);
       this.select(null);this.report([(this.svg?T('The source cannot be read. Showing the figure before the change.'):T('The source cannot be read.'))+'\n'+messageOf(e)]);
       this.header();this.options.onDraw?.(this);
     });
+  }
+  // A block without a figure offers every kind instead of an error.
+  offer() {
+    const {stage,doc}=this,make=(tag,cls,host,text='')=>{const e=doc.createElement(tag);e.className=cls;e.textContent=text;host.append(e);return e};
+    this.waiting=this.svg=this.view=this.model=this.drawn=this.kind=null;this.failed=false;this.hits=[];this.owners=new Map();this.lines=null;this.selection=null;
+    stage.replaceChildren();stage.style.cursor='';
+    const box=make('div','orbfin-offer',stage);
+    if(this.options.readOnly)make('p','',box,T('This figure is empty.'));
+    else{
+      make('h3','',box,T('Choose a kind of figure'));make('p','',box,T('It goes into this block, ready to edit with the mouse. You can also right-click here.'));
+      for(const g of this.kinds(f=>this.fill(f))){
+        if(g.divider)continue;
+        const part=make('section','',box);
+        if(g.items)make('h4','',part,g.label);
+        const row=make('div','',part);
+        for(const it of g.items??[g]){
+          const b=this.button(row,it.label,face(it)+'<span>'+escapeText(it.label)+'</span>',()=>{menu.peek(null);it.run()});
+          b.item=it;b.removeAttribute('title');
+          if(it.preview){b.onpointerenter=()=>{clearTimeout(this.hover);this.hover=setTimeout(()=>{if(b.isConnected){menu.doc=doc;menu.night=this.dark;menu.peek(b)}},350)};b.onpointerleave=()=>{clearTimeout(this.hover);menu.peek(null)}}
+        }
+      }
+    }
+    this.report([]);this.element.setAttribute('aria-label',this.title());
+    this.header();this.show();this.options.onDraw?.(this);
+  }
+  // The other language needs a host that can rename the code block.
+  kinds(onInsert,any=!!this.options.onReplace){return insertItems({...this.options,document:this.doc,onInsert,only:any?undefined:this.language})}
+  fill({language,source}) {
+    return this.queue=this.queue.then(async()=>{
+      if(this.dead||this.options.readOnly||this.bodyOf(this.source).trim())return;
+      if(language!==this.language)return this.options.onReplace({language,source},this);
+      const before=this.source;let drawn;
+      try{drawn=await this.paint(source)}
+      catch(e){return this.say(T('Mermaid or Orbfin could not draw that, so nothing was changed.')+' '+messageOf(e).split('\n')[0])}
+      if(this.dead||this.source!==before)return;
+      this.ticket++;this.put(source,drawn);
+      this.commit(source,before);this.select(null);this.focus();
+    }).catch(e=>console.error(e));
   }
   put(source,drawn) {
     // Mermaid's output can only be measured while it is visible.
@@ -141,7 +180,7 @@ class FigureEditor {
     this.element.setAttribute('aria-label',this.title());
     this.header();this.show();this.options.onDraw?.(this);
   }
-  title(){return this.language==='orbfin'?T(this.model?.photo?'Annotated picture':'Figure'):titleOf(this.model?.yaml?'yaml':this.kind)}
+  title(){return !this.model&&!this.failed?T('New figure'):this.language==='orbfin'?T(this.model?.photo?'Annotated picture':'Figure'):titleOf(this.model?.yaml?'yaml':this.kind)}
   report(messages){this.trouble.hidden=!messages.length;this.trouble.textContent=messages.join('\n')}
   // Lines and words without a filled shape behind them follow a dark page.
   tone() {
@@ -168,7 +207,7 @@ class FigureEditor {
   }
   // Tell the editor that the page has changed its colors or its Mermaid theme.
   refresh(){this.dark=undefined;this.shade();return this.load(this.source)}
-  setReadOnly(on){this.options.readOnly=on;this.unaim();this.endRename?.(true);this.header();this.show()}
+  setReadOnly(on){this.options.readOnly=on;if(!this.svg&&!this.failed&&!this.bodyOf(this.source).trim())this.offer();this.unaim();this.endRename?.(true);this.header();this.show()}
   setSource(source) {
     if(source===this.source)return Promise.resolve();
     this.endRename?.(false);
@@ -314,7 +353,7 @@ class FigureEditor {
   }
   header() {
     const {bar,options}=this;bar.replaceChildren();
-    const name=this.doc.createElement('b');name.innerHTML=glyph(this.language==='orbfin'?this.model?.photo?'photo':'shapes':this.model?.yaml?'yaml':this.kind)+escapeText(this.title());bar.append(name);
+    const name=this.doc.createElement('b');name.innerHTML=glyph(this.language==='orbfin'||!this.kind?this.model?.photo?'photo':'shapes':this.model?.yaml?'yaml':this.kind)+escapeText(this.title());bar.append(name);
     bar.hidden=!!options.readOnly;
     if(options.readOnly)return;
     if(this.model&&!this.failed)for(const a of this.adapter.adds(this.model,this.source,this)){
@@ -626,9 +665,8 @@ class FigureEditor {
     this.on(el,'contextmenu',e=>{
       if(e.target.closest('.orbfin-rename,.orbfin-source')||this.options.readOnly)return;
       e.preventDefault();e.stopPropagation();
-      if(!this.model||this.failed)return;
       this.focus();
-      const h=stage.contains(e.target)||e.target===el||own(e)?this.at(e):null,p=this.local(e);
+      const drawn=this.model&&!this.failed,h=drawn&&(stage.contains(e.target)||e.target===el||own(e))?this.at(e):null,p=drawn?this.local(e):null;
       menu.open(doc,this.menuItems(this.contextItems(h,p),p),e.clientX,e.clientY,{back:()=>this.focus(),dark:this.dark});
     });
     this.on(el,'keydown',e=>this.key(e,own(e)));
@@ -646,8 +684,10 @@ class FigureEditor {
     const A=this.adapter,M=this.model;
     if(!h){
       this.select(null);
-      const adds=A.adds(M,this.source,this).flatMap(a=>a.items&&this.language==='orbfin'&&!M.photo?a.items:[a]);
-      return [...adds,...(adds.length?[{divider:true}]:[]),{label:T('Source'),icon:'code',go:()=>this.toggleSource()},{label:T('Copy source'),icon:'copy',go:async()=>{
+      const {onInsert}=this.options,go=items=>items.map(i=>i.divider?i:{...i,...(i.items?{items:go(i.items)}:{go:i.run})});
+      const adds=M&&!this.failed?A.adds(M,this.source,this).flatMap(a=>a.items&&this.language==='orbfin'&&!M.photo?a.items:[a]):!this.failed&&!this.svg?go(this.kinds(f=>this.fill(f))):[];
+      const more=onInsert&&this.bodyOf(this.source).trim()?[{label:T('Insert another figure below'),icon:'shapes',items:go(this.kinds(f=>onInsert(f,this),true))}]:[];
+      return [...adds,...(adds.length?[{divider:true}]:[]),...more,{label:T('Source'),icon:'code',go:()=>this.toggleSource()},{label:T('Copy source'),icon:'copy',go:async()=>{
         try{await navigator.clipboard.writeText('```'+this.language+'\n'+this.source.replace(/\n$/,'')+'\n```');this.say(T('Copied.'))}catch{this.say(T('Could not copy.'))}
       }},...(this.options.onRemove?[{label:T('Delete figure'),icon:'delete',remove:true,go:()=>this.options.onRemove(this)}]:[])];
     }
@@ -682,7 +722,7 @@ class FigureEditor {
   }
   destroy() {
     if(this.dead)return;
-    this.endRename?.(false);this.blur();this.dead=true;menu.close();
+    this.endRename?.(false);this.blur();this.dead=true;clearTimeout(this.hover);menu.close();
     for(const stop of this.stops)stop();
     this.element.remove();
   }

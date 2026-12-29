@@ -18,6 +18,8 @@ function codeMirror(modules,options={}) {
         this.source=this.block.source;
         this.editor=createEditor(this.box,inView(view,{readOnly:!!options.readOnly||view.state.readOnly||!view.state.facet(EditorView.editable),language:this.block.language,source:this.source,
           onChange:s=>{this.source=s;const f=at();view.dispatch({changes:figureChange(view.state.doc.toString(),f,s),annotations:full,userEvent:'input.figure'})},
+          onReplace:f=>{const b=at();view.dispatch({changes:figureChange(view.state.doc.toString(),b,f.source,f.language),annotations:full,userEvent:'input.figure'});pick(view,b.start)},
+          onInsert:f=>insertFigure(view,f,at().end),
           onUndo:modules.commands&&(()=>modules.commands.undo(view)),onRedo:modules.commands&&(()=>modules.commands.redo(view)),
           onRemove:()=>{
             const f=at(),n=view.state.doc.length,gap=view.state.sliceDoc(f.end,f.end+2)==='\n\n'?2:1;
@@ -118,8 +120,12 @@ function codeMirror(modules,options={}) {
   function insertFigure(view,f,at=view.state.selection.main.head) {
     const change=insertChange(view.state.doc.toString(),at,f);
     view.dispatch({changes:{from:change.from,to:change.to,insert:change.insert},annotations:full,userEvent:'input.figure'});
-    const slot=view.state.field(field).slots.find(s=>s.block.start===change.start),end=slot?slot.block.end:change.start;
-    view.dispatch({selection:{anchor:Math.min(view.state.doc.length,end+1)},effects:EditorView.scrollIntoView(change.start,{y:'nearest',yMargin:60})});
+    pick(view,change.start);
+  }
+  // Select the figure that starts here, once it is on the page.
+  function pick(view,start) {
+    const slot=view.state.field(field).slots.find(s=>s.block.start===start),end=slot?slot.block.end:start;
+    view.dispatch({selection:{anchor:Math.min(view.state.doc.length,end+1)},effects:EditorView.scrollIntoView(start,{y:'nearest',yMargin:60})});
     const show=()=>{if(slot?.editor){slot.editor.select(null);slot.editor.focus()}};
     // The widget appears with CodeMirror's next measurement.
     view.dom.ownerDocument.defaultView.requestAnimationFrame(()=>slot?.editor?slot.editor.ready.then(show):setTimeout(show,80));

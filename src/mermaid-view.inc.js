@@ -574,4 +574,4 @@ async function render(mermaid,container,source,options={}) {
   bindFunctions?.(container);
   return apply(el,source,options);
 }
-return Object.freeze({version:'0.10.0',kinds:Object.freeze(Object.keys(diagramKinds)),parse,describe,strip,add,setPart,setItem,remove,rename,apply,render});
+return Object.freeze({version:'0.10.1',kinds:Object.freeze(Object.keys(diagramKinds)),parse,describe,strip,add,setPart,setItem,remove,rename,apply,render});
