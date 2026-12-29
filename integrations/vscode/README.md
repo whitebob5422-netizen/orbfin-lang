@@ -2,7 +2,7 @@
 
 Edit Mermaid diagrams with the mouse, annotate screenshots and draw sketches inside your Markdown files. Everything you do is saved as text in the same file, so it stays searchable and easy to review in Git.
 
-![Text, a table and a flowchart written in one editor](https://raw.githubusercontent.com/whitebob5422-netizen/orbfin-lang/main/integrations/vscode/media/note.jpg)
+![Moving a part of a flowchart, adding a note to it, then to a photograph, and the text that this leaves in the file](https://raw.githubusercontent.com/whitebob5422-netizen/orbfin-lang/main/integrations/vscode/demo/demo.gif)
 
 [日本語の説明](https://github.com/whitebob5422-netizen/orbfin-lang/blob/main/integrations/vscode/README.ja.md)
 
@@ -17,6 +17,8 @@ Open a Markdown file you already have with the book button at the top right, or 
 ## What you can do
 
 **Write whole notes.** The Orbfin editor shows text, tables and figures with their finished look while you write. Move the parts of a figure right there. Type into the cells of a table, and right-click for more rows and columns. A button at the top right goes back to the text. Run **Orbfin: Always Open Markdown Files in the Orbfin Editor** to start there every time.
+
+![Text, a table and a flowchart written in one editor](https://raw.githubusercontent.com/whitebob5422-netizen/orbfin-lang/main/integrations/vscode/media/note.jpg)
 
 **Edit Mermaid diagrams.** In the text, press **Edit with the mouse** above a `mermaid` block. Press + to add a connected part, pull it to another part to connect them, double-click to change words. Parts can be moved in 11 kinds of diagram, including flowcharts, class, state, ER, C4 and architecture diagrams. In the others, such as Gantt charts, position carries meaning, so annotations and pictures move instead.
 
