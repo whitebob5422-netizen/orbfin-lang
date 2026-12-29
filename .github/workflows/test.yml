@@ -11,17 +11,54 @@ on:
 permissions:
   contents: read
 jobs:
-  language:
+  # Every test, compared with requirements/requirements.json. The page of the
+  # run shows the result of each requirement.
+  requirements:
     if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        with: {fetch-depth: 0}
       - uses: actions/setup-node@v7
         with: {node-version: 22}
-      - run: npm test
+      - uses: ./.github/actions/verify
+        with:
+          # For a pull request, the first parent of the checked out commit is the newest main.
+          base: ${{ github.event_name == 'push' && github.event.before || 'HEAD^1' }}
       - name: Committed build matches the source
         run: git diff --exit-code --stat
-  browser:
+  # The first time a version reaches main, open an issue where a person can tick
+  # what only a person can check, with the extension to try.
+  checklist:
+    if: github.event_name == 'push'
+    needs: requirements
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+    concurrency: {group: checklist}
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: {node-version: 22}
+      - id: look
+        run: echo "issue=$(bash .github/checklist.sh find)" >> "$GITHUB_OUTPUT"
+      - if: steps.look.outputs.issue == ''
+        uses: actions/download-artifact@v8
+        with: {name: requirements-report, path: requirements/report}
+      - if: steps.look.outputs.issue == ''
+        run: npm install --ignore-scripts --no-audit --no-fund && npm run package
+        working-directory: integrations/vscode
+      - if: steps.look.outputs.issue == ''
+        uses: actions/upload-artifact@v7
+        with: {name: vscode-extension, path: integrations/vscode/orbfin-*.vsix, if-no-files-found: error}
+      - if: steps.look.outputs.issue == ''
+        run: bash .github/checklist.sh open
+  newest-mermaid:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -30,11 +67,4 @@ jobs:
       - run: node build.cjs
       - run: npm install --no-save playwright@1.63.0
       - run: npx playwright install --with-deps chromium
-      - run: npm run test:browser
-        if: github.event_name != 'schedule'
-      - name: Mermaid versions known to work
-        run: npm run test:mermaid
-        if: github.event_name != 'schedule'
-      - name: Newest Mermaid
-        run: npm run test:mermaid -- latest
-        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+      - run: npm run test:mermaid -- latest

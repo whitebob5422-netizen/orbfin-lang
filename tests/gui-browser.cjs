@@ -1,6 +1,7 @@
 // Optional browser checks. Run after `node build.cjs` with Playwright installed.
 // CHROMIUM_PATH can point at a local browser instead of Playwright's download.
 'use strict';
+const proved=require('./proof.cjs');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -286,7 +287,7 @@ async function run() {
     await interactions(await visit(browser, false, errors));
     await annotations(await visit(browser, false, errors));
     assert.deepEqual(errors, [], 'Unexpected browser errors');
-    console.log('Orbfin GUI: desktop, touch, source sync, history, drag, connections, save/reopen and SVG export passed.');
+    proved('LANG-13');console.log('Orbfin GUI: desktop, touch, source sync, history, drag, connections, save/reopen and SVG export passed.');
   } finally {
     await browser.close();
   }

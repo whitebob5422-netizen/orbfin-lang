@@ -1,4 +1,5 @@
 'use strict';
+const proved=require('./proof.cjs');
 const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
 const read=k=>fs.readFileSync(path.join(__dirname,'..',k),'utf8');
 const D=require('..'),C=require('../dist/orbfin-core.cjs'),S=require('../dist/orbfin-standard.cjs');
@@ -75,5 +76,5 @@ for(const k of ['intro','gallery','auto','references','atlas'])for(const src of 
 Promise.all([import('orbfin/core'),import('orbfin/standard'),import('orbfin')]).then(([c,s,all])=>{
  assert.equal(c.use(s.default).use(factory).describe(pages[0],assets).edges.length,2);
  assert.equal(all.default.version,'0.10.1');
- console.log('Extensions passed: isolated registries, JSON rules, custom compiler, browser, ESM, CommonJS, '+pages.length+' photo examples and '+count+' unchanged v0.7 displays.');
+ proved('LANG-07');console.log('Extensions passed: isolated registries, JSON rules, custom compiler, browser, ESM, CommonJS, '+pages.length+' photo examples and '+count+' unchanged v0.7 displays.');
 }).catch(e=>{console.error(e);process.exitCode=1});

@@ -1,4 +1,5 @@
 'use strict';
+const proved=require('./proof.cjs');
 const assert=require('node:assert/strict'), D=require('../dist/orbfin.cjs'), assets=require('../examples/assets.json');
 const roles={
   matrix:['cell','cell','cell','cell'],
@@ -53,4 +54,4 @@ for(const bad of ['src=""','src="camera" fit=invalid','fit=cover','src=1']){
 }
 assert(D.describe(matrix.replace(' alt="図 0"',''),assets).warnings.some(t=>t.includes('id0__image')));
 assert(D.describe(matrix.replace('src="camera"','src="none"'),assets).warnings.some(t=>t.includes('id0__image')));
-console.log('Illustrated concepts:',count,'layouts passed. Asset sharing, labels, geometry, relationships, validation and round trips verified.');
+proved('LANG-05');console.log('Illustrated concepts:',count,'layouts passed. Asset sharing, labels, geometry, relationships, validation and round trips verified.');

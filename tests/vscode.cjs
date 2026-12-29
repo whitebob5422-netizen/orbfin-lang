@@ -1,6 +1,7 @@
 // The VS Code extension without VS Code: a small stand-in for its API, and the
 // real panel page in a browser. Edits must reach the note, and only the note.
 'use strict';
+const proved=require('./proof.cjs');
 const assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path'),Module=require('node:module');
 const {execFileSync}=require('node:child_process');
 const {install,noteModules}=require('./mermaid-versions.cjs');
@@ -71,6 +72,8 @@ Module._load=(name,...rest)=>name==='vscode'?vscode:load(name,...rest);
   assert.equal(submenus.slice(1).flatMap(m=>menus[m.id]).length,kinds.length);
   assert.equal(submenus.slice(1).every(m=>menus['orbfin.menu'].some(i=>i.submenu===m.id)),true);
 
+  proved('VSCODE-04');
+
   // The insert menu of VS Code's own Markdown Editor offers the same figures.
   // A second provider for exactly mermaid would turn off that of VS Code.
   const blocks=pack.contributes['markdown.codeBlockEditorProviders'],shapes=samples.filter(s=>s.language==='orbfin');
@@ -87,6 +90,7 @@ Module._load=(name,...rest)=>name==='vscode'?vscode:load(name,...rest);
   assert.equal(typeof extendMarkdownIt,'function');
   const links=lens.provideCodeLenses(note).map(l=>[l.command.command,l.range.start.line]);
   assert.deepEqual(links,[['orbfin.editFigure',2],['orbfin.annotatePicture',7]]);
+  proved('VSCODE-01');
   // The setting wins over the language of VS Code, in both directions.
   const title=()=>lens.provideCodeLenses(note)[0].command.title;
   for(const [setting,language,want] of [['auto','en','Edit with the mouse'],['auto','ja','マウスで編集'],['ja','en','マウスで編集'],['en','ja','Edit with the mouse']]){
@@ -119,6 +123,7 @@ Module._load=(name,...rest)=>name==='vscode'?vscode:load(name,...rest);
     note.edit(0,0,'New\r\n\r\n');note.edit(note.text.indexOf('b[Two]')+6,note.text.indexOf('b[Two]')+6,' --> c[Three]');await shows('Three');
     await page.locator('.orbfin-editor').press('Control+z');await page.waitForTimeout(200);assert.match(note.text,/Three/,'undo reached into an edit of the text');
 
+    proved('VSCODE-02');
     // The picture under the link becomes a figure. A new picture is saved beside the note.
     await commands['orbfin.annotatePicture'](note.uri,note.rows.findIndex(l=>l.startsWith('![Camera')));
     assert.match(note.text,/```orbfin\r\nfigure annotation "Camera"\r\nslide size=\[900,600\]\r\nphoto: image src="pics\/my cam.jpg"[^\r]+\r\n```\r\n\r\n```js/);windows();
@@ -133,6 +138,7 @@ Module._load=(name,...rest)=>name==='vscode'?vscode:load(name,...rest);
     await chooser.setFiles(path.join(dir,'media/icon.png'));await until(()=>/%% orbfin a image="images\/icon.png"/.test(note.text),'the picture did not arrive');windows();
     assert.ok(fs.existsSync(path.join(folder,'images/icon.png')));
 
+    proved('VSCODE-03');
     // Insert from the list, at the cursor.
     answer=i=>i.sample?.id==='pie';editor.selection={active:note.positionAt(note.text.length)};
     await commands['orbfin.insertFigure']();await shows('Scratch');assert.match(note.text,/```\r\n\r\n```mermaid\r\npie showData[^`]+\r\n```\r\n$/);windows();
@@ -168,6 +174,7 @@ Module._load=(name,...rest)=>name==='vscode'?vscode:load(name,...rest);
       await commands['orbfin.insert.mindmap']();await page.locator('.orbfin-stage .mindmap-node, .orbfin-stage .node').first().waitFor();
       assert.match(empty.text,/^# Empty\r?\n\r?\n```mermaid\r?\nmindmap[^`]+```\r?\n\r?\nEnd\r?\n$/);
     }
+    proved('VSCODE-05');
     // The figure of an .orbfin file is the whole file.
     const file=new Document(Uri.file(path.join(folder,'a.orbfin')),'a: box "Alone" at=[100,100]\n','orbfin');
     await commands['orbfin.editFigure'](file.uri,0);await shows('Alone');
@@ -175,11 +182,13 @@ Module._load=(name,...rest)=>name==='vscode'?vscode:load(name,...rest);
     const bare=new Document(Uri.file(path.join(folder,'b.orbfin')),'','orbfin');
     await commands['orbfin.editFigure'](bare.uri,0);await offer.waitFor();assert.equal(await kind('Flowchart').count(),0);
     await kind('Forces').click();for(let i=0;i<100&&!bare.text;i++)await page.waitForTimeout(50);assert.doesNotMatch(bare.text,/```/);assert.ok(bare.text);
+    proved('VSCODE-06');
     // The panel turns to another language with the figure it shows.
     await commands['orbfin.editFigure'](file.uri,0);await shows('Alone');
     settings.language='ja';configured.fire({affectsConfiguration:k=>'orbfin.language'.startsWith(k)});
     await page.goto('http://orbfin.test/panel');await shows('Alone');assert.match(await page.locator('#hint').textContent(),/^引くと移動/);
     assert.equal(view.title,'図: a.orbfin');assert.deepEqual(opened.splice(0),[['markdown.preview.refresh']]);settings.language='auto';
+    proved('VSCODE-07');
     await noteEditor(browser,folder);
     await preview(browser,extendMarkdownIt,folder);
     await blockEditor(browser,markdownCodeBlockEditors.apiV2,folder);
@@ -190,7 +199,7 @@ Module._load=(name,...rest)=>name==='vscode'?vscode:load(name,...rest);
 
 // The Orbfin editor for a whole note, with the text document on the other side.
 async function noteEditor(browser,folder) {
-  const start='# One\r\n\r\ntext\r\n',doc=new Document(Uri.file(path.join(folder,'whole.md')),start),page=await browser.newPage({viewport:{width:900,height:800}}),got=new EventEmitter(),problems=[];
+  const start='# One\r\n\r\ntext\r\n',doc=new Document(Uri.file(path.join(folder,'whole.md')),start),page=await (await browser.newContext({viewport:{width:900,height:800}})).newPage(),got=new EventEmitter(),problems=[];
   page.setDefaultTimeout(5000);page.on('pageerror',e=>problems.push(e.message));
   await page.exposeFunction('toHost',m=>got.fire(m));
   await page.addInitScript(()=>{window.acquireVsCodeApi=()=>({postMessage:m=>window.toHost(m),getState(){},setState(){}})});
@@ -210,10 +219,38 @@ async function noteEditor(browser,folder) {
   doc.edit(0,5,'# Another title\r\n');await page.locator('.note-h1',{hasText:'Another title'}).waitFor();
   await page.keyboard.type('!');await is('# Another title\r\n\r\n\r\ntext more\r\nnext!\r\n');
   await page.keyboard.press('Control+z');await page.keyboard.press('Control+z');await page.waitForTimeout(200);assert.match(doc.text,/^# Another title/,'undo keeps the edit from elsewhere');
+  proved('VSCODE-08');
   // Pictures of the folder, and links that may not start anything else.
   doc.edit(doc.text.length,doc.text.length,'\r\n![cam](pics/my%20cam.jpg) [run](command:evil) [web](https://example.com)\r\n');
   await page.waitForFunction(()=>document.querySelector('.note-picture img')?.naturalWidth>100);
-  await page.locator('.note-link',{hasText:'run'}).click();await page.waitForTimeout(100);assert.deepEqual(opened,[]);
+  await page.locator('.note-link',{hasText:'run'}).click();await page.waitForTimeout(100);assert.deepEqual(opened,[]);proved('VSCODE-13');
+  // Pictures of one's own: pasted, dropped and chosen. Each becomes a file beside the note and a figure to annotate.
+  const png=path.join(dir,'media/icon.png'),bytes=fs.readFileSync(png),pictures=()=>fs.existsSync(path.join(folder,'images'))?fs.readdirSync(path.join(folder,'images')):[];
+  const arrives=async(how,act)=>{
+    const old=doc.text,had=pictures();await page.locator('.cm-line',{hasText:'text'}).click();await page.keyboard.press('End');await act();
+    const added=()=>doc.text.match(/image src="images\/[^"]+"/g)??[];
+    for(let i=0;i<100&&!added().length;i++)await page.waitForTimeout(50);
+    assert.equal(added().length,1,how+': no picture in the note\n'+doc.text);
+    const fresh=pictures().filter(f=>!had.includes(f));assert.equal(fresh.length,1,how+': no new file');
+    assert.ok(fs.readFileSync(path.join(folder,'images',fresh[0])).length>100);assert.ok(doc.text.includes('"images/'+fresh[0]+'"'),how);
+    assert.doesNotMatch(doc.text,/data:image/);assert.doesNotMatch(doc.text,/[^\r]\n/,how+': line ends');
+    await page.locator('.orbfin-stage image').first().waitFor({state:'attached'});
+    doc.edit(0,doc.text.length,old);await page.locator('.orbfin-stage').waitFor({state:'detached'});
+  };
+  // The clipboard takes pictures only from a secure page.
+  const source=await page.context().newPage();await source.route('http://localhost/',r=>r.fulfill({contentType:'text/html',body:'<!doctype html>'}));await source.goto('http://localhost/');
+  await page.context().grantPermissions(['clipboard-read','clipboard-write'],{origin:'http://localhost'});await source.bringToFront();
+  await source.evaluate(async b64=>navigator.clipboard.write([new ClipboardItem({'image/png':(await fetch('data:image/png;base64,'+b64)).blob()})]),bytes.toString('base64'));
+  await source.close();await page.bringToFront();
+  await arrives('paste',()=>page.keyboard.press('Control+v'));proved('NOTE-11');
+  await arrives('drop',async()=>{
+    const spot=await page.locator('.note-h1').first().boundingBox();
+    await page.locator('.cm-content').evaluate((e,[b64,x,y])=>{const d=new DataTransfer();d.items.add(new File([Uint8Array.from(atob(b64),c=>c.charCodeAt(0))],'dropped.png',{type:'image/png'}));e.dispatchEvent(new DragEvent('drop',{dataTransfer:d,clientX:x,clientY:y,bubbles:true,cancelable:true}))},[bytes.toString('base64'),spot.x+5,spot.y+5]);
+  });proved('NOTE-12');
+  await arrives('choose',async()=>{
+    await page.locator('.cm-line',{hasText:'text'}).click({button:'right'});await page.locator('.orbfin-menu button',{hasText:'Insert figure'}).click();
+    const [chooser]=await Promise.all([page.waitForEvent('filechooser'),page.locator('.orbfin-menu button',{hasText:/picture/i}).last().click()]);await chooser.setFiles(png);
+  });proved('NOTE-13','VSCODE-14');
   // The commands of the extension reach the note.
   await commands['orbfin.insertFigure']();await page.locator('.orbfin-menu').waitFor();await page.keyboard.press('Escape');
   // Another language: the page starts again with every key typed so far, at the same place.
@@ -247,6 +284,7 @@ async function preview(browser,extend,folder) {
   assert.equal(await page.locator('.orbfin-mermaid image').count(),1);assert.equal(await page.locator('.orbfin-problems').count(),0);assert.equal(await page.evaluate(()=>window.mermaid),'theirs');
   // The preview is replaced on every edit. The drawing must be there before the next paint.
   assert.equal(await page.evaluate(html=>{document.querySelector('main').innerHTML=html;return Promise.resolve().then(()=>!!document.querySelector('.orbfin-mermaid svg'))},html(source)),true);
+  proved('VSCODE-10');
   // Code: the name of its language, and a button that copies the code alone.
   const block={type:'fence',info:'py',content:'a < 1\n',attrs:[],attrSet(k,v){this.attrs.push([k,v])}};md.renderer.rules.fence([block],0,{},env);
   assert.deepEqual(block.attrs,[['data-orbfin-code','Python'],['data-orbfin-words','["Copy","Copied","Copy code"]']]);
@@ -255,7 +293,7 @@ async function preview(browser,extend,folder) {
     const pre=document.createElement('pre'),code=document.createElement('code');for(const [k,v] of attrs)code.setAttribute(k,v);code.textContent='a < 1\n';pre.append(code);document.querySelector('main').append(pre);
   },block.attrs);
   const head=page.locator('.orbfin-code-head');await head.waitFor();assert.match(await head.innerText(),/^Python\s*Copy$/);
-  await head.locator('button').click();assert.equal(await page.evaluate(()=>board),'a < 1\n');assert.equal(await head.locator('button').innerText(),'Copied');
+  await head.locator('button').click();assert.equal(await page.evaluate(()=>board),'a < 1\n');assert.equal(await head.locator('button').innerText(),'Copied');proved('VSCODE-11');
   assert.deepEqual(problems,[]);await page.close();
 }
 // VS Code's own Markdown Editor: the page of one block in a frame, with the
@@ -307,6 +345,6 @@ async function blockEditor(browser,api,folder) {
   // The note is open in that editor, which has no cursor for extensions: choose from a list.
   doc.edit(doc.text.length,doc.text.length,'\n```orbfin\nb: box "Two" at=[100,100]\n```\n');
   vscode.window.tabGroups.activeTabGroup={activeTab:{input:{viewType:'vscode.markdown.editor',uri:doc.uri}}};
-  answer=i=>i.description==='Orbfin';await commands['orbfin.editFigure']();assert.equal(view.title,'Figure: blocks.md');
+  answer=i=>i.description==='Orbfin';await commands['orbfin.editFigure']();assert.equal(view.title,'Figure: blocks.md');proved('VSCODE-12');
   vscode.window.tabGroups.activeTabGroup={};
 }

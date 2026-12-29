@@ -1,4 +1,5 @@
 'use strict';
+const proved=require('./proof.cjs');
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const read=k=>fs.readFileSync(path.resolve(__dirname,'..',k),'utf8');
 const D=require('../dist/orbfin.cjs'),assets=require('../examples/assets.json');
@@ -81,4 +82,4 @@ for(const src of [z.replace('"Line"',''),z.replace('"Line"','"Line" layout=blob'
 const html=read('dist/Orbfin-Atlas.html');
 assert(html.includes('globalThis.Orbfin6=')&&html.includes('globalThis.Orbfin=')&&html.includes('const EXAMPLES='));
 assert(!html.includes('/*@RUNTIME@*/')&&!html.includes('/*@DATA@*/'));
-console.log('Atlas passed: 40 x 2 inputs, format/JSON/expanded SVG equivalence, containment, crossing order, obstacle detours, bundle sharing and fallback, structural annotations, invalid inputs.');
+proved('LANG-04');console.log('Atlas passed: 40 x 2 inputs, format/JSON/expanded SVG equivalence, containment, crossing order, obstacle detours, bundle sharing and fallback, structural annotations, invalid inputs.');

@@ -4,6 +4,7 @@
 //   node tests/powerpoint.cjs shapes [folder]   only the figures, as .pptx files in a folder
 //   node tests/powerpoint.cjs pane       only the pane
 'use strict';
+const proved=require('./proof.cjs');
 const assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),http=require('node:http'),path=require('node:path'),{execFileSync}=require('node:child_process');
 const {install,known}=require('./mermaid-versions.cjs'),{chromium}=require('playwright');
 const root=path.resolve(__dirname,'..'),addin=path.join(root,'integrations/powerpoint'),[,,part,folder]=process.argv,out=folder&&path.resolve(folder);
@@ -32,7 +33,8 @@ const serve=()=>new Promise(done=>{
   };
   const press=(page,name)=>page.getByRole('button',{name,exact:true}).click(),idle=page=>page.waitForFunction(()=>![...document.querySelectorAll('#notice span')].some(e=>e.textContent==='処理しています…'));
   const notice=page=>page.locator('#notice').innerText();
-  const check=(name,run)=>part&&(part==='shapes')!==/^every kind/.test(name)?null:run().then(()=>console.log('ok  '+name));
+  const shown={'every kind of figure becomes shapes':'POWERPOINT-01','selecting a figure opens it, and an update keeps its place':'POWERPOINT-02','the slide stays when PowerPoint loses something':'POWERPOINT-03','the colors of the slide are linked to its theme':'POWERPOINT-05','the large window hands the figure over in both directions':'POWERPOINT-06','a picture on the slide becomes an annotated figure and keeps its pixels':'POWERPOINT-04','older versions fall back to a new slide or a picture':'POWERPOINT-07'};
+  const check=(name,run)=>part&&(part==='shapes')!==/^every kind/.test(name)?null:run().then(()=>{if(shown[name])proved(shown[name]);console.log('ok  '+name)});
   try{
     let page=await open(null),base;
     await check('every kind of figure becomes shapes',async()=>{

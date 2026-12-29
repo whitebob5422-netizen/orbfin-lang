@@ -1,4 +1,5 @@
 'use strict';
+const proved=require('./proof.cjs');
 const D=require('../dist/orbfin.cjs'), A=require('../examples/assets.json');
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const examples=['patterns','photos','extras'].flatMap(file=>require('../examples/'+file+'.json'));
@@ -66,4 +67,4 @@ for(const broken of [
   'a: annotate {\n  photo: image\n  b: detail "A" region=upstairs\n}',
   'a: funnel {\n  b: stage "A"\n  d: text "B"\n}'
 ])assert.throws(()=>D.render(broken));
-console.log('Auto layout passed:',tests,'cases, round trips, bounds, grouping and edits.');
+proved('LANG-01');console.log('Auto layout passed:',tests,'cases, round trips, bounds, grouping and edits.');

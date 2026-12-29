@@ -1,4 +1,5 @@
 'use strict';
+const proved=require('./proof.cjs');
 const assert = require('node:assert/strict');
 const {execFileSync} = require('node:child_process');
 const fs = require('node:fs');
@@ -58,4 +59,4 @@ try {
 } finally {
   fs.rmSync(temp, {recursive: true, force: true});
 }
-console.log('Orbfin package, offline guide, browser bundle and legacy CLI imports passed.');
+proved('LANG-12');console.log('Orbfin package, offline guide, browser bundle and legacy CLI imports passed.');

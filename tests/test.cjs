@@ -1,4 +1,5 @@
 'use strict';
+const proved=require('./proof.cjs');
 const assert=require('node:assert/strict');
 const fs=require('node:fs'), path=require('node:path');
 const D=require('../dist/orbfin.cjs'), A=require('../examples/assets.json');
@@ -25,7 +26,7 @@ for(const s of all){
     for(const q of scene.shapes)assert.ok(!q.missing,'Missing image '+q.asset);
   }catch(e){console.error(s.slice(0,120));throw e}
 }
-console.log('Round trips and SVG equivalence:',all.length,'pages including',docSamples.length,'documentation examples.');
+proved('LANG-02');console.log('Round trips and SVG equivalence:',all.length,'pages including',docSamples.length,'documentation examples.');
 {
   // A line has a length and an angle. extent measures what is drawn, not its box.
   const line='slide size=[300,200]\nl: line at=[100,50] size=200 rotate=90 stroke=4';
@@ -36,6 +37,7 @@ console.log('Round trips and SVG equivalence:',all.length,'pages including',docS
   assert.deepEqual(D.extent('slide size=[300,200]\np: image src="camera" at=[10,20] size=[100,60]',A),{flush:[-40,-10,60,50],ink:null});
   assert.match(D.render('r: row {\n  a: line\n  b: box "B"\n}'),/<line x1="-80" x2="80"\/>/);
   assert.throws(()=>D.render('l: line size=[10,20]'));
+  proved('LANG-11');
 }
 const row='r: row at=[200,80] size=[360,90] {\n  a: box "A"\n  b: box "B"\n}';
 const compare=row.replace('row','compare');

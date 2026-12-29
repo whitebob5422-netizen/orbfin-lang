@@ -1,4 +1,5 @@
 'use strict';
+const proved=require('./proof.cjs');
 const assert=require('node:assert/strict');
 const D=require('../dist/orbfin.cjs');
 const preamble=`// Header declarations
@@ -83,4 +84,4 @@ for(const broken of [
 ])assert.throws(()=>D.pages(broken),e=>e instanceof SyntaxError&&e.line>0);
 assert.throws(()=>D.readDeck(source,{page:3,pages:2}),/page/);
 assert.throws(()=>D.pages(123),TypeError);
-console.log('Slide masters passed: composition, line mapping, nested blocks, explicit use, numbering, quoting and validation.');
+proved('LANG-10');console.log('Slide masters passed: composition, line mapping, nested blocks, explicit use, numbering, quoting and validation.');
