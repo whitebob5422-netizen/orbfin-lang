@@ -1,0 +1,9 @@
+html,body,main{height:100%}
+body{margin:0;padding:0;background:var(--vscode-editor-background)}
+.orbfin-ui,.orbfin-ui[data-dark]{--orbfin-dark-paper:var(--vscode-editorWidget-background,#1b2028)}
+.orbfin-note{
+  --note-font:var(--vscode-markdown-font-family,var(--vscode-font-family,system-ui)),"Hiragino Sans","Yu Gothic UI","Noto Sans JP",sans-serif;--note-mono:var(--vscode-editor-font-family,monospace);
+  --note-paper:var(--vscode-editor-background);--note-text:var(--vscode-editor-foreground);--note-muted:var(--vscode-descriptionForeground);--note-line:var(--vscode-widget-border,var(--vscode-panel-border,#8886));--note-code:var(--vscode-textCodeBlock-background);
+  --note-link:var(--vscode-textLink-foreground);--note-accent:var(--vscode-button-background);--note-on-accent:var(--vscode-button-foreground);--note-selection:var(--vscode-editor-selectionBackground);
+  --note-panel:var(--vscode-editorWidget-background);--note-soft:var(--vscode-list-hoverBackground);--note-found:var(--vscode-editor-findMatchHighlightBackground)
+}

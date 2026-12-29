@@ -1,0 +1,68 @@
+/* The note editor. A host sets the variables below, or the color-scheme of the
+   page. orbfin-editor.css is needed too. */
+.orbfin-note{
+  --note-font:system-ui,"Hiragino Sans","Yu Gothic UI","Noto Sans JP",sans-serif;--note-mono:ui-monospace,Menlo,Consolas,monospace;
+  --note-paper:light-dark(#fff,#1b1d24);--note-text:light-dark(#1a1e2b,#dfe3ee);--note-muted:light-dark(#5d6478,#9aa2b8);--note-line:light-dark(#d3d8e3,#3a4050);--note-code:light-dark(#f3f4f7,#252833);
+  --note-link:light-dark(#1240e0,#8ea6ff);--note-accent:#2152d9;--note-on-accent:#fff;--note-selection:light-dark(#1240e033,#7d9bff44);--note-panel:var(--note-paper);--note-soft:light-dark(#e6ebfb,#2d3550);--note-found:light-dark(#ffe58a,#5a4a10);
+  height:100%;color:var(--note-text);font:15px/1.75 var(--note-font)
+}
+.cm-editor.orbfin-note{outline:0}
+.orbfin-note .cm-scroller{overflow:auto;font-family:inherit;line-height:inherit}
+.orbfin-note .cm-content{width:100%;max-width:860px;min-height:100%;margin:0 auto;padding:28px 40px 40vh;box-sizing:border-box;caret-color:var(--note-text)}
+.orbfin-note .cm-line{padding:0 2px}
+.orbfin-note .cm-cursor{border-left:2px solid var(--note-text)}
+.orbfin-note .cm-selectionBackground,.orbfin-note.cm-focused>.cm-scroller>.cm-selectionLayer .cm-selectionBackground{background:var(--note-selection)}
+.orbfin-note .cm-placeholder{color:var(--note-muted)}
+
+.cm-line.note-h{font-weight:600;line-height:1.35;padding-top:.7em;padding-bottom:.15em}
+.note-h1{font-size:1.85em}.note-h2{font-size:1.5em}.note-h3{font-size:1.25em}.note-h4{font-size:1.1em}.note-h6{color:var(--note-muted)}
+.note-em{font-style:italic}.note-strong{font-weight:700}.note-strike,s{text-decoration:line-through}
+.note-code,.note-table code{padding:1px 4px;border-radius:4px;background:var(--note-code);font-family:var(--note-mono);font-size:.9em;color:inherit}
+.note-mark{color:var(--note-muted);font-weight:400;opacity:.8}
+.note-html,.cm-line.note-front{color:var(--note-muted);font-family:var(--note-mono);font-size:.9em}
+.note-link,.note-link-raw{color:var(--note-link)}
+.note-link{cursor:pointer}.note-link:hover{text-decoration:underline}
+.cm-line.note-quote{padding-left:16px;border-left:3px solid var(--note-line);color:var(--note-muted)}
+.note-rule{display:inline-block;width:100%;height:0;border-top:1px solid var(--note-line);vertical-align:middle}
+/* The mark hangs to the left of the text. */
+.cm-line.note-item{padding-left:calc((var(--depth) + 1)*1.7em);text-indent:-1.7em}
+.cm-line.note-item.note-more{text-indent:0}
+.note-dot,.note-number,.note-check{display:inline-block;width:1.7em;text-indent:0;box-sizing:border-box}
+.note-dot{padding-left:.45em;color:var(--note-muted)}
+.note-number{width:auto;min-width:1.7em}
+.note-check{width:1.1em;height:1.1em;margin:0 .6em 0 0;vertical-align:-.15em;accent-color:var(--note-accent);cursor:pointer}
+.note-done{color:var(--note-muted);text-decoration:line-through}
+
+.cm-line.note-block{padding:0 14px;background:var(--note-code);font-family:var(--note-mono);font-size:.93em;line-height:1.6}
+.cm-line.note-first{padding-top:8px;border-radius:6px 6px 0 0}.cm-line.note-last{padding-bottom:8px;border-radius:0 0 6px 6px}.cm-line.note-first.note-last{border-radius:6px}
+.tok-keyword{color:#8a3fc0}.tok-string{color:#a5432d}.tok-number{color:#0a7a55}.tok-comment{color:#5c7a4a}.tok-function{color:#7a5b10}.tok-type{color:#1d6f8c}.tok-property{color:#20579c}
+.dark,[data-theme=dark],.theme-dark,.vscode-dark,.vscode-high-contrast:not(.vscode-high-contrast-light){& .tok-keyword{color:#c792ea}& .tok-string{color:#e0a184}& .tok-number{color:#a5d6a7}& .tok-comment{color:#8ba67a}& .tok-function{color:#e2d08c}& .tok-type{color:#6fc3d8}& .tok-property{color:#93c4f5}}
+
+.note-picture{display:inline-block;position:relative;max-width:100%;text-indent:0;vertical-align:bottom}
+.note-picture img{display:block;max-width:100%;max-height:70vh}
+.note-picture.note-missing{padding:6px 12px;border:1px dashed var(--note-line);border-radius:6px;color:var(--note-muted)}
+.note-annotate{position:absolute;right:8px;top:8px;padding:4px 12px;border:0;border-radius:4px;background:var(--note-accent);color:var(--note-on-accent);font:13px/1.6 var(--note-font);cursor:pointer;opacity:0}
+.note-picture:hover .note-annotate,.note-annotate:focus-visible{opacity:1}
+
+/* Padding, not margin: CodeMirror measures the box. */
+.note-table{position:relative;width:fit-content;max-width:100%;padding:8px 26px 26px 2px;box-sizing:border-box;line-height:1.6}
+.note-table table{display:block;overflow-x:auto;border-collapse:collapse}
+.note-table :is(th,td){min-width:72px;height:1.6em;padding:5px 12px;border:1px solid var(--note-line);text-align:left;vertical-align:top;outline-offset:-2px}
+.note-table th{font-weight:600;background:var(--note-code)}
+.note-table :is(th,td):focus{outline:2px solid var(--note-accent)}
+.note-table button{position:absolute;padding:0;border:0;border-radius:4px;background:var(--note-soft);color:var(--note-text);font:14px/1 var(--note-font);cursor:pointer;opacity:0}
+.note-table:hover button,.note-table:focus-within button,.note-table button:focus-visible{opacity:1}
+.note-add-row{left:2px;right:26px;bottom:6px;height:16px}.note-add-column{top:8px;bottom:26px;right:6px;width:16px}
+
+.orbfin-note .cm-tooltip{background:var(--note-panel);color:var(--note-text);border:1px solid var(--note-line);border-radius:6px;overflow:hidden;box-shadow:0 6px 20px #0004}
+.orbfin-note .cm-tooltip.cm-tooltip-autocomplete>ul{max-height:320px;min-width:280px;font-family:inherit}
+.orbfin-note .cm-tooltip-autocomplete ul li{display:flex;gap:16px;padding:4px 12px}
+.orbfin-note .cm-tooltip-autocomplete ul li[aria-selected]{background:var(--note-soft);color:var(--note-text)}
+.cm-completionDetail{margin-left:auto!important;font-style:normal!important;opacity:.75}
+.cm-completionMatchedText{text-decoration:none!important;font-weight:700}
+.orbfin-note .cm-panels{background:var(--note-panel);color:var(--note-text);border-color:var(--note-line)}
+.orbfin-note .cm-panel.cm-search{padding:8px 32px 8px 12px;font-size:13px}
+.orbfin-note .cm-textfield{background:var(--note-paper);color:var(--note-text);border:1px solid var(--note-line);border-radius:3px;font-size:13px}
+.orbfin-note .cm-button{background:var(--note-soft);color:var(--note-text);border:0;border-radius:3px;font-size:13px}
+.orbfin-note .cm-searchMatch{background:var(--note-found)}.orbfin-note .cm-searchMatch-selected{background:var(--note-found)}
+.orbfin-note .cm-selectionMatch{background:var(--note-found)}

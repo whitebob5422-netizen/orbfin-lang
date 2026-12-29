@@ -8,6 +8,7 @@ Orbfin は、Markdown のコードブロックに図を描く部品として使�
 | markdown-it を使うアプリ、サーバー側の変換 | `orbfin/embed` の `markdownIt` |
 | Electron のメインプロセス、エディターの拡張 | `orbfin/node` の `loadAssets`(画像の読み込み) |
 | 図をその場で編集するアプリ | `orbfin/editor`([下の説明](#図をその場で編集する)) |
+| 文章、表、図をまとめて書くエディタが要るアプリ | `orbfin/note`([下の説明](#ノート全体を書くエディタ)) |
 | VS Code | [拡張機能](../integrations/vscode) |
 | PowerPoint | [アドイン](../integrations/powerpoint) |
 | Obsidian | [プラグイン](../integrations/obsidian) |
@@ -96,6 +97,43 @@ new view.EditorView({ parent, doc: ノート, extensions: [commands.history(), f
 `resolve`、`saveImage`、`pickImage`、`onAsset`、`onDraw` の最後の引数には、図のある `view` が入ります。1つの拡張を複数のノートで使うときに、どのノートの画像かを見分けられます。
 
 `figuresIn(view)` は、ノートの中の図と編集画面の一覧を返します。`EditorState.readOnly` か `EditorView.editable` で編集を止めると、図の編集も止まります。
+
+### ノート全体を書くエディタ
+
+`orbfin/note` は、Markdown のノート全体を、仕上がりの見た目のまま書くエディタです。`**` や `#` などの記号は、カーソルのある所だけに出ます。表はセルを直接書き換えられます。表示だけのときは `orbfin/embed` を使います。2つは別の部品なので、片方だけでも、並べても使えます。
+
+CodeMirror 6 のパッケージを部品として使います。アプリに次を入れ、esbuild や Vite などでまとめてください。
+
+```sh
+npm install @codemirror/{autocomplete,commands,lang-javascript,lang-json,lang-markdown,lang-python,lang-yaml,language,legacy-modes,search,state,view} @lezer/highlight
+```
+
+```js
+import { createNoteEditor } from 'orbfin/note'
+import 'orbfin/editor.css'
+import 'orbfin/note.css'
+
+const note = createNoteEditor(要素, {
+  markdown, mermaid,
+  onChange: text => 保存する(text),
+  imageURL: name => 画像のURL(name),
+  resolve: name => 画像を読む(name),
+  saveImage: async (file, asset) => ({ name: await 画像を保存する(file), asset }),
+  onOpenLink: href => 開く(href)
+})
+```
+
+| 指定、機能 | 内容 |
+|---|---|
+| `imageURL(name)` | `![](名前)` の画像を表示する URL を返す |
+| `resolve(name)`、`saveImage(file, asset)` | 図と注釈で使う画像。`orbfin/editor` と同じ |
+| `onOpenLink(href)` | リンクが押されたとき。開いてよい宛先かどうかはアプリが確かめる |
+| `menuItems(view)`、`extensions` | 右クリックの項目と、CodeMirror の拡張を足す |
+| `note.markdown`、`note.setMarkdown(text)` | 今の文章を読む、入れ替える |
+| `note.openInsertMenu()` | カーソルの位置に、図の一覧を出す |
+| `note.view` | CodeMirror の `EditorView` |
+
+色と文字は、`note/note.css` の先頭にある `--note-` で始まる変数で変えます。HTML と数式は文字のまま表示します。引用と箇条書きの中の表も、記号のまま書きます。[VS Code の拡張機能](../integrations/vscode)のエディタは、この部品で作っています。
 
 ### 表示済みの HTML に組み込む
 
@@ -187,14 +225,14 @@ md.use(markdownIt, { assets: (source, env) => 画像の辞書 })
 
 ## VS Code
 
-[拡張機能](../integrations/vscode)を入れると、組み込みの作業をせずに使えます。Markdown の図をマウスで編集し、画像に注釈を付け、図を挿入できます。編集画面は `orbfin/editor`、プレビューの表示は `orbfin/embed` です。VS Code 1.121 以降で動きます。
+[拡張機能](../integrations/vscode)を入れると、組み込みの作業をせずに使えます。Markdown の図をマウスで編集し、画像に注釈を付け、図を挿入できます。ノートのエディタは `orbfin/note`、図の編集画面は `orbfin/editor`、プレビューの表示は `orbfin/embed` です。VS Code 1.121 以降で動きます。
 
 ```sh
 npm run build
 cd integrations/vscode
 npm install
 npm run package
-code --install-extension orbfin-0.10.1.vsix
+code --install-extension orbfin-0.11.0.vsix
 ```
 
 配布サイト(Visual Studio Marketplace)に出すときは、`integrations/vscode/package.json` の `version` を本体にそろえて `CHANGELOG.md` に変更点を書き、main に入れてから GitHub Actions の `vscode` を手動で実行します。最初に一度だけ、配布サイトの発行者 `orbfin` のページにある Trusted Publishing に、このリポジトリと `vscode.yml` を登録します。
@@ -215,7 +253,7 @@ npm run build
 ## 新しい版を npm に出す
 
 1. `package.json` の `version` を上げ、`node build.cjs` を実行して main に入れます。
-2. GitHub で `v0.10.1` のように版と同じ名前のリリースを作ります。`release.yml` がテストを実行し、npm の承認待ちに置きます。
+2. GitHub で `v0.11.0` のように版と同じ名前のリリースを作ります。`release.yml` がテストを実行し、npm の承認待ちに置きます。
 3. npm のサイトで承認すると公開されます。
 
 ライセンスは [MIT](../LICENSE) です。

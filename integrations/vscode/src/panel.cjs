@@ -4,7 +4,7 @@
 const path=require('node:path');
 const vscode=require('vscode');
 const {figureChange}=require('../lib/dist/orbfin-editor.cjs');
-const {isNote,figures,folderOf,readPicture,savePicture,replace,insertAt}=require('./note.cjs');
+const {isNote,figures,readPicture,keepPicture,replace,insertAt}=require('./note.cjs');
 const {t}=vscode.l10n;
 
 class FigurePanel {
@@ -80,7 +80,7 @@ class FigurePanel {
     if(!this.at)return;
     const {uri}=this.at;
     if(m.type==='picture')return this.post({type:'reply',id:m.id,value:readPicture(uri,m.name)});
-    if(m.type==='save')return this.post({type:'reply',id:m.id,value:await this.keep(uri,m)});
+    if(m.type==='save')return this.post({type:'reply',id:m.id,value:await keepPicture(uri,m)});
     const document=await vscode.workspace.openTextDocument(uri),f=this.figure(document);
     if(!f)return this.gone();
     if(m.type==='reveal'){
@@ -105,17 +105,5 @@ class FigurePanel {
     }
   }
   refused(){void vscode.window.showWarningMessage(t('The note could not be changed.'))}
-  async keep(uri,m) {
-    if(!folderOf(uri)){
-      const save=t('Save'),document=await vscode.workspace.openTextDocument(uri);
-      // Not awaited: the panel goes on without the picture.
-      vscode.window.showInformationMessage(t('Save the note first. Pictures are kept beside it.'),save).then(a=>a===save&&document.save());
-      return null;
-    }
-    const type=m.url.match(/^data:image\/(png|jpeg|webp);base64,/)?.[1];
-    if(!type)return null;
-    const stem=path.parse(m.name||'').name||'picture';
-    return savePicture(uri,stem+'.'+(type==='jpeg'?'jpg':type),Buffer.from(m.url.slice(m.url.indexOf(',')+1),'base64'));
-  }
 }
 module.exports={FigurePanel};

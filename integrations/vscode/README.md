@@ -2,19 +2,25 @@
 
 Edit Mermaid diagrams with the mouse, annotate screenshots and draw sketches inside your Markdown files. Everything you do is saved as text in the same file, so it stays searchable and easy to review in Git.
 
-![A Markdown note on the left and its flowchart in the editor on the right](https://raw.githubusercontent.com/whitebob5422-netizen/orbfin-lang/main/integrations/vscode/media/edit.jpg)
+![Text, a table and a flowchart written in one editor](https://raw.githubusercontent.com/whitebob5422-netizen/orbfin-lang/main/integrations/vscode/media/note.jpg)
 
 [日本語の説明](https://github.com/whitebob5422-netizen/orbfin-lang/blob/main/integrations/vscode/README.ja.md)
 
 ## Try it in a minute
 
 1. Install the extension.
-2. Press `F1` and run **Orbfin: Open the Sample**.
-3. Drag a part of the diagram on the right. The text on the left follows.
+2. Press `F1` and run **Orbfin: New Note**, or right-click a folder in the Explorer.
+3. Write. Right-click or type `/` to insert a figure or a table.
+
+Open a Markdown file you already have with the book button at the top right, or with `Ctrl+Alt+O` (`Cmd+Alt+O` on a Mac). **Orbfin: Open the Sample** shows a finished example.
 
 ## What you can do
 
-**Edit Mermaid diagrams.** Press **Edit with the mouse** above a `mermaid` block. Press + to add a connected part, pull it to another part to connect them, double-click to change words. Parts can be moved in 11 kinds of diagram, including flowcharts, class, state, ER, C4 and architecture diagrams. In the others, such as Gantt charts, position carries meaning, so annotations and pictures move instead.
+**Write whole notes.** The Orbfin editor shows text, tables and figures with their finished look while you write. Move the parts of a figure right there. Type into the cells of a table, and right-click for more rows and columns. A button at the top right goes back to the text. Run **Orbfin: Always Open Markdown Files in the Orbfin Editor** to start there every time.
+
+**Edit Mermaid diagrams.** In the text, press **Edit with the mouse** above a `mermaid` block. Press + to add a connected part, pull it to another part to connect them, double-click to change words. Parts can be moved in 11 kinds of diagram, including flowcharts, class, state, ER, C4 and architecture diagrams. In the others, such as Gantt charts, position carries meaning, so annotations and pictures move instead.
+
+![A Markdown note on the left and its flowchart in the editor on the right](https://raw.githubusercontent.com/whitebob5422-netizen/orbfin-lang/main/integrations/vscode/media/edit.jpg)
 
 **Annotate pictures.** Press **Annotate this picture** above a picture in your note. Right-click the picture to add notes with leaders, numbers, frames and enlarged details. The picture file itself is never changed.
 
@@ -24,7 +30,7 @@ Edit Mermaid diagrams with the mouse, annotate screenshots and draw sketches ins
 
 ![An empty block and the kinds of figures to choose from](https://raw.githubusercontent.com/whitebob5422-netizen/orbfin-lang/main/integrations/vscode/media/insert.jpg)
 
-**Preview.** The built-in Markdown preview shows the figures and annotations. Right-click a figure there to edit it.
+**Preview.** The built-in Markdown preview shows the figures and annotations. They stay when another Mermaid extension is installed. Right-click a figure there to edit it.
 
 ## How it is stored
 
@@ -51,7 +57,8 @@ note1: note "Tighten this first" labels photo at=[74.5%,48%]
 
 - Needs VS Code 1.121 or later on a computer. It does not run in the browser version, vscode.dev.
 - Pictures can be PNG, JPEG or WebP. Pictures from outside the workspace are copied to an `images` folder beside the note.
-- Nothing is sent over the network.
+- The extension itself uses no network. Pictures with an `https://` address in a note are loaded from there.
+- The Orbfin editor shows HTML and formulas as text.
 - Turn off the links above figures with the setting `orbfin.codeLens`.
 
 Orbfin is open source under the MIT license. The same editor is available for other applications as the npm package [orbfin](https://www.npmjs.com/package/orbfin). Report problems on [GitHub](https://github.com/whitebob5422-netizen/orbfin-lang/issues).

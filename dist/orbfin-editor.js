@@ -7935,6 +7935,12 @@ function openInsertMenu(options) {
   const doc=options.document??document;
   menu.open(doc,[...insertItems(options),...(options.items??[])],options.x,options.y,{back:options.onClose,dark:options.theme==='dark'||options.theme!=='light'&&isDark(doc.elementFromPoint(options.x,options.y)??doc.body)});
 }
+/** The same menu for the host's own things, such as a table. */
+function openMenu(items,options) {
+  setLanguage(options.locale);
+  const doc=options.document??document;
+  menu.open(doc,items,options.x,options.y,{back:options.onClose,dark:options.theme==='dark'||options.theme!=='light'&&isDark(doc.elementFromPoint(options.x,options.y)??doc.body)});
+}
 
 // ---- Figures in a Markdown text ----
 /** Every mermaid and orbfin code block with its offsets in the text. */
@@ -7973,7 +7979,7 @@ function insertChange(markdown,offset,{language,source}) {
   // An empty block is a place for the figure, not a neighbor.
   if(inside&&blankFigure(inside))return {...figureChange(markdown,inside,source,language),start:inside.start};
   let from=inside?inside.end:offset,to=from;
-  const start=markdown.lastIndexOf('\n',from-1)+1,stop=markdown.indexOf('\n',from)<0?markdown.length:markdown.indexOf('\n',from);
+  const start=from?markdown.lastIndexOf('\n',from-1)+1:0,stop=markdown.indexOf('\n',from)<0?markdown.length:markdown.indexOf('\n',from);
   const blank=!inside&&!markdown.slice(start,stop).trim();
   if(blank){from=start;to=stop}else from=to=stop;
   const before=markdown.slice(0,from),after=markdown.slice(to);
@@ -8158,6 +8164,6 @@ function insertInto(view,f,at=view.state.selection.main.head) {
   const {start,...change}=insertChange(view.state.doc.toString(),at,f);
   view.dispatch({changes:change,userEvent:'input.figure'});return start;
 }
-return Object.freeze({version:Orbfin.version,Orbfin,OrbfinMermaid,createEditor,editNote,codeMirror,insertItems,openInsertMenu,insertInto,figuresIn,figureFromImage,pictureFigure,imageAsset,findFigures,figureChange,insertChange,samples:Object.freeze(samples),setLanguage});
+return Object.freeze({version:Orbfin.version,Orbfin,OrbfinMermaid,createEditor,editNote,codeMirror,insertItems,openInsertMenu,openMenu,insertInto,figuresIn,figureFromImage,pictureFigure,imageAsset,findFigures,figureChange,insertChange,samples:Object.freeze(samples),setLanguage});
 
 })();

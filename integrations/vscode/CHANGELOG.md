@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.11.0
+
+- The Orbfin editor: write text, tables and figures in one place, with their finished look. Open it with the button at the top right of any Markdown file, from the Explorer, or with Ctrl+Alt+O.
+- Start from nothing: **New Note** creates a file and opens it, ready to write or to insert a figure.
+- The Markdown preview shows annotations and moved parts also when another Mermaid extension is installed.
+
 ## 0.10.1
 
 - An empty `mermaid` or `orbfin` block no longer ends in an error. The panel offers every kind of figure, by button or right-click, and the chosen one is ready to edit.

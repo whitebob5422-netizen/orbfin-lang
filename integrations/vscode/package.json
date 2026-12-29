@@ -3,7 +3,7 @@
   "displayName": "%displayName%",
   "description": "%description%",
   "license": "MIT",
-  "version": "0.10.1",
+  "version": "0.11.0",
   "publisher": "orbfin",
   "icon": "media/icon.png",
   "galleryBanner": {"color": "#f4f7ff", "theme": "light"},
@@ -32,6 +32,11 @@
     "markdown.previewScripts": ["./lib/preview.js"],
     "commands": [
       {"command": "orbfin.openSample", "title": "%command.openSample%", "category": "Orbfin"},
+      {"command": "orbfin.newNote", "title": "%command.newNote%", "shortTitle": "%command.newNote.short%", "category": "Orbfin"},
+      {"command": "orbfin.useForMarkdown", "title": "%command.useForMarkdown%", "category": "Orbfin"},
+      {"command": "orbfin.openNote", "title": "%command.openNote%", "category": "Orbfin", "icon": "$(book)"},
+      {"command": "orbfin.openText", "title": "%command.openText%", "category": "Orbfin", "icon": "$(code)"},
+      {"command": "orbfin.previewNote", "title": "%command.previewNote%", "category": "Orbfin", "icon": "$(open-preview)"},
       {"command": "orbfin.editFigure", "title": "%command.editFigure%", "category": "Orbfin", "icon": "$(edit)"},
       {"command": "orbfin.insertFigure", "title": "%command.insertFigure%", "category": "Orbfin"},
       {"command": "orbfin.annotatePicture", "title": "%command.annotatePicture%", "category": "Orbfin"},
@@ -83,9 +88,25 @@
       {"id": "orbfin.menu.data", "label": "%menu.data%"},
       {"id": "orbfin.menu.shapes", "label": "%menu.shapes%"}
     ],
+    "keybindings": [
+      {"command": "orbfin.openNote", "key": "ctrl+alt+o", "mac": "cmd+alt+o", "when": "editorLangId == markdown && resourceScheme == file && activeCustomEditorId != orbfin.note"},
+      {"command": "orbfin.openText", "key": "ctrl+alt+o", "mac": "cmd+alt+o", "when": "activeCustomEditorId == orbfin.note"}
+    ],
+    "customEditors": [{"viewType": "orbfin.note", "displayName": "%editor%", "selector": [{"filenamePattern": "*.md"}, {"filenamePattern": "*.markdown"}], "priority": "option"}],
     "menus": {
+      "editor/title": [
+        {"command": "orbfin.openNote", "when": "editorLangId == markdown && resourceScheme == file && activeCustomEditorId != orbfin.note && !isInDiffEditor", "group": "navigation@0"},
+        {"command": "orbfin.previewNote", "when": "activeCustomEditorId == orbfin.note", "group": "navigation@0"},
+        {"command": "orbfin.openText", "when": "activeCustomEditorId == orbfin.note", "group": "navigation@1"}
+      ],
+      "file/newFile": [{"command": "orbfin.newNote", "group": "file"}],
+      "explorer/context": [
+        {"command": "orbfin.newNote", "when": "explorerResourceIsFolder && resourceScheme == file", "group": "navigation@9"},
+        {"command": "orbfin.openNote", "when": "resourceExtname =~ /^\\.(md|markdown)$/ && resourceScheme == file", "group": "navigation@9"}
+      ],
       "editor/context": [{"submenu": "orbfin.menu", "when": "editorLangId == markdown && resourceScheme =~ /^(file|untitled)$/", "group": "1_modification@9"}],
       "orbfin.menu": [
+        {"command": "orbfin.openNote", "when": "resourceScheme == file && editorLangId == markdown", "group": "0@1"},
         {"submenu": "orbfin.menu.connections", "group": "1@1"},
         {"submenu": "orbfin.menu.design", "group": "1@2"},
         {"submenu": "orbfin.menu.plan", "group": "1@3"},
@@ -146,6 +167,11 @@
         {"command": "orbfin.insert.layout", "group": "1@4"}
       ],
       "commandPalette": [
+        {"command": "orbfin.openNote", "when": "editorLangId == markdown && activeCustomEditorId != orbfin.note"},
+        {"command": "orbfin.previewNote", "when": "activeCustomEditorId == orbfin.note"},
+        {"command": "orbfin.openText", "when": "activeCustomEditorId == orbfin.note"},
+        {"command": "orbfin.editFigure", "when": "activeCustomEditorId != orbfin.note"},
+        {"command": "orbfin.annotatePicture", "when": "activeCustomEditorId != orbfin.note"},
         {"command": "orbfin.insert.flowchart", "when": "false"},
         {"command": "orbfin.insert.swimlane", "when": "false"},
         {"command": "orbfin.insert.agentflow", "when": "false"},
@@ -205,6 +231,7 @@
         "title": "%walk.title%",
         "description": "%walk.description%",
         "steps": [
+          {"id": "note", "title": "%walk.note.title%", "description": "%walk.note.text%", "media": {"image": "%walk.note.image%", "altText": "%walk.note.alt%"}, "completionEvents": ["onCommand:orbfin.newNote"]},
           {"id": "sample", "title": "%walk.sample.title%", "description": "%walk.sample.text%", "media": {"image": "%walk.sample.image%", "altText": "%walk.sample.alt%"}, "completionEvents": ["onCommand:orbfin.openSample"]},
           {"id": "picture", "title": "%walk.picture.title%", "description": "%walk.picture.text%", "media": {"image": "%walk.picture.image%", "altText": "%walk.picture.alt%"}, "completionEvents": ["onCommand:orbfin.annotatePicture"]},
           {"id": "insert", "title": "%walk.insert.title%", "description": "%walk.insert.text%", "media": {"image": "%walk.insert.image%", "altText": "%walk.insert.alt%"}, "completionEvents": ["onCommand:orbfin.insertFigure"]}
@@ -216,6 +243,10 @@
     "build": "node build.cjs",
     "package": "node build.cjs && vsce package --no-dependencies"
   },
-  "devDependencies": {"@vscode/vsce": "4.1.1", "mermaid": "13.0.0"},
+  "devDependencies": {
+    "@codemirror/autocomplete": "6.20.4", "@codemirror/commands": "6.11.2", "@codemirror/lang-javascript": "6.2.5", "@codemirror/lang-json": "6.0.2", "@codemirror/lang-markdown": "6.5.3",
+    "@codemirror/lang-python": "6.2.1", "@codemirror/lang-yaml": "6.1.4", "@codemirror/language": "6.13.1", "@codemirror/legacy-modes": "6.5.5", "@codemirror/search": "6.7.3",
+    "@codemirror/state": "6.7.6", "@codemirror/view": "6.44.5", "@lezer/highlight": "1.2.5", "@vscode/vsce": "4.1.1", "esbuild": "0.28.2", "mermaid": "13.0.0"
+  },
   "files": ["extension.cjs", "src/*.cjs", "src/preview.css", "lib", "l10n", "media", "sample", "syntaxes", "package.nls*.json", "README.md", "README.ja.md", "CHANGELOG.md", "LICENSE"]
 }

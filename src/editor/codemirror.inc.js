@@ -138,4 +138,4 @@ function insertInto(view,f,at=view.state.selection.main.head) {
   const {start,...change}=insertChange(view.state.doc.toString(),at,f);
   view.dispatch({changes:change,userEvent:'input.figure'});return start;
 }
-return Object.freeze({version:Orbfin.version,Orbfin,OrbfinMermaid,createEditor,editNote,codeMirror,insertItems,openInsertMenu,insertInto,figuresIn,figureFromImage,pictureFigure,imageAsset,findFigures,figureChange,insertChange,samples:Object.freeze(samples),setLanguage});
+return Object.freeze({version:Orbfin.version,Orbfin,OrbfinMermaid,createEditor,editNote,codeMirror,insertItems,openInsertMenu,openMenu,insertInto,figuresIn,figureFromImage,pictureFigure,imageAsset,findFigures,figureChange,insertChange,samples:Object.freeze(samples),setLanguage});

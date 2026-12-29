@@ -1,0 +1,95 @@
+// The note editor (orbfin/note) in a browser, bundled as an application would.
+'use strict';
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),os=require('node:os');
+const {install,known,noteModules}=require('./mermaid-versions.cjs');
+const {camera}=require('../examples/assets.json');
+const {chromium}=require('playwright');
+const root=path.join(__dirname,'..'),modules=noteModules();
+(async()=>{
+  const out=path.join(fs.mkdtempSync(path.join(os.tmpdir(),'orbfin-note-')),'note.js');
+  require(path.join(modules,'esbuild')).buildSync({stdin:{contents:"import {createNoteEditor} from './note/index.mjs';import {Sync} from './integrations/vscode/src/sync.js';Object.assign(window,{createNoteEditor,Sync});",resolveDir:root},outfile:out,bundle:true,format:'iife',nodePaths:[modules],logLevel:'warning'});
+  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined}),errors=[];
+  try{
+    const page=await browser.newPage({viewport:{width:1000,height:900}});page.setDefaultTimeout(5000);
+    page.on('pageerror',e=>errors.push(e.stack));page.on('console',m=>{if(['error','warning'].includes(m.type()))errors.push(m.text())});
+    await page.setContent('<!doctype html><html lang="ja"><body><main style="height:860px"></main></body></html>');
+    for(const f of ['dist/orbfin-editor.css','note/note.css'])await page.addStyleTag({path:path.join(root,f)});
+    await page.addScriptTag({path:install(known.at(-1)).file});await page.addScriptTag({path:out});
+    await page.evaluate(camera=>{
+      mermaid.initialize({startOnLoad:false});
+      window.open_=markdown=>{
+        window.note?.destroy();window.opened=[];window.board='';
+        window.note=createNoteEditor(document.querySelector('main'),{markdown,mermaid,imageURL:()=>camera.url,resolve:async()=>camera,onOpenLink:h=>opened.push(h),clipboard:{writeText:t=>{board=t},readText:async()=>'貼った\r\n文'}});
+        note.focus();
+      };
+    },camera);
+    const open=text=>page.evaluate(t=>open_(t),text),text=()=>page.evaluate(()=>note.markdown),keys=async(...all)=>{for(const k of all)await page.keyboard.press(k)};
+    const at=n=>page.evaluate(n=>note.view.dispatch({selection:{anchor:n}}),n),line=t=>page.locator('.cm-line',{hasText:t}).first();
+    const is=async(want,what)=>{for(let i=0;i<40;i++){if(await text()===want)return;await page.waitForTimeout(50)}assert.equal(await text(),want,what)};
+
+    // Marks hide, except where the cursor is.
+    await open('# 題\n\n**太字**と[先](a.md)と`code`\n\n- [ ] 作業\n- 項目\n\n---\n\n終わり');
+    await at(0);assert.equal(await line('題').innerText(),'# 題');assert.equal(await line('太字').innerText(),'太字と先とcode');
+    await at(6);assert.equal(await line('題').innerText(),'題');assert.match(await line('太字').innerText(),/^\*\*太字\*\*と先と/);
+    await page.locator('.note-check').click();assert.match(await text(),/- \[x\] 作業/);
+    await page.locator('.note-link').click();assert.deepEqual(await page.evaluate(()=>opened),['a.md']);
+    assert.equal(await page.locator('.note-rule').count(),1);
+    // Words in brackets are no link without an address.
+    await open('[これ] と [文献]\n\n[文献]: https://example.com\n');await at(20);assert.equal(await page.locator('.note-link').first().innerText(),'文献');assert.match(await line('これ').innerText(),/^\[これ\]/);
+    // Front matter is not a heading.
+    await open('---\ntitle: a\n---\n# 題\n');assert.equal(await page.locator('.note-front').count(),3);assert.equal(await page.locator('.note-h1').count(),1);
+
+    // Writing: lists go on, formats toggle, a block closes itself.
+    await open('');await page.keyboard.type('- 一');await keys('Enter');await page.keyboard.type('二');await keys('Enter','Enter');await is('- 一\n- 二\n','list');
+    await open('語');await keys('Control+a','Control+b');await is('**語**');await keys('Control+b');await is('語');
+    await open('');await page.keyboard.type('```js');await keys('Enter');await page.keyboard.type('1');await is('```js\n1\n```');
+    await open('```\na\n```');await keys('Control+End','Enter');await is('```\na\n```\n','the end of a block opens no new one');
+    // The source of a figure has colors too.
+    await open('```orbfin\nphoto: image src="a.png" size=[10,20]\n```\n');await page.locator('.orbfin-editor').hover();await page.locator('.orbfin-bar').getByRole('button',{name:'記法'}).click();
+    await page.locator('.tok-string',{hasText:'"a.png"'}).waitFor();assert.equal(await page.locator('.tok-property',{hasText:'src'}).count(),1);
+
+    // Tables: cells, a bar inside a cell, rows by Tab, undo, and text below.
+    const table='| a | b |\n| --- | :---: |\n| 1 | **2** |';
+    await open(table+'\n');assert.equal(await page.locator('.note-table strong').innerText(),'2');
+    await page.locator('.note-table td').first().click();await keys('End');await page.keyboard.type('|x');await is('| a | b |\n| --- | :---: |\n| 1\\|x | **2** |\n');
+    await keys('Tab');assert.equal(await page.evaluate(()=>document.activeElement.textContent),'**2**');
+    await keys('Tab');await page.keyboard.type('new');await is('| a | b |\n| --- | :---: |\n| 1\\|x | **2** |\n| new |  |\n');
+    await keys('Control+z','Control+z');await is('| a | b |\n| --- | :---: |\n| 1\\|x | **2** |\n');
+    await page.locator('.note-table th').last().click({button:'right'});await page.locator('.orbfin-menu').getByRole('menuitem',{name:'右に列を追加'}).click();await is('| a | b |  |\n| --- | :---: | --- |\n| 1\\|x | **2** |  |\n');
+    await page.locator('.note-table th').first().click({button:'right'});await page.locator('.orbfin-menu').getByRole('menuitem',{name:'列を削除'}).click();await is('| b |  |\n| :---: | --- |\n| **2** |  |\n');
+    await page.locator('.note-table td').last().click();await keys('Enter');await page.keyboard.type('x');await is('| b |  |\n| :---: | --- |\n| **2** |  |\n\nx');
+    await open(table);await page.locator('.note-table td').last().click();await keys('ArrowDown');await page.keyboard.insertText('続き');await is(table+'\n\n続き');
+    await open('文');await page.locator('.cm-line').click({button:'right'});await page.locator('.orbfin-menu').getByRole('menuitem',{name:'表を挿入'}).click();
+    await page.waitForFunction(()=>document.activeElement.tagName==='TH');assert.match(await text(),/^文\n\n\| 列 1 \| 列 2 \| 列 3 \|\n/);
+    await page.locator('.note-table th').first().click({button:'right'});await page.locator('.orbfin-menu').getByRole('menuitem',{name:'表を削除'}).click();await page.waitForFunction(()=>!/\|/.test(note.markdown));
+
+    // Figures: from the slash list, and around a picture at the very top.
+    await open('');await page.keyboard.type('/円');await page.locator('.cm-tooltip-autocomplete li').first().waitFor();await page.waitForTimeout(100);await keys('Enter');
+    await page.locator('.orbfin-stage svg').waitFor();assert.match(await text(),/^```mermaid\npie/);
+    await open('![写真](a.png)\n\n後\n');await page.locator('.note-picture').hover();await page.locator('.note-annotate').click();
+    await page.locator('.orbfin-stage image').first().waitFor({state:'attached'});assert.match(await text(),/^```orbfin\nfigure annotation "写真"\n[^`]+\n```\n\n後\n$/);
+    await page.keyboard.press('Escape');await open('あ');await page.locator('.cm-line').click({button:'right'});await page.locator('.orbfin-menu').getByRole('menuitem',{name:'貼り付け'}).click();await page.waitForFunction(()=>/貼った\n文/.test(note.markdown));
+
+    // Two sides change the text at random. Both must end with the same one.
+    for(let seed=1;seed<=60;seed++){
+      const [a,b]=await page.evaluate(seed=>{
+        let x=seed;const random=n=>(x=(x*48271)%2147483647)%n,inbox=[],outbox=[];
+        open_('0123456789\nabc\n');
+        const {view}=note;let host=note.markdown,version=1;
+        const sync=new Sync(1,host.length,m=>outbox.push(m));
+        const put=(s,c)=>{let out='',at=0;for(const k of c){out+=s.slice(at,k.from)+k.insert;at=k.to}return out+s.slice(at)};
+        const type=()=>{const n=view.state.doc.length,from=random(n+1),before=view.state,t=view.state.update({changes:{from,to:Math.min(n,from+random(3)),insert:'xyz'.slice(random(3))}});view.dispatch(t);sync.take({transactions:[t],state:view.state,startState:before})};
+        const elsewhere=()=>{const from=random(host.length+1),c=[{from,to:Math.min(host.length,from+random(3)),insert:'ABC'.slice(random(3))}];host=put(host,c);inbox.push({type:'change',version:++version,changes:c})};
+        const serve=()=>{const m=outbox.shift();if(!m||m.base!==version)return;host=put(host,m.changes);inbox.push({type:'accepted',version:++version})};
+        const hear=()=>{const m=inbox.shift();if(m)m.type==='change'?sync.receive(view,m):sync.accepted(m.version)};
+        for(let i=0;i<40;i++)[type,elsewhere,serve,hear,serve,hear][random(6)]();
+        for(let i=0;i<100;i++){serve();hear()}
+        return [host,note.markdown];
+      },seed);
+      assert.equal(a,b,'seed '+seed);
+    }
+    assert.deepEqual(errors,[]);
+    console.log('Note editor passed: marks, lists, tables, pictures, figures, menus and 60 histories of two writers.');
+  }catch(e){console.error(errors);throw e}
+  finally{await browser.close();fs.rmSync(path.dirname(out),{recursive:true,force:true})}
+})().catch(e=>{console.error(e);process.exitCode=1});

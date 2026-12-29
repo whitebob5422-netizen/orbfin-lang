@@ -1,6 +1,6 @@
 {
   "name": "orbfin",
-  "version": "0.10.1",
+  "version": "0.11.0",
   "description": "Orbfin is a declarative language for diagrams, image annotations and slides",
   "license": "MIT",
   "main": "./dist/orbfin.cjs",
@@ -38,6 +38,11 @@
       "require": "./dist/orbfin-editor.cjs"
     },
     "./editor.css": "./dist/orbfin-editor.css",
+    "./note": {
+      "types": "./types/note.d.ts",
+      "default": "./note/index.mjs"
+    },
+    "./note.css": "./note/note.css",
     "./node": {
       "types": "./types/node.d.ts",
       "default": "./node/assets.cjs"
@@ -51,7 +56,7 @@
   "scripts": {
     "build": "node build.cjs",
     "test": "node build.cjs && node tests/test.cjs && node tests/auto.cjs && node tests/polar.cjs && node tests/player.cjs && node tests/studio.cjs && node tests/network.cjs && node tests/reference.cjs && node tests/web-ui.cjs && node tests/orthogonal.cjs && node tests/survey.cjs && node tests/photo-box.cjs && node tests/concept-photo.cjs && node tests/extensions.cjs && node tests/orbfin.cjs && node tests/gui-source.cjs && node tests/typography.cjs && node tests/table.cjs && node tests/masters.cjs && node tests/gui-document.cjs && node tests/document.cjs && node tests/annotation.cjs && node tests/mermaid-source.cjs && node tests/embed.cjs && node tests/editor.cjs",
-    "test:browser": "node tests/gui-browser.cjs && node tests/embed-browser.cjs && node tests/editor-browser.cjs && node tests/editor-note.cjs && node tests/editor-kinds.cjs && node tests/powerpoint.cjs && node tests/vscode.cjs",
+    "test:browser": "node tests/gui-browser.cjs && node tests/embed-browser.cjs && node tests/editor-browser.cjs && node tests/editor-note.cjs && node tests/note.cjs && node tests/editor-kinds.cjs && node tests/powerpoint.cjs && node tests/vscode.cjs",
     "test:mermaid": "node tests/mermaid-browser.cjs"
   },
   "types": "./types/orbfin.d.ts",
@@ -64,13 +69,45 @@
     "dist/*.mjs",
     "dist/*.css",
     "node",
+    "note",
     "types",
     "extensions/factory.json",
     "cli.cjs"
   ],
+  "peerDependencies": {
+    "@codemirror/autocomplete": "^6.0.0",
+    "@codemirror/commands": "^6.0.0",
+    "@codemirror/lang-javascript": "^6.0.0",
+    "@codemirror/lang-json": "^6.0.0",
+    "@codemirror/lang-markdown": "^6.0.0",
+    "@codemirror/lang-python": "^6.0.0",
+    "@codemirror/lang-yaml": "^6.0.0",
+    "@codemirror/language": "^6.0.0",
+    "@codemirror/legacy-modes": "^6.0.0",
+    "@codemirror/search": "^6.0.0",
+    "@codemirror/state": "^6.0.0",
+    "@codemirror/view": "^6.0.0",
+    "@lezer/highlight": "^1.0.0"
+  },
+  "peerDependenciesMeta": {
+    "@codemirror/autocomplete": {"optional": true},
+    "@codemirror/commands": {"optional": true},
+    "@codemirror/lang-javascript": {"optional": true},
+    "@codemirror/lang-json": {"optional": true},
+    "@codemirror/lang-markdown": {"optional": true},
+    "@codemirror/lang-python": {"optional": true},
+    "@codemirror/lang-yaml": {"optional": true},
+    "@codemirror/language": {"optional": true},
+    "@codemirror/legacy-modes": {"optional": true},
+    "@codemirror/search": {"optional": true},
+    "@codemirror/state": {"optional": true},
+    "@codemirror/view": {"optional": true},
+    "@lezer/highlight": {"optional": true}
+  },
   "sideEffects": [
     "./dist/*.js",
-    "./dist/*.css"
+    "./dist/*.css",
+    "./note/*.css"
   ],
   "keywords": [
     "diagram",

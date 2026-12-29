@@ -132,6 +132,8 @@ export declare function codeMirror(modules: { state: any; view: any; commands?: 
 /** The tree of figures for a host's own menu. */
 export declare function insertItems(options: InsertOptions): MenuItem[];
 export declare function openInsertMenu(options: InsertOptions & { x: number; y: number; items?: MenuItem[]; onClose?: () => void }): void;
+/** The same menu with the host's own items. */
+export declare function openMenu(items: MenuItem[], options: LookOptions & { x: number; y: number; onClose?: () => void }): void;
 /** Insert a figure at the cursor of a CodeMirror view. Returns its offset. */
 export declare function insertInto(view: any, figure: FigureSource, at?: number): number;
 /** The figures of a view that uses codeMirror(). editor is null until one is on screen. */
@@ -152,7 +154,7 @@ export declare const samples: readonly { id: string; language: Language; group: 
 export declare function setLanguage(tag?: string): void;
 declare const OrbfinEditor: {
   version: typeof version; Orbfin: typeof Orbfin; OrbfinMermaid: typeof OrbfinMermaid; createEditor: typeof createEditor; editNote: typeof editNote;
-  codeMirror: typeof codeMirror; insertItems: typeof insertItems; openInsertMenu: typeof openInsertMenu; insertInto: typeof insertInto; figuresIn: typeof figuresIn; figureFromImage: typeof figureFromImage; imageAsset: typeof imageAsset;
+  codeMirror: typeof codeMirror; insertItems: typeof insertItems; openInsertMenu: typeof openInsertMenu; openMenu: typeof openMenu; insertInto: typeof insertInto; figuresIn: typeof figuresIn; figureFromImage: typeof figureFromImage; imageAsset: typeof imageAsset;
   pictureFigure: typeof pictureFigure; findFigures: typeof findFigures; figureChange: typeof figureChange; insertChange: typeof insertChange; samples: typeof samples; setLanguage: typeof setLanguage;
 };
 export default OrbfinEditor;

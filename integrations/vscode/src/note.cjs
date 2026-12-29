@@ -4,6 +4,7 @@ const path=require('node:path');
 const vscode=require('vscode');
 const {findFigures,insertChange}=require('../lib/dist/orbfin-editor.cjs');
 const {loadAssets}=require('../lib/node/assets.cjs');
+const {t}=vscode.l10n;
 
 const isNote=document=>/^(markdown|orbfin)$/.test(document.languageId)&&/^(file|untitled)$/.test(document.uri.scheme);
 // An .orbfin file is one figure without fences.
@@ -44,6 +45,19 @@ async function savePicture(uri,name,bytes) {
   await vscode.workspace.fs.writeFile(vscode.Uri.file(to),bytes);
   return relative(dir,to);
 }
+// A picture from one of our pages, {name, url}, becomes a file beside the note.
+async function keepPicture(uri,m) {
+  if(!folderOf(uri)){
+    const save=t('Save'),document=await vscode.workspace.openTextDocument(uri);
+    // Not awaited: the page goes on without the picture.
+    vscode.window.showInformationMessage(t('Save the note first. Pictures are kept beside it.'),save).then(a=>a===save&&document.save());
+    return null;
+  }
+  const type=m.url.match(/^data:image\/(png|jpeg|webp);base64,/)?.[1];
+  if(!type)return null;
+  const stem=path.parse(m.name||'').name||'picture';
+  return savePicture(uri,stem+'.'+(type==='jpeg'?'jpg':type),Buffer.from(m.url.slice(m.url.indexOf(',')+1),'base64'));
+}
 // Change only the characters that differ, so the cursor and undo stay useful.
 async function replace(document,{from,to,insert}) {
   const old=document.getText().slice(from,to);let a=0,b=0;
@@ -65,4 +79,4 @@ async function insertAt(document,offset,figure) {
   if(inside(change.from)){change.from--;if(change.start>change.from)change.start--}
   return await replace(document,change)?change.start:null;
 }
-module.exports={insertAt,isNote,figures,folderOf,readPicture,storePicture,savePicture,replace};
+module.exports={insertAt,isNote,figures,folderOf,readPicture,storePicture,keepPicture,replace};
