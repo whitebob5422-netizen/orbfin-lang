@@ -1,0 +1,9 @@
+{"scopeName":"markdown.orbfin.annotation","injectionSelector":"L:markup.fenced_code.block.markdown, L:meta.embedded.block.mermaid, L:source.mermaid","patterns":[
+  {"begin":"^\\s*((?:#\\s*)?%%)\\s*(orbfin)(?=\\s)","end":"$","name":"meta.annotation.orbfin",
+   "beginCaptures":{"1":{"name":"comment.line.orbfin"},"2":{"name":"keyword.control.orbfin"}},
+   "patterns":[
+     {"match":"\\G\\s+([\\p{L}_][\\p{L}\\p{N}_-]*)\\s*:\\s*([\\p{L}_][\\w-]*)","captures":{"1":{"name":"variable.other.orbfin"},"2":{"name":"entity.name.type.orbfin"}}},
+     {"match":"\\G\\s+([\\p{L}\\p{N}_]+(?:-[\\p{L}\\p{N}_]+)*)(?=\\s|-|<)","captures":{"1":{"name":"variable.other.orbfin"}}},
+     {"include":"source.orbfin"}
+   ]}
+]}

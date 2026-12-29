@@ -196,7 +196,8 @@
     "languages": [{"id": "orbfin", "aliases": ["Orbfin"], "extensions": [".orbfin"], "configuration": "./syntaxes/language-configuration.json"}],
     "grammars": [
       {"language": "orbfin", "scopeName": "source.orbfin", "path": "./syntaxes/orbfin.tmLanguage.json"},
-      {"scopeName": "markdown.orbfin.codeblock", "path": "./syntaxes/codeblock.tmLanguage.json", "injectTo": ["text.html.markdown"], "embeddedLanguages": {"meta.embedded.block.orbfin": "orbfin"}}
+      {"scopeName": "markdown.orbfin.codeblock", "path": "./syntaxes/codeblock.tmLanguage.json", "injectTo": ["text.html.markdown"], "embeddedLanguages": {"meta.embedded.block.orbfin": "orbfin"}},
+      {"scopeName": "markdown.orbfin.annotation", "path": "./syntaxes/annotation.tmLanguage.json", "injectTo": ["text.html.markdown", "source.mermaid"]}
     ],
     "walkthroughs": [
       {

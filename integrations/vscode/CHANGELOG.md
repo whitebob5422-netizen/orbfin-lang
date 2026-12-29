@@ -5,6 +5,7 @@
 - An empty `mermaid` or `orbfin` block no longer ends in an error. The panel offers every kind of figure, by button or right-click, and the chosen one is ready to edit.
 - Right-click the text to choose a figure directly from a tree of kinds.
 - Right-click beside a figure in the panel to insert another one below it.
+- Colors for `%% orbfin` lines in Mermaid blocks, and for values such as `color=red`.
 
 ## 0.10.0
 
