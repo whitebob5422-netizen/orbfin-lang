@@ -30,7 +30,8 @@ const run=async([k,n])=>{
       const text=said.join(' '),where=s.id+' '+name;
       if(/変えませんでした|できません|使えないこと/.test(text)||expect&&ed.source===base)problems.push(where+': '+(text||'no change'));
       if(ed.failed||/undefined|NaN|\[object/.test(ed.source))problems.push(where+': '+ed.source);
-      if(expect&&!ed.hit())problems.push(where+': nothing is selected');
+      // The margins belong to the page, not to a part.
+      if(expect&&!ed.hit()&&!name.startsWith('+余白'))problems.push(where+': nothing is selected');
     };
     for(const [name,change] of flat(ed.adapter.adds(ed.model,base,ed))){await reset();await act('+'+name,change,true)}
     for(const key of keys){

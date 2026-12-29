@@ -5,6 +5,8 @@
 - Code blocks show the name of their language and a **Copy** button, in the preview and in the Orbfin editor. / コードブロックに、言語名と、コードだけをコピーするボタンを付けました(プレビューと Orbfin のエディタ)。
 - Selected text in a code block looks selected in the Orbfin editor. / Orbfin のエディタで、コードブロックの中の選んだ範囲が見えなかった不具合を直しました。
 - The page stays in place when a picture near the end of a note is annotated. / ノートの終わり近くの画像に注釈を付けると、画面がずれる不具合を直しました。
+- Draw straight lines and polygons. Pull either end of a line, and choose the number of corners of a polygon. / 図形に「直線」と「多角形」を追加。直線は端を引いて長さと向きを、多角形は角の数を変えられます。
+- **Fit to content** no longer cuts off borders, turned shapes, words or connectors, and trims the left and the top too. The page grows when a shape leaves it, and the new **Margin** button works without a picture. / 「中身に合わせる」で端が切れないようにし、左と上の余白もそろえます。図形が紙からはみ出すと紙が広がります。「余白」は画像のない図でも使えます。
 
 ## 0.11.1
 

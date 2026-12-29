@@ -26,6 +26,17 @@ for(const s of all){
   }catch(e){console.error(s.slice(0,120));throw e}
 }
 console.log('Round trips and SVG equivalence:',all.length,'pages including',docSamples.length,'documentation examples.');
+{
+  // A line has a length and an angle. extent measures what is drawn, not its box.
+  const line='slide size=[300,200]\nl: line at=[100,50] size=200 rotate=90 stroke=4';
+  assert.match(D.render(line),/rotate\(90\)[^]*<line x1="-100" x2="100"\/>/);
+  assert.deepEqual(D.describe(line).nodes[0].bounds,[100,50,200,4]);
+  const {ink,flush}=D.extent(line);assert.equal(flush,null);
+  [98,-50,102,150].forEach((v,i)=>assert.ok(Math.abs(ink[i]-v)<=4,'extent '+ink));
+  assert.deepEqual(D.extent('slide size=[300,200]\np: image src="camera" at=[10,20] size=[100,60]',A),{flush:[-40,-10,60,50],ink:null});
+  assert.match(D.render('r: row {\n  a: line\n  b: box "B"\n}'),/<line x1="-80" x2="80"\/>/);
+  assert.throws(()=>D.render('l: line size=[10,20]'));
+}
 const row='r: row at=[200,80] size=[360,90] {\n  a: box "A"\n  b: box "B"\n}';
 const compare=row.replace('row','compare');
 same(row,compare);

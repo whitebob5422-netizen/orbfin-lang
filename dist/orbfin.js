@@ -179,7 +179,7 @@ const palette = {
     }
   }
 
-  const types = ['box','circle','ellipse','text','diamond','chevron','image','pin','focus','zoom',...extraTypes];
+  const types = ['box','line','circle','ellipse','text','diamond','chevron','image','pin','focus','zoom',...extraTypes];
   const arrows = ['->','--','<->'];
   const numeric = /^[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?$/;
   const own = (o,k) => Object.prototype.hasOwnProperty.call(o,k);
@@ -365,7 +365,7 @@ const palette = {
           const start=t[i-1].start;
           s.dx=number(); s.dy=number(); s.offsetSpan=[start,t[i-1].end];
         } else if(key==='size' && type!=='text') {
-          const square=['circle','pin','ring','star','burst'].includes(type);
+          const square=['circle','pin','ring','star','burst','line'].includes(type);
           if(pct(peek())){
             s.fw=percent(.01);s.fh=square?s.fw:percent(.01);
           } else {
@@ -430,6 +430,7 @@ const palette = {
         else if(type==='focus') {s.w=108;s.h=80;}
         else if(type==='zoom') {s.w=s.h=170;}
         else if(type==='pin')s.w=s.h=34;
+        else if(type==='line')s.w=160;
         else if(extraTypes.includes(type)) {s.w=s.h=100;}
         else if(type==='circle') s.w=s.h=Math.max(82,tw+28,th+28);
         else if(type==='diamond') {s.w=Math.max(132,tw*2+24); s.h=Math.max(100,th*2+24);}
@@ -460,6 +461,8 @@ const palette = {
         s.w=s.fw*basis.w;
         s.h=['circle','pin','ring','star','burst'].includes(s.type)?s.w:s.fh*basis.h;
       }
+      // The size of a line is its length. rotate gives the direction.
+      if(s.type==='line')s.h=Math.max(1,s.stroke??(s.border?3:2));
       if(s.fx!==undefined){
         s.baseW=basis.w; s.baseH=basis.h;
         s.x=basis.x+(s.fx-.5)*basis.w;
@@ -573,6 +576,7 @@ const palette = {
       case 'pin': case 'circle': case 'ellipse': body='<ellipse rx="'+x+'" ry="'+y+'"/>';break;
       case 'diamond': body='<polygon points="0,'+(-y)+' '+x+',0 0,'+y+' '+(-x)+',0"/>';break;
       case 'chevron': body='<polygon points="'+[-x,-y,x-r,-y,x,0,x-r,y,-x,y,r-x,0].join(' ')+'"/>';break;
+      case 'line': body='<line x1="'+(-x)+'" x2="'+x+'"/>';break;
       case 'text':break;
       default: body=extraShape(s);
     }
@@ -1137,14 +1141,21 @@ function wireSVG(e,include){
 }
 
   let serial=0;
-  function render(source,assets={},authored=null,relations=[]) {
+  // With measure, return how far the drawing reaches instead of the drawing:
+  // flush for pictures, which may touch the edge of a page, and ink for the rest.
+  function render(source,assets={},authored=null,relations=[],measured=false) {
     const {shapes,edges,slide}=parse(source,assets,authored,relations), index=new Map();
     const ctx={index,assets,defs:[],pictures:new Map(),clip:new Map(),prefix:'od'+(++serial)+'_'};
     let l=Infinity,t=Infinity,r=-Infinity,b=-Infinity;
     function include(x,y,w,h){l=Math.min(l,x-w/2);r=Math.max(r,x+w/2);t=Math.min(t,y-h/2);b=Math.max(b,y+h/2);}
-    if(!shapes.length) include(0,0,160,76);
+    if(!shapes.length&&!measured) include(0,0,160,76);
+    let flush=null;
     for(const s of shapes) {
       index.set(s.id,s);
+      if(measured&&s.type==='image'&&!s.border){
+        const q=[s.x-s.w/2,s.y-s.h/2,s.x+s.w/2,s.y+s.h/2];
+        flush=flush?q.map((v,i)=>Math[i<2?'min':'max'](v,flush[i])):q;continue;
+      }
       const angle=(s.rotate||0)*Math.PI/180, ca=Math.abs(Math.cos(angle)),sa=Math.abs(Math.sin(angle));
       const ext=(s.stroke??3)+(s.shadow?12:0), rows=s.text.split('\n');
       const w=Math.max(s.w,(s.paragraph?.w??Math.max(...rows.map(v=>measure(v,s.fs))))+(s.highlight?s.fs*.45:0));
@@ -1162,6 +1173,7 @@ function wireSVG(e,include){
       const svg=line(e,i);
       if(index.get(e.from).mark)leaders.set(e.from,svg);else lines+=svg;
     });
+    if(measured)return {flush,ink:l<=r?[l,t,r,b]:null};
     const width=slide?slide.w:Math.ceil(r-l)+50,height=slide?slide.h:Math.ceil(b-t)+50;
     const draw=list=>list.map(s=>s.frameFor?'<g data-zone="'+esc(s.frameFor)+'">'+shapeSVG(s,ctx)+'</g>':shapeSVG(s,ctx)).join('');
     const content=draw(shapes.filter(s=>!s.mark))+lines+shapes.filter(s=>s.mark).map(s=>(leaders.get(s.id)||'')+shapeSVG(s,ctx)).join('');
@@ -1441,7 +1453,7 @@ function englishMessage(msg) {
       else if(has('in'))row.push('in',n.in);
       if(has('from'))row.push('from',n.from);
       if(has('size')){
-        const single=['pin','circle','star','burst','ring'].includes(n.type);
+        const single=['pin','circle','star','burst','ring','line'].includes(n.type);
         let v=n.size;
         if(isNum(v)||isPct(v))v=single?[v]:[v,v];
         else if(!isPair(v,isNum)&&!(isPair(v,isPct)&&!single))bad('Expected a scalar size or a matching [width,height] pair.');
@@ -1525,6 +1537,10 @@ function englishMessage(msg) {
     const data=render(state.raw,a,state.doc.nodes,state.doc.relations);
     if(!state.doc.figure)return data;
     return data.replace(/aria-label="[^"]*"/,()=> 'aria-label="'+esc(state.doc.figure.summary)+'"');
+  }
+  function extent(s,a={}){
+    const state=compile(s,a);
+    return render(state.raw,a,state.doc.nodes,state.doc.relations,true);
   }
   function literal(v){
     if(Array.isArray(v))return '['+v.map(literal).join(',')+']';
@@ -1626,7 +1642,7 @@ function englishMessage(msg) {
   }
 
 
-  return { route, reach:distance, readOrbfin, fail, compile, render:renderDoc, statement, describe, serialize, settings,
+  return { route, reach:distance, readOrbfin, fail, compile, render:renderDoc, extent, statement, describe, serialize, settings,
     assetOK, predicates:Object.freeze(predicates), photoBoxSize, inkOn:fill=>contrast(pigment(fill)), types, propertyOrder, isStr, isID, isPair, color };
 })();
 
@@ -1760,7 +1776,7 @@ function polarPlan(n, sizes, frame=null) {
 // Intrinsic sizing is independent of a DOM, device pixel ratio and available fonts.
 // It deliberately leaves a little room for cross-platform text metrics.
 const polarTypes=new Set(['radial','orbit','cluster']);
-const squareTypes=new Set(['circle','ring','pin','star','burst']);
+const squareTypes=new Set(['circle','ring','pin','star','burst','line']);
 const locations=['at','in','ref','left','right','above','below'];
 const positioned=n=>locations.some(k=>own(n,k));
 const sum=a=>a.reduce((t,x)=>t+x,0);
@@ -1830,6 +1846,7 @@ function intrinsicLeaf(n,assets,excerpt){
   }
   if(pair(n.size))[w,h]=n.size;
   else if(Number.isFinite(n.size))w=h=n.size;
+  if(n.type==='line'){w=n.size??160;h=Math.max(1,n.stroke??2)}
   const rot=Math.abs((n.rotate??0)*Math.PI/180),si=Math.abs(Math.sin(rot)),co=Math.abs(Math.cos(rot));
   const ext=Math.max(0,(n.stroke??2)-3)+(n.shadow?12:0);
   return {w:Math.ceil(w*co+h*si+ext),h:Math.ceil(w*si+h*co+ext),bodyW:w,bodyH:h,display:paragraph?txt:m.display};
@@ -3022,7 +3039,7 @@ function lower(source,assets={}) {
           t.size=squareTypes.has(t.type)?r(m.bodyW):
             flex?[r(w),r(h)]:[r(m.bodyW),r(m.bodyH)];
         }
-      }else if(t.type!=='text'&&t.size===undefined)t.size=squareTypes.has(t.type)?r(Math.min(w,h)):[r(w),r(h)];
+      }else if(t.type!=='text'&&t.size===undefined)t.size=t.type==='line'?r(w):squareTypes.has(t.type)?r(Math.min(w,h)):[r(w),r(h)];
     }
     emit(t,'nodes',n);
   }
@@ -3079,7 +3096,11 @@ function lower(source,assets={}) {
     const base=Core.compile({...flat,relations:flat.relations.filter(q=>!ids.has(q?.from)&&!ids.has(q?.to))},assets,outMarks).scene;
     Core.route(base.shapes,base.edges);
     const boxes=new Map(),shapes=new Map(base.shapes.map(s=>[s.id,s]));
-    const visible=s=>s.photo&&s.type==='image'?{x:s.photo.x,y:s.photo.y,w:s.photo.w,h:s.photo.h,image:true}:{x:s.x,y:s.y,w:s.w,h:s.h};
+    // Point at the middle of a line, or at its end when the leader would run
+    // along it.
+    const along=(s,u,v)=>{const a=(s.rotate||0)*Math.PI/180;return Math.abs(u*Math.cos(a)+v*Math.sin(a))>.95?s.w/2:0};
+    const turned=s=>{const a=(s.rotate||0)*Math.PI/180,c=Math.abs(Math.cos(a)),d=Math.abs(Math.sin(a));return {x:s.x,y:s.y,w:s.w*c+s.h*d,h:s.w*d+s.h*c}};
+    const visible=s=>s.type==='line'?turned(s):s.photo&&s.type==='image'?{x:s.photo.x,y:s.photo.y,w:s.photo.w,h:s.photo.h,image:true}:{x:s.x,y:s.y,w:s.w,h:s.h};
     for(const s of base.shapes)boxes.set(s.id,visible(s));
     const members=new Map();
     for(const n of flat.nodes)for(let g=n.group;g;g=flat.relations.find(q=>q.kind==='partOf'&&q.from===g)?.to){
@@ -3140,7 +3161,7 @@ function lower(source,assets={}) {
       }
       if(n.type==='note')emit({id:n.id,type:'box',text:box.display,...place,font:annotationStyle.note.font,color:c,fill:'white',border:c,ink:c,stroke:2,radius:6,bold:true},'nodes',n);
       else emit({id:n.id,type:'image',src:n.src,...(n.alt?{alt:n.alt}:{}),...place,border:c,stroke:1.5},'nodes',n);
-      const shape=shapes.get(to),tip=annotationTip(n,target,box,shape&&!shape.rotate&&!target.image?(u,v)=>Core.reach(shape,u,v):null);
+      const shape=shapes.get(to),tip=annotationTip(n,target,box,shape?.type==='line'?(u,v)=>along(shape,u,v):shape&&!shape.rotate&&!target.image?(u,v)=>Core.reach(shape,u,v):null);
       if(!annotationLeader(box,tip)&&n.at===undefined)continue;
       const dot=n.id+'__point';
       emit({id:dot,type:'circle',at:[r(tip.x),r(tip.y)],size:n.type==='image'?6:9,color:c,solid:true,border:'white',stroke:1.5,decorative:true,mark:true},'nodes',n);
@@ -3150,6 +3171,8 @@ function lower(source,assets={}) {
   }
 }
 function render(s,a={}){return Core.render(lower(s,a).flat,a)}
+// How far the drawing reaches, also beyond the page.
+function extent(s,a={}){return Core.extent(lower(s,a).flat,a)}
 function describe(s,a={}){
   const {flat,hierarchy,projections,doc,annotations,scene:geometry}=lower(s,a);
   const report=Core.describe(flat,a);
@@ -3225,7 +3248,7 @@ const format=s=>{
   return printTree(toJSON(s));
 };
 const expand=(s,a={})=>Core.serialize(lower(s,a).flat);
-return Object.freeze({version:'0.10.1',packages,use,render,parse,describe,readDeck,pages,expand,format,toJSON,run,
+return Object.freeze({version:'0.10.1',packages,use,render,extent,parse,describe,readDeck,pages,expand,format,toJSON,run,
   types:Object.freeze([...Core.types,'code','note','badge','frame','tr','head',...blocks]),assetOK:Core.assetOK});
 }
 return createEngine({registry:new Map(),packages:Object.freeze([])});

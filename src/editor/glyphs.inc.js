@@ -45,6 +45,8 @@ const glyphs={
   photo:'<rect x="3" y="5" width="18" height="14" rx="1"/><circle cx="8" cy="10" r="1.5"/><path d="m5 18 5-5 3 3 3-4 5 6"/>',
   open:'<path d="M12 16V4m-4 4 4-4 4 4M4 15v5h16v-5"/>',
   frame:'<path d="M4 6h16v12H4z" stroke-dasharray="3 2.5"/>',
+  line:'<path d="M4 20 20 4"/>',
+  polygon:'<path d="m12 3 8 4.5v9L12 21l-8-4.500v-9z"/>',
   box:'<rect x="3" y="6" width="18" height="12" rx="1"/>',
   circle:'<circle cx="12" cy="12" r="8"/>',
   diamond:'<path d="m12 3 9 9-9 9-9-9z"/>',

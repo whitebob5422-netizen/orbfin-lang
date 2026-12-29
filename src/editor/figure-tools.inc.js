@@ -1,6 +1,6 @@
 // What can be done to an Orbfin figure, in the same form as mermaidAdapter.
-const figureShapes=[['box','Rectangle'],['circle','Circle'],['ellipse','Ellipse'],['diamond','Diamond'],['triangle','Triangle'],['cylinder','Cylinder'],['cloud','Cloud'],['callout','Speech bubble'],['arrow','Block arrow'],['star','Star'],['text','Words']];
-const pictureTypes=['image','focus','zoom'];
+const figureShapes=[['line','Straight line'],['box','Rectangle'],['circle','Circle'],['ellipse','Ellipse'],['diamond','Diamond'],['triangle','Triangle'],['polygon','Polygon'],['cylinder','Cylinder'],['cloud','Cloud'],['callout','Speech bubble'],['arrow','Block arrow'],['star','Star'],['text','Words']];
+const pictureTypes=['image','focus','zoom'],polygonSides=[3,4,5,6,7,8,10,12];
 const figureAdapter={
   language:'orbfin',kind:'orbfin',
   hits(M,svg) {
@@ -12,7 +12,9 @@ const figureAdapter={
     }
     for(const id of M.order){
       const x=M.items.get(id),el=pick('[data-node="'+id+'"]'),b=M.bounds[id];
-      if(el&&b)out.push({key:{k:'item',id},line:x.line,target:id,el,box:b,note:x.note?x:null,back:id===M.photo,node:!x.note&&!pictureTypes.includes(x.type),turn:pictureTypes.includes(x.type)||x.note?0:+figure.get(x,'rotate')||0});
+      // A thin line needs a wider area to press.
+      if(el&&x.type==='line'){const wide=el.querySelector('line').cloneNode();wide.setAttribute('style','stroke:transparent;stroke-width:18;stroke-dasharray:none;pointer-events:stroke');el.append(wide)}
+      if(el&&b)out.push({key:{k:'item',id},line:x.line,target:id,el,box:b,note:x.note?x:null,back:id===M.photo,node:!x.note&&x.type!=='line'&&!pictureTypes.includes(x.type),turn:pictureTypes.includes(x.type)||x.note?0:+figure.get(x,'rotate')||0});
     }
     return out;
   },
@@ -54,7 +56,7 @@ const figureAdapter={
   add(source,M,type,at) {
     source=figure.settle(source,M);
     const [x,y]=this.spot(M,at),id=freshId(source,'s');
-    const size={circle:'90',star:'90',ellipse:'[130,80]',diamond:'[130,90]',triangle:'[110,90]',cylinder:'[100,100]',cloud:'[150,90]',arrow:'[150,50]',callout:'[170,80]'}[type]??'[140,70]';
+    const size={line:'200',polygon:'[110,110] sides=6',circle:'90',star:'90',ellipse:'[130,80]',diamond:'[130,90]',triangle:'[110,90]',cylinder:'[100,100]',cloud:'[150,90]',arrow:'[150,50]',callout:'[170,80]'}[type]??'[140,70]';
     const text={box:T('Box'),callout:T('A word'),cylinder:T('Storage'),cloud:T('Cloud'),text:T('Words')}[type];
     const line=id+': '+type+(text?' '+JSON.stringify(text):'')+' at='+list([x,y].map(Math.round))+(type==='text'?' font=20 bold':' size='+size+' color=blue');
     return {source:figure.append(source,line),select:{k:'item',id},edit:!!text};
@@ -97,9 +99,9 @@ const figureAdapter={
   },
   next(source,M,id,at) {
     source=figure.settle(source,M);M=figure.read(source,M);
-    const b=M.bounds[id],[u,v]=directions[at],w=freshId(source,'s'),x=b[0]+u*(b[2]/2+120),y=b[1]+v*(b[3]/2+85),low=M.slide===null?-Infinity:1;
+    const b=M.bounds[id],[u,v]=directions[at],w=freshId(source,'s'),x=b[0]+u*(b[2]/2+120),y=b[1]+v*(b[3]/2+85),low=M.slide===null||figure.sized(M)&&!figure.slots(M)?-Infinity:1;
     source=figure.append(source,w+': box '+JSON.stringify(T('Box'))+' at='+list([Math.max(60*low,x),Math.max(30*low,y)].map(Math.round))+' size=[120,60] color=blue',id+' -> '+w);
-    return {source:figure.grow(source,M),select:{k:'item',id:w},edit:true};
+    return {source,select:{k:'item',id:w},edit:true};
   },
   joins:(key,hit)=>key.k==='item'&&!!hit?.node,
   connect(source,a,b,from,to,M) {
@@ -149,8 +151,15 @@ const figureAdapter={
   shapeItems(M) {
     return [...figureShapes.map(([type,label])=>({label:T(label),icon:type,run:(s,p)=>this.add(s,M,type,p)})),{divider:true},{label:T('Picture…'),icon:'open',pick:(name,a)=>(s,p)=>this.placeImage(s,M,name,a,p)}];
   },
+  // Free space around the drawing.
+  margin(M,select=null) {
+    if(M.slide===null||figure.slots(M))return [];
+    const wider=(label,...by)=>({label:T(label),run:s=>({source:figure.frame(s,M,by),select})});
+    return [{label:T('Margin'),icon:'frame',plain:true,whole:true,items:[{label:T('Fit to content'),run:s=>({source:figure.fit(s,M),select})},{divider:true},
+      wider('Wider',0,0,220,0),wider('Taller',0,0,0,160),wider('Wider on the left',220,0,0,0),wider('Taller at the top',0,160,0,0)]}];
+  },
   adds(M) {
-    return [...(M.photo?[{label:T('Annotation'),icon:'explain',items:this.noteKinds(M,M.photo)}]:[]),{label:T('Shape'),icon:'shapes',items:this.shapeItems(M)}];
+    return [...(M.photo?[{label:T('Annotation'),icon:'explain',items:this.noteKinds(M,M.photo)}]:[]),{label:T('Shape'),icon:'shapes',items:this.shapeItems(M)},...this.margin(M)];
   },
   tools(M,key) {
     const x=figure.look(M,key);
@@ -160,14 +169,14 @@ const figureAdapter={
     const color={label:T('Color'),icon:'color',items:swatches(figure.hue(x)??(x.note?x.type==='image'?'gray':'red':undefined),c=>s=>({source:figure.paint(s,M,key,c),select:key}))};
     if(key.k==='edge')return [text,{label:T('Line'),icon:'dash',items:[['->','Arrow'],['<->','Arrows at both ends'],['--','Line only']].map(([arrow,label])=>({label:T(label),on:x.arrow===arrow,run:put(q=>({...q,arrow}))}))},
       flag('dashed','Dashed','dash'),color,{label:T('Annotate'),icon:'explain',run:s=>A.addNote(s,M,x.from+'->'+x.to,'note')},remove];
-    const swap={label:T('Replace picture…'),icon:'open',pick:(name,a)=>s=>{const b=M.bounds[key.id];return {source:figure.grow(figure.put(s,M,key,q=>figure.set(figure.set(q,'src',JSON.stringify(name)),'size',list([b[2],b[2]*a.h/a.w].map(Math.round)))),M),select:key,say:T('Replaced the picture. Check where the annotations point.')}}};
+    const swap={label:T('Replace picture…'),icon:'open',pick:(name,a)=>s=>{const b=M.bounds[key.id];return {source:figure.put(s,M,key,q=>figure.set(figure.set(q,'src',JSON.stringify(name)),'size',list([b[2],b[2]*a.h/a.w].map(Math.round)))),select:key,say:T('Replaced the picture. Check where the annotations point.')}}};
     if(x.note){
       const target={label:T('Change target'),icon:'right',go:f=>f.aim(T('Press what this annotation is about. Esc cancels.'),hit=>f.act(s=>A.connect(s,key,hit.key,null,hit.target,f.model)))};
       return [...(x.type==='note'||x.type==='badge'?[text]:[]),...(x.type==='image'?[{label:T('Annotate'),icon:'explain',items:this.noteKinds(M,key.id)},swap]:[]),color,...(x.type==='frame'?[flag('dashed','Dashed','dash')]:[]),
         ...(figure.get(x,'offset')&&x.type!=='frame'?[{label:T('Reset position'),icon:'undo',run:put(q=>figure.set(q,'offset',null))}]:[]),target,remove];
     }
     if(x.type==='image')return [{label:T('Annotate here'),icon:'explain',items:this.noteKinds(M,key.id)},swap,
-      ...(M.slide!==null&&key.id===M.photo?[{label:T('Margin'),icon:'frame',items:[{label:T('Wider'),run:s=>({source:figure.widen(s,M,220,0),select:key})},{label:T('Taller'),run:s=>({source:figure.widen(s,M,0,160),select:key})},{label:T('Fit to content'),run:s=>({source:figure.grow(s,M,true),select:key})}]}]:[]),remove];
+      ...(key.id===M.photo?this.margin(M,key):[]),remove];
     if(x.type==='focus'||x.type==='zoom'){
       const {region}=figure.detail(M,key.id),r=M.items.get(region),now=figure.get(r,'round')?'round':figure.get(r,'radius')?'soft':'';
       return [text,color,{label:T('Outline'),icon:'box',items:[['','Rectangle'],['soft','Rounded'],['round','Circle']].map(([v,label])=>({label:T(label),on:now===v,run:s=>{
@@ -176,9 +185,11 @@ const figureAdapter={
       }}))},remove];
     }
     const free=figure.free(M,x),turn=+figure.get(x,'rotate')||0;
-    return [...(x.block?[]:[text]),color,{label:T('Annotate'),icon:'explain',items:[...this.noteKinds(M,key.id),{label:T('Picture…'),icon:'open',pick:(name,a)=>s=>A.addImage(s,M,key.id,name,a)}]},
-      ...(x.type==='text'||x.block?[]:[flag('solid','Fill','fill'),flag('dashed','Dashed','dash'),
-        ...(figure.get(x,'points')?[]:[{label:T('Kind of shape'),icon:'diamond',items:figureShapes.filter(([t])=>t!=='text').map(([type,label])=>({label:T(label),icon:type,on:x.type===type,run:put(q=>({...q,type}))}))}])]),
+    const line=x.type==='line',sides=x.type==='polygon'&&!figure.get(x,'points');
+    return [...(x.block||line?[]:[text]),color,{label:T('Annotate'),icon:'explain',items:[...this.noteKinds(M,key.id),{label:T('Picture…'),icon:'open',pick:(name,a)=>s=>A.addImage(s,M,key.id,name,a)}]},
+      ...(line?[flag('dashed','Dashed','dash')]:x.type==='text'||x.block?[]:[flag('solid','Fill','fill'),flag('dashed','Dashed','dash'),
+        ...(sides?[{label:T('Corners'),icon:'polygon',items:polygonSides.map(n=>({label:String(n),on:(+figure.get(x,'sides')||6)===n,run:put(q=>figure.set(q,'sides',n))}))}]:[]),
+        ...(figure.get(x,'points')?[]:[{label:T('Kind of shape'),icon:'diamond',items:figureShapes.filter(([t])=>!['text','line'].includes(t)).map(([type,label])=>({label:T(label),icon:type,on:x.type===type,run:put(q=>figure.set({...q,type},'sides',type==='polygon'?+figure.get(q,'sides')||6:null))}))}])]),
       ...(free?[{label:T('Rotate'),icon:'rotate',menu:true,items:[0,45,90,135,180,-45,-90].map(a=>({label:a+'°',on:turn===a,run:put(q=>figure.set(q,'rotate',a||null))}))},
         {label:T('Duplicate'),icon:'copy',run:s=>{
           const id=freshId(s,key.id.replace(/\d+$/,'')||'s'),out=figure.settle(s,M),b=M.bounds[key.id],q=figure.read(out,M).items.get(key.id);
@@ -192,7 +203,7 @@ const figureAdapter={
         }}))}]:[]),remove];
   },
   handles(M,key,hit) {
-    if(!this.joins(key,hit)||M.items.get(key.id).block||M.items.get(key.id).type==='text')return [];
+    if(!this.joins(key,hit)||M.items.get(key.id).block||['text','line'].includes(M.items.get(key.id).type))return [];
     const free=!M.items.get(key.id).parent;
     return ['n','e','s','w'].map(at=>({at,connect:true,label:T(free?'Press to add. Pull to a part to connect.':'Pull to a part to connect.'),run:s=>free?this.next(s,M,key.id,at):{source:s,select:key,say:T('Pull to a part to connect.')}}));
   },
@@ -212,6 +223,9 @@ const figureAdapter={
       return {box,apply:(s,cx,cy,w,h)=>figure.put(s,M,key,q=>figure.set(figure.set(q,'size',list([w/p[2]*100,h/p[3]*100].map(percent))),'at',list([(cx-p[0])/p[2]*100+50,(cy-p[1])/p[3]*100+50].map(percent))))};
     }
     if(!figure.free(M,x))return null;
+    // A line is held at its two ends. They set the length and the angle.
+    if(type==='line')return {box,ends:true,angle:+figure.get(x,'rotate')||0,apply:(s,cx,cy,w,angle)=>figure.put(figure.settle(s,M),M,key,q=>
+      figure.set(figure.set(figure.set(q,'size',+w.toFixed(1)),'rotate',+angle.toFixed(2)||null),'at',figure.get(q,'ref')===undefined?list([cx,cy].map(v=>+v.toFixed(1))):figure.place(M,q,cx,cy)))};
     const single=!/\[/.test(figure.get(x,'size')??'[')&&['circle','star','ring','burst','pin'].includes(type),picture=pictureTypes.includes(type);
     return {box,turn:picture?null:(s,a)=>figure.put(figure.settle(s,M),M,key,q=>figure.set(q,'rotate',a||null)),angle:picture?0:+figure.get(x,'rotate')||0,
       corners:type==='image'||type==='text'||single,keep:['image','zoom','text'].includes(type)||single,
@@ -219,7 +233,7 @@ const figureAdapter={
         s=figure.settle(s,M);
         if(type==='text')return figure.put(s,M,key,q=>figure.set(figure.set(figure.set(q,'size',null),'font',Math.max(8,Math.round((+figure.get(x,'font')||18)*w/b[2]))),'at',figure.place(M,q,cx,cy)));
         let out=figure.put(s,M,key,q=>figure.set(figure.set(q,'size',single?Math.round(w):figure.measure(M,q,w,h)),'at',figure.place(M,q,cx,cy)));
-        if(type==='image')return figure.grow(out,M);
+        if(type==='image')return out;
         if(type==='focus')return figure.match(out,M,key.id);
         if(type!=='zoom')return out;
         // Pulling one side of the enlargement shows more of the photograph.

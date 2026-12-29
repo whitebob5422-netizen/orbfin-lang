@@ -183,7 +183,7 @@ const palette = {
     }
   }
 
-  const types = ['box','circle','ellipse','text','diamond','chevron','image','pin','focus','zoom',...extraTypes];
+  const types = ['box','line','circle','ellipse','text','diamond','chevron','image','pin','focus','zoom',...extraTypes];
   const arrows = ['->','--','<->'];
   const numeric = /^[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?$/;
   const own = (o,k) => Object.prototype.hasOwnProperty.call(o,k);
@@ -369,7 +369,7 @@ const palette = {
           const start=t[i-1].start;
           s.dx=number(); s.dy=number(); s.offsetSpan=[start,t[i-1].end];
         } else if(key==='size' && type!=='text') {
-          const square=['circle','pin','ring','star','burst'].includes(type);
+          const square=['circle','pin','ring','star','burst','line'].includes(type);
           if(pct(peek())){
             s.fw=percent(.01);s.fh=square?s.fw:percent(.01);
           } else {
@@ -434,6 +434,7 @@ const palette = {
         else if(type==='focus') {s.w=108;s.h=80;}
         else if(type==='zoom') {s.w=s.h=170;}
         else if(type==='pin')s.w=s.h=34;
+        else if(type==='line')s.w=160;
         else if(extraTypes.includes(type)) {s.w=s.h=100;}
         else if(type==='circle') s.w=s.h=Math.max(82,tw+28,th+28);
         else if(type==='diamond') {s.w=Math.max(132,tw*2+24); s.h=Math.max(100,th*2+24);}
@@ -464,6 +465,8 @@ const palette = {
         s.w=s.fw*basis.w;
         s.h=['circle','pin','ring','star','burst'].includes(s.type)?s.w:s.fh*basis.h;
       }
+      // The size of a line is its length. rotate gives the direction.
+      if(s.type==='line')s.h=Math.max(1,s.stroke??(s.border?3:2));
       if(s.fx!==undefined){
         s.baseW=basis.w; s.baseH=basis.h;
         s.x=basis.x+(s.fx-.5)*basis.w;
@@ -577,6 +580,7 @@ const palette = {
       case 'pin': case 'circle': case 'ellipse': body='<ellipse rx="'+x+'" ry="'+y+'"/>';break;
       case 'diamond': body='<polygon points="0,'+(-y)+' '+x+',0 0,'+y+' '+(-x)+',0"/>';break;
       case 'chevron': body='<polygon points="'+[-x,-y,x-r,-y,x,0,x-r,y,-x,y,r-x,0].join(' ')+'"/>';break;
+      case 'line': body='<line x1="'+(-x)+'" x2="'+x+'"/>';break;
       case 'text':break;
       default: body=extraShape(s);
     }
@@ -1141,14 +1145,21 @@ function wireSVG(e,include){
 }
 
   let serial=0;
-  function render(source,assets={},authored=null,relations=[]) {
+  // With measure, return how far the drawing reaches instead of the drawing:
+  // flush for pictures, which may touch the edge of a page, and ink for the rest.
+  function render(source,assets={},authored=null,relations=[],measured=false) {
     const {shapes,edges,slide}=parse(source,assets,authored,relations), index=new Map();
     const ctx={index,assets,defs:[],pictures:new Map(),clip:new Map(),prefix:'od'+(++serial)+'_'};
     let l=Infinity,t=Infinity,r=-Infinity,b=-Infinity;
     function include(x,y,w,h){l=Math.min(l,x-w/2);r=Math.max(r,x+w/2);t=Math.min(t,y-h/2);b=Math.max(b,y+h/2);}
-    if(!shapes.length) include(0,0,160,76);
+    if(!shapes.length&&!measured) include(0,0,160,76);
+    let flush=null;
     for(const s of shapes) {
       index.set(s.id,s);
+      if(measured&&s.type==='image'&&!s.border){
+        const q=[s.x-s.w/2,s.y-s.h/2,s.x+s.w/2,s.y+s.h/2];
+        flush=flush?q.map((v,i)=>Math[i<2?'min':'max'](v,flush[i])):q;continue;
+      }
       const angle=(s.rotate||0)*Math.PI/180, ca=Math.abs(Math.cos(angle)),sa=Math.abs(Math.sin(angle));
       const ext=(s.stroke??3)+(s.shadow?12:0), rows=s.text.split('\n');
       const w=Math.max(s.w,(s.paragraph?.w??Math.max(...rows.map(v=>measure(v,s.fs))))+(s.highlight?s.fs*.45:0));
@@ -1166,6 +1177,7 @@ function wireSVG(e,include){
       const svg=line(e,i);
       if(index.get(e.from).mark)leaders.set(e.from,svg);else lines+=svg;
     });
+    if(measured)return {flush,ink:l<=r?[l,t,r,b]:null};
     const width=slide?slide.w:Math.ceil(r-l)+50,height=slide?slide.h:Math.ceil(b-t)+50;
     const draw=list=>list.map(s=>s.frameFor?'<g data-zone="'+esc(s.frameFor)+'">'+shapeSVG(s,ctx)+'</g>':shapeSVG(s,ctx)).join('');
     const content=draw(shapes.filter(s=>!s.mark))+lines+shapes.filter(s=>s.mark).map(s=>(leaders.get(s.id)||'')+shapeSVG(s,ctx)).join('');
@@ -1445,7 +1457,7 @@ function englishMessage(msg) {
       else if(has('in'))row.push('in',n.in);
       if(has('from'))row.push('from',n.from);
       if(has('size')){
-        const single=['pin','circle','star','burst','ring'].includes(n.type);
+        const single=['pin','circle','star','burst','ring','line'].includes(n.type);
         let v=n.size;
         if(isNum(v)||isPct(v))v=single?[v]:[v,v];
         else if(!isPair(v,isNum)&&!(isPair(v,isPct)&&!single))bad('Expected a scalar size or a matching [width,height] pair.');
@@ -1529,6 +1541,10 @@ function englishMessage(msg) {
     const data=render(state.raw,a,state.doc.nodes,state.doc.relations);
     if(!state.doc.figure)return data;
     return data.replace(/aria-label="[^"]*"/,()=> 'aria-label="'+esc(state.doc.figure.summary)+'"');
+  }
+  function extent(s,a={}){
+    const state=compile(s,a);
+    return render(state.raw,a,state.doc.nodes,state.doc.relations,true);
   }
   function literal(v){
     if(Array.isArray(v))return '['+v.map(literal).join(',')+']';
@@ -1630,7 +1646,7 @@ function englishMessage(msg) {
   }
 
 
-  return { route, reach:distance, readOrbfin, fail, compile, render:renderDoc, statement, describe, serialize, settings,
+  return { route, reach:distance, readOrbfin, fail, compile, render:renderDoc, extent, statement, describe, serialize, settings,
     assetOK, predicates:Object.freeze(predicates), photoBoxSize, inkOn:fill=>contrast(pigment(fill)), types, propertyOrder, isStr, isID, isPair, color };
 })();
 
@@ -1764,7 +1780,7 @@ function polarPlan(n, sizes, frame=null) {
 // Intrinsic sizing is independent of a DOM, device pixel ratio and available fonts.
 // It deliberately leaves a little room for cross-platform text metrics.
 const polarTypes=new Set(['radial','orbit','cluster']);
-const squareTypes=new Set(['circle','ring','pin','star','burst']);
+const squareTypes=new Set(['circle','ring','pin','star','burst','line']);
 const locations=['at','in','ref','left','right','above','below'];
 const positioned=n=>locations.some(k=>own(n,k));
 const sum=a=>a.reduce((t,x)=>t+x,0);
@@ -1834,6 +1850,7 @@ function intrinsicLeaf(n,assets,excerpt){
   }
   if(pair(n.size))[w,h]=n.size;
   else if(Number.isFinite(n.size))w=h=n.size;
+  if(n.type==='line'){w=n.size??160;h=Math.max(1,n.stroke??2)}
   const rot=Math.abs((n.rotate??0)*Math.PI/180),si=Math.abs(Math.sin(rot)),co=Math.abs(Math.cos(rot));
   const ext=Math.max(0,(n.stroke??2)-3)+(n.shadow?12:0);
   return {w:Math.ceil(w*co+h*si+ext),h:Math.ceil(w*si+h*co+ext),bodyW:w,bodyH:h,display:paragraph?txt:m.display};
@@ -3026,7 +3043,7 @@ function lower(source,assets={}) {
           t.size=squareTypes.has(t.type)?r(m.bodyW):
             flex?[r(w),r(h)]:[r(m.bodyW),r(m.bodyH)];
         }
-      }else if(t.type!=='text'&&t.size===undefined)t.size=squareTypes.has(t.type)?r(Math.min(w,h)):[r(w),r(h)];
+      }else if(t.type!=='text'&&t.size===undefined)t.size=t.type==='line'?r(w):squareTypes.has(t.type)?r(Math.min(w,h)):[r(w),r(h)];
     }
     emit(t,'nodes',n);
   }
@@ -3083,7 +3100,11 @@ function lower(source,assets={}) {
     const base=Core.compile({...flat,relations:flat.relations.filter(q=>!ids.has(q?.from)&&!ids.has(q?.to))},assets,outMarks).scene;
     Core.route(base.shapes,base.edges);
     const boxes=new Map(),shapes=new Map(base.shapes.map(s=>[s.id,s]));
-    const visible=s=>s.photo&&s.type==='image'?{x:s.photo.x,y:s.photo.y,w:s.photo.w,h:s.photo.h,image:true}:{x:s.x,y:s.y,w:s.w,h:s.h};
+    // Point at the middle of a line, or at its end when the leader would run
+    // along it.
+    const along=(s,u,v)=>{const a=(s.rotate||0)*Math.PI/180;return Math.abs(u*Math.cos(a)+v*Math.sin(a))>.95?s.w/2:0};
+    const turned=s=>{const a=(s.rotate||0)*Math.PI/180,c=Math.abs(Math.cos(a)),d=Math.abs(Math.sin(a));return {x:s.x,y:s.y,w:s.w*c+s.h*d,h:s.w*d+s.h*c}};
+    const visible=s=>s.type==='line'?turned(s):s.photo&&s.type==='image'?{x:s.photo.x,y:s.photo.y,w:s.photo.w,h:s.photo.h,image:true}:{x:s.x,y:s.y,w:s.w,h:s.h};
     for(const s of base.shapes)boxes.set(s.id,visible(s));
     const members=new Map();
     for(const n of flat.nodes)for(let g=n.group;g;g=flat.relations.find(q=>q.kind==='partOf'&&q.from===g)?.to){
@@ -3144,7 +3165,7 @@ function lower(source,assets={}) {
       }
       if(n.type==='note')emit({id:n.id,type:'box',text:box.display,...place,font:annotationStyle.note.font,color:c,fill:'white',border:c,ink:c,stroke:2,radius:6,bold:true},'nodes',n);
       else emit({id:n.id,type:'image',src:n.src,...(n.alt?{alt:n.alt}:{}),...place,border:c,stroke:1.5},'nodes',n);
-      const shape=shapes.get(to),tip=annotationTip(n,target,box,shape&&!shape.rotate&&!target.image?(u,v)=>Core.reach(shape,u,v):null);
+      const shape=shapes.get(to),tip=annotationTip(n,target,box,shape?.type==='line'?(u,v)=>along(shape,u,v):shape&&!shape.rotate&&!target.image?(u,v)=>Core.reach(shape,u,v):null);
       if(!annotationLeader(box,tip)&&n.at===undefined)continue;
       const dot=n.id+'__point';
       emit({id:dot,type:'circle',at:[r(tip.x),r(tip.y)],size:n.type==='image'?6:9,color:c,solid:true,border:'white',stroke:1.5,decorative:true,mark:true},'nodes',n);
@@ -3154,6 +3175,8 @@ function lower(source,assets={}) {
   }
 }
 function render(s,a={}){return Core.render(lower(s,a).flat,a)}
+// How far the drawing reaches, also beyond the page.
+function extent(s,a={}){return Core.extent(lower(s,a).flat,a)}
 function describe(s,a={}){
   const {flat,hierarchy,projections,doc,annotations,scene:geometry}=lower(s,a);
   const report=Core.describe(flat,a);
@@ -3229,7 +3252,7 @@ const format=s=>{
   return printTree(toJSON(s));
 };
 const expand=(s,a={})=>Core.serialize(lower(s,a).flat);
-return Object.freeze({version:'0.10.1',packages,use,render,parse,describe,readDeck,pages,expand,format,toJSON,run,
+return Object.freeze({version:'0.10.1',packages,use,render,extent,parse,describe,readDeck,pages,expand,format,toJSON,run,
   types:Object.freeze([...Core.types,'code','note','badge','frame','tr','head',...blocks]),assetOK:Core.assetOK});
 }
 return createEngine({registry:new Map(),packages:Object.freeze([])});
@@ -5364,12 +5387,12 @@ const words={ja:{
   Message:'やり取り','New branch':'新しい枝','New card':'新しいカード','New cause':'新しい要因','New class':'新しいクラス','New commit':'新しい記録','New event':'新しい出来事','New figure':'新しい図','New field':'新しい欄','New file':'新しいファイル','New group':'新しい囲み','New item':'新しい項目','New message':'新しいやり取り','New month':'新しい月','New part':'新しい部品','New participant':'新しい参加者','New series':'新しい案','New set':'新しい集まり','New state':'新しい状態','New step':'新しい手順','New system':'新しいシステム','New table':'新しい表','New task':'新しい作業','New use case':'新しい用途',
   'No part {n} in this figure.':'相手「{n}」が、この図の中に見つかりません。',None:'なし',Order:'重なり',Ordinary:'ふつう','Original color':'元の色',Outline:'枠の形',Part:'部品',Participant:'参加者',Period:'時期',Person:'人',Picture:'画像','Picture…':'画像…',
   'Positions carry meaning in this kind of diagram, so parts stay in place. Annotations and pictures can move.':'この種類の図は、位置が順番や値を表すため動かせません。注釈と画像は動かせます。','Press a part. Esc cancels.':'部品の上を押してください。Esc でやめます。','Press the part or line to annotate. Esc cancels.':'注釈を付けたい部品か線を押してください。Esc でやめます。',
-  'Press to add. Pull to a part to connect.':'押すと追加、別の部品まで引くと接続','Press what this annotation is about. Esc cancels.':'注釈を付ける相手を押してください。Esc でやめます。','Pull this end to another part.':'引くと、つなぐ相手を変えられます','Pull to a part to connect.':'別の部品まで引くとつながります。','Pull to a participant to add a message.':'相手まで引くと、やり取りを追加','Pull to change the size.':'引いて大きさを変える','Pull to rotate. Shift turns in steps of 15°.':'引いて回す。Shift で15度ずつ。押すと角度を選べます',
+  'Press to add. Pull to a part to connect.':'押すと追加、別の部品まで引くと接続','Press what this annotation is about. Esc cancels.':'注釈を付ける相手を押してください。Esc でやめます。','Pull this end to another part.':'引くと、つなぐ相手を変えられます','Pull to a part to connect.':'別の部品まで引くとつながります。','Pull to a participant to add a message.':'相手まで引くと、やり取りを追加','Pull to move this end. Shift turns in steps of 15°.':'引いて端を動かす。Shift で15度ずつ','Pull to change the size.':'引いて大きさを変える','Pull to rotate. Shift turns in steps of 15°.':'引いて回す。Shift で15度ずつ。押すと角度を選べます',
   'Put a picture beside it…':'画像を添える…',Relation:'関係','Release over the part to connect.':'つなぐ相手の上で離してください。','Remove frame':'囲みを外す','Remove the small picture':'角の画像を外す','Removed, and joined the parts on both sides.':'削除して、前後をつなぎ直しました。','Replace picture…':'画像を替える…','Replaced the picture. Check where the annotations point.':'画像を替えました。注釈の位置を確かめてください。','Reset position':'位置を戻す','Returned to the automatic layout.':'自動配置に戻しました。',
-  Reverse:'逆向き',Right:'右へ','Right-click the picture to annotate a point in it.':'画像の上で右クリックすると、画像の中にも注釈を付けられます。',Rotate:'回す',Selected:'選択中',Shape:'図形','Small picture on the corner…':'角に小さく載せる…',Source:'記法',Storage:'保存',Taller:'下を広げる',Text:'文字','That cannot be done here.':'この場所では、その操作はできません。','The figure is selected. Press again to delete it.':'図を選びました。もう一度押すと削除します。',
-  'The source cannot be read. Showing the figure before the change.':'記法を読めないので、前の図を表示しています。','The source cannot be read.':'記法を読めません。','This figure is empty.':'この図はまだ空です。','This picture could not be read. Use PNG, JPEG or WebP.':'この画像は読めませんでした。PNG、JPEG、WebP を選んでください。',Up:'上へ',Wider:'右を広げる',Words:'文字','Write a note':'説明を書く',has:'持つ',newField:'新しい属性',newMethod:'新しい操作',uses:'使う',
+  Reverse:'逆向き',Right:'右へ','Right-click the picture to annotate a point in it.':'画像の上で右クリックすると、画像の中にも注釈を付けられます。',Rotate:'回す',Selected:'選択中',Shape:'図形','Small picture on the corner…':'角に小さく載せる…',Source:'記法',Storage:'保存',Taller:'下を広げる','Taller at the top':'上を広げる',Text:'文字','That cannot be done here.':'この場所では、その操作はできません。','The figure is selected. Press again to delete it.':'図を選びました。もう一度押すと削除します。',
+  'The source cannot be read. Showing the figure before the change.':'記法を読めないので、前の図を表示しています。','The source cannot be read.':'記法を読めません。','This figure is empty.':'この図はまだ空です。','This picture could not be read. Use PNG, JPEG or WebP.':'この画像は読めませんでした。PNG、JPEG、WebP を選んでください。',Up:'上へ',Wider:'右を広げる','Wider on the left':'左を広げる',Words:'文字','Write a note':'説明を書く',has:'持つ',newField:'新しい属性',newMethod:'新しい操作',uses:'使う',
   Attribute:'属性',Method:'操作',Association:'関連',Inheritance:'継承',Realization:'実現',Composition:'持つ(強い)',Aggregation:'持つ(弱い)',Dependency:'依存','Line only':'線だけ','Count at start':'元の数','Count at end':'先の数',
-  Rectangle:'四角',Circle:'丸',Ellipse:'楕円',Diamond:'ひし形',Triangle:'三角',Cylinder:'円柱','Speech bubble':'吹き出し','Block arrow':'太い矢印',Star:'星',Rounded:'角丸',Database:'データベース',Hexagon:'六角形','Input and output':'入出力',Decision:'ひし形',
+  Rectangle:'四角',Circle:'丸',Ellipse:'楕円',Diamond:'ひし形',Triangle:'三角','Straight line':'直線',Polygon:'多角形',Corners:'角の数',Cylinder:'円柱','Speech bubble':'吹き出し','Block arrow':'太い矢印',Star:'星',Rounded:'角丸',Database:'データベース',Hexagon:'六角形','Input and output':'入出力',Decision:'ひし形',
   Arrow:'矢印','Arrows at both ends':'両矢印','Dashed arrow':'点線の矢印','Thick arrow':'太い矢印','No arrowhead':'矢印なし',Solid:'実線','Dashed (reply)':'点線(返事)','Does not wait':'待たない',Lost:'届かない',Fill:'塗る','Bring forward':'前へ','Send backward':'後ろへ',
   'Note with a leader':'引き出し線と説明',Number:'番号',Frame:'囲み枠','Magnified detail':'拡大図',Connections:'つながり',Design:'設計',Planning:'計画',Thinking:'考える',Numbers:'数字','Shapes and sketches':'図形とポンチ絵'
 }};
@@ -5495,6 +5518,8 @@ const glyphs={
   photo:'<rect x="3" y="5" width="18" height="14" rx="1"/><circle cx="8" cy="10" r="1.5"/><path d="m5 18 5-5 3 3 3-4 5 6"/>',
   open:'<path d="M12 16V4m-4 4 4-4 4 4M4 15v5h16v-5"/>',
   frame:'<path d="M4 6h16v12H4z" stroke-dasharray="3 2.5"/>',
+  line:'<path d="M4 20 20 4"/>',
+  polygon:'<path d="m12 3 8 4.5v9L12 21l-8-4.500v-9z"/>',
   box:'<rect x="3" y="6" width="18" height="12" rx="1"/>',
   circle:'<circle cx="12" cy="12" r="8"/>',
   diamond:'<path d="m12 3 9 9-9 9-9-9z"/>',
@@ -6553,6 +6578,7 @@ function mermaidAdapter(kind) {
 // Statements keep their tokens and comments. Only the edited ones are rewritten.
 const quotedText='"(?:[^"\\\\]|\\\\.)*"';
 const annotationTypes={note:'labels',badge:'labels',frame:'labels',image:'shows'};
+const pageAir=20;
 const near=(a,b,air=0)=>Math.abs(a[0]-b[0])<(a[2]+b[2])/2+air&&Math.abs(a[1]-b[1])<(a[3]+b[3])/2+air;
 const numbers=s=>(String(s??'').match(/-?[\d.]+/g)??[]).map(Number);
 const list=v=>'['+v.join(',')+']';
@@ -6678,6 +6704,8 @@ const figure={
   },
 
   // ---- Positions ----
+  // A line has a length only.
+  span:(x,size)=>x.type==='line'?size[0]:list(size),
   place(M,x,cx,cy) {
     const p=M.area[this.get(x,'ref')],r=n=>Math.round(n*100)/100;
     return p?list([r((cx-p[0]+p[2]/2)/p[2]*100)+'%',r((cy-p[1]+p[3]/2)/p[3]*100)+'%']):list([cx,cy].map(v=>Math.round(v*2)/2));
@@ -6693,7 +6721,7 @@ const figure={
     for(const x of N.items.values()){
       if(x.parent||x.block||x.note||['at','in','left','right','above','below','ref'].some(k=>this.get(x,k)!==undefined&&(k!=='ref'||this.get(x,'at')!==undefined)))continue;
       const b=N.bounds[x.id];
-      if(b)source=this.put(source,M,{k:'item',id:x.id},q=>this.set(this.get(q,'size')===undefined?this.set(q,'size',list(b.slice(2).map(Math.round))):q,'at',list(b.slice(0,2).map(v=>Math.round(v*2)/2))));
+      if(b)source=this.put(source,M,{k:'item',id:x.id},q=>this.set(this.get(q,'size')===undefined?this.set(q,'size',this.span(q,b.slice(2).map(Math.round))):q,'at',list(b.slice(0,2).map(v=>Math.round(v*2)/2))));
     }
     return source;
   },
@@ -6701,13 +6729,17 @@ const figure={
   move(source,M,id,cx,cy) {
     const b=M.bounds[id],x=M.items.get(id);
     if(x.note)return this.moveNote(source,M,id,cx-b[0],cy-b[1]);
-    if(M.slide!==null&&id!==M.photo){cx=Math.max(0,Math.min(M.width,cx));cy=Math.max(0,Math.min(M.height,cy))}
+    if(M.slide!==null&&id!==M.photo){
+      // A free page follows the shape, up to half its size at a time.
+      const more=this.sized(M)&&!this.slots(M)?.5:0,hold=(v,n)=>Math.max(-n*more,Math.min(n*(1+more),v));
+      cx=hold(cx,M.width);cy=hold(cy,M.height);
+    }
     source=this.settle(source,M);
     source=this.put(source,M,{k:'item',id},q=>this.set(['in','left','right','above','below','gap'].reduce((o,k)=>this.set(o,k,null),q),'at',this.place(M,q,cx,cy)));
     // An older caption is a box of its own. It travels with the enlargement.
     const c=x.type==='zoom'?this.detail(M,id).caption:null;
     if(c&&!M.items.get(c).note){const q=M.bounds[c];source=this.put(source,M,{k:'item',id:c},o=>this.set(o,'at',this.place(M,o,q[0]+cx-b[0],q[1]+cy-b[1])))}
-    return id===M.photo?this.grow(source,M):source;
+    return source;
   },
   moveNote(source,M,id,dx,dy) {
     const x=M.items.get(id),parent=M.bounds[x.note],now=M.placed.find(q=>q.id===id),b=M.bounds[id];
@@ -6717,16 +6749,65 @@ const figure={
     }
     return this.put(source,M,{k:'item',id},q=>this.set(q,'offset',list([(now?.offset?.[0]??0)+dx,(now?.offset?.[1]??0)+dy].map(Math.round))));
   },
-  // Widen the page to the right and downwards when something sticks out.
-  grow(source,M,tight=false) {
-    const N=this.read(source,M);
-    if(N.slide===null)return source;
-    const list_=N.order.map(id=>N.bounds[id]).filter(Boolean);
-    if(!list_.length)return source;
-    const w=Math.ceil(Math.max(tight?40:N.width,...list_.map(b=>b[0]+b[2]/2))),h=Math.ceil(Math.max(tight?40:N.height,...list_.map(b=>b[1]+b[3]/2)));
-    return w===N.width&&h===N.height?source:source.replace(/^(\s*slide\b[^\n]*?\bsize\s*=\s*)\[[^\]]*\]/m,'$1'+list([w,h]));
+  // ---- The page ----
+  // Free pages have a size of their own. 16:9 and the like stay as they are.
+  sized:M=>M.slide!==null&&/\bsize\s*=/.test(figure.cut(M.lines[M.slide])[0]),
+  slots(M){return [...M.items.values()].some(x=>this.get(x,'in')!==undefined)},
+  setPage:(source,w,h)=>source.replace(/^(\s*slide\b)([^\n]*)/m,(_,head,rest)=>{
+    const size='size='+list([w,h]);
+    return head+(/\bsize\s*=/.test(rest)?rest.replace(/\bsize\s*=\s*\[[^\]]*\]/,()=>size):' '+size+rest.replace(/^\s*\d+:\d+/,''));
+  }),
+  // Everything visible, with its lines, angles, words and connectors. Only a
+  // picture may touch the edge of the page. Other things get some air.
+  extent(source,M,air=0) {
+    const {flush:p,ink:q}=M.engine.extent(source,M.assets);
+    return p||q?[0,1,2,3].map(i=>{const s=i<2?-1:1;return !q?p[i]:p&&p[i]*s>=q[i]*s?p[i]:q[i]+s*air}):null;
   },
-  widen:(source,M,dx,dy)=>source.replace(/^(\s*slide\b[^\n]*?\bsize\s*=\s*)\[[^\]]*\]/m,'$1'+list([M.width+dx,M.height+dy])),
+  // Change the page by whole units on each side and keep the drawing in place.
+  frame(source,M,[left,top,right,bottom]) {
+    source=this.settle(source,M);
+    const N=this.read(source,M),w=Math.max(40,N.width+left+right),h=Math.max(40,N.height+top+bottom);
+    for(const x of N.items.values()){
+      const at=this.get(x,'at'),size=this.get(x,'size'),b=N.bounds[x.id];
+      if(x.parent||x.note||this.get(x,'ref')!==undefined)continue;
+      source=this.put(source,M,{k:'item',id:x.id},q=>{
+        // Shares of the page would change along with it.
+        if(b&&/%/.test(size??''))q=this.set(q,'size',this.span(q,b.slice(2)));
+        return /^\[/.test(at??'')?this.set(q,'at',list(numbers(at).map((v,i)=>+((/%/.test(at)?v/100*[N.width,N.height][i]:v)+[left,top][i]).toFixed(2)))):q;
+      });
+    }
+    source=this.setPage(source,w,h);
+    // Notes choose their place by the page. Hold those that would jump.
+    const now=this.read(source,M).placed;
+    for(const o of N.placed){
+      const q=now.find(q=>q.id===o.id);
+      if(o.offset&&q?.offset&&Math.hypot(o.offset[0]-q.offset[0],o.offset[1]-q.offset[1])>1)source=this.put(source,M,{k:'item',id:o.id},x=>this.set(x,'offset',list(o.offset.map(Math.round))));
+    }
+    return source;
+  },
+  fit(source,M) {
+    // A layout may center itself again on the new page, so look twice.
+    for(let i=0;i<3;i++){
+      const N=this.read(source,M),e=this.extent(source,M,pageAir);
+      if(!e)return source;
+      const by=[-Math.floor(e[0]),-Math.floor(e[1]),Math.ceil(e[2])-N.width,Math.ceil(e[3])-N.height];
+      if(by.every(v=>!v))break;
+      source=this.frame(source,M,by);
+    }
+    return source;
+  },
+  // Extend the page where a change has pushed something over its edge. What was
+  // cut off before stays so, because the author may want it that way.
+  room(source,M) {
+    try{
+      const N=this.read(source,M);
+      if(!this.sized(N)||this.slots(N))return source;
+      const over=(e,P)=>e?[-e[0],-e[1],e[2]-P.width,e[3]-P.height]:[0,0,0,0];
+      const now=over(this.extent(source,M),N),old=over(this.extent(M.lines.join('\n'),M),M),want=over(this.extent(source,M,pageAir),N);
+      const by=now.map((v,i)=>v>Math.max(0,old[i])+.5?Math.ceil(want[i]):0);
+      return by.some(Boolean)?this.frame(source,M,by):source;
+    }catch{return source}
+  },
   // Swap places in an automatic layout.
   reorder(source,M,id,other) {
     const a=M.items.get(id),b=M.items.get(other);
@@ -6737,8 +6818,8 @@ const figure={
 };
 
 // What can be done to an Orbfin figure, in the same form as mermaidAdapter.
-const figureShapes=[['box','Rectangle'],['circle','Circle'],['ellipse','Ellipse'],['diamond','Diamond'],['triangle','Triangle'],['cylinder','Cylinder'],['cloud','Cloud'],['callout','Speech bubble'],['arrow','Block arrow'],['star','Star'],['text','Words']];
-const pictureTypes=['image','focus','zoom'];
+const figureShapes=[['line','Straight line'],['box','Rectangle'],['circle','Circle'],['ellipse','Ellipse'],['diamond','Diamond'],['triangle','Triangle'],['polygon','Polygon'],['cylinder','Cylinder'],['cloud','Cloud'],['callout','Speech bubble'],['arrow','Block arrow'],['star','Star'],['text','Words']];
+const pictureTypes=['image','focus','zoom'],polygonSides=[3,4,5,6,7,8,10,12];
 const figureAdapter={
   language:'orbfin',kind:'orbfin',
   hits(M,svg) {
@@ -6750,7 +6831,9 @@ const figureAdapter={
     }
     for(const id of M.order){
       const x=M.items.get(id),el=pick('[data-node="'+id+'"]'),b=M.bounds[id];
-      if(el&&b)out.push({key:{k:'item',id},line:x.line,target:id,el,box:b,note:x.note?x:null,back:id===M.photo,node:!x.note&&!pictureTypes.includes(x.type),turn:pictureTypes.includes(x.type)||x.note?0:+figure.get(x,'rotate')||0});
+      // A thin line needs a wider area to press.
+      if(el&&x.type==='line'){const wide=el.querySelector('line').cloneNode();wide.setAttribute('style','stroke:transparent;stroke-width:18;stroke-dasharray:none;pointer-events:stroke');el.append(wide)}
+      if(el&&b)out.push({key:{k:'item',id},line:x.line,target:id,el,box:b,note:x.note?x:null,back:id===M.photo,node:!x.note&&x.type!=='line'&&!pictureTypes.includes(x.type),turn:pictureTypes.includes(x.type)||x.note?0:+figure.get(x,'rotate')||0});
     }
     return out;
   },
@@ -6792,7 +6875,7 @@ const figureAdapter={
   add(source,M,type,at) {
     source=figure.settle(source,M);
     const [x,y]=this.spot(M,at),id=freshId(source,'s');
-    const size={circle:'90',star:'90',ellipse:'[130,80]',diamond:'[130,90]',triangle:'[110,90]',cylinder:'[100,100]',cloud:'[150,90]',arrow:'[150,50]',callout:'[170,80]'}[type]??'[140,70]';
+    const size={line:'200',polygon:'[110,110] sides=6',circle:'90',star:'90',ellipse:'[130,80]',diamond:'[130,90]',triangle:'[110,90]',cylinder:'[100,100]',cloud:'[150,90]',arrow:'[150,50]',callout:'[170,80]'}[type]??'[140,70]';
     const text={box:T('Box'),callout:T('A word'),cylinder:T('Storage'),cloud:T('Cloud'),text:T('Words')}[type];
     const line=id+': '+type+(text?' '+JSON.stringify(text):'')+' at='+list([x,y].map(Math.round))+(type==='text'?' font=20 bold':' size='+size+' color=blue');
     return {source:figure.append(source,line),select:{k:'item',id},edit:!!text};
@@ -6835,9 +6918,9 @@ const figureAdapter={
   },
   next(source,M,id,at) {
     source=figure.settle(source,M);M=figure.read(source,M);
-    const b=M.bounds[id],[u,v]=directions[at],w=freshId(source,'s'),x=b[0]+u*(b[2]/2+120),y=b[1]+v*(b[3]/2+85),low=M.slide===null?-Infinity:1;
+    const b=M.bounds[id],[u,v]=directions[at],w=freshId(source,'s'),x=b[0]+u*(b[2]/2+120),y=b[1]+v*(b[3]/2+85),low=M.slide===null||figure.sized(M)&&!figure.slots(M)?-Infinity:1;
     source=figure.append(source,w+': box '+JSON.stringify(T('Box'))+' at='+list([Math.max(60*low,x),Math.max(30*low,y)].map(Math.round))+' size=[120,60] color=blue',id+' -> '+w);
-    return {source:figure.grow(source,M),select:{k:'item',id:w},edit:true};
+    return {source,select:{k:'item',id:w},edit:true};
   },
   joins:(key,hit)=>key.k==='item'&&!!hit?.node,
   connect(source,a,b,from,to,M) {
@@ -6887,8 +6970,15 @@ const figureAdapter={
   shapeItems(M) {
     return [...figureShapes.map(([type,label])=>({label:T(label),icon:type,run:(s,p)=>this.add(s,M,type,p)})),{divider:true},{label:T('Picture…'),icon:'open',pick:(name,a)=>(s,p)=>this.placeImage(s,M,name,a,p)}];
   },
+  // Free space around the drawing.
+  margin(M,select=null) {
+    if(M.slide===null||figure.slots(M))return [];
+    const wider=(label,...by)=>({label:T(label),run:s=>({source:figure.frame(s,M,by),select})});
+    return [{label:T('Margin'),icon:'frame',plain:true,whole:true,items:[{label:T('Fit to content'),run:s=>({source:figure.fit(s,M),select})},{divider:true},
+      wider('Wider',0,0,220,0),wider('Taller',0,0,0,160),wider('Wider on the left',220,0,0,0),wider('Taller at the top',0,160,0,0)]}];
+  },
   adds(M) {
-    return [...(M.photo?[{label:T('Annotation'),icon:'explain',items:this.noteKinds(M,M.photo)}]:[]),{label:T('Shape'),icon:'shapes',items:this.shapeItems(M)}];
+    return [...(M.photo?[{label:T('Annotation'),icon:'explain',items:this.noteKinds(M,M.photo)}]:[]),{label:T('Shape'),icon:'shapes',items:this.shapeItems(M)},...this.margin(M)];
   },
   tools(M,key) {
     const x=figure.look(M,key);
@@ -6898,14 +6988,14 @@ const figureAdapter={
     const color={label:T('Color'),icon:'color',items:swatches(figure.hue(x)??(x.note?x.type==='image'?'gray':'red':undefined),c=>s=>({source:figure.paint(s,M,key,c),select:key}))};
     if(key.k==='edge')return [text,{label:T('Line'),icon:'dash',items:[['->','Arrow'],['<->','Arrows at both ends'],['--','Line only']].map(([arrow,label])=>({label:T(label),on:x.arrow===arrow,run:put(q=>({...q,arrow}))}))},
       flag('dashed','Dashed','dash'),color,{label:T('Annotate'),icon:'explain',run:s=>A.addNote(s,M,x.from+'->'+x.to,'note')},remove];
-    const swap={label:T('Replace picture…'),icon:'open',pick:(name,a)=>s=>{const b=M.bounds[key.id];return {source:figure.grow(figure.put(s,M,key,q=>figure.set(figure.set(q,'src',JSON.stringify(name)),'size',list([b[2],b[2]*a.h/a.w].map(Math.round)))),M),select:key,say:T('Replaced the picture. Check where the annotations point.')}}};
+    const swap={label:T('Replace picture…'),icon:'open',pick:(name,a)=>s=>{const b=M.bounds[key.id];return {source:figure.put(s,M,key,q=>figure.set(figure.set(q,'src',JSON.stringify(name)),'size',list([b[2],b[2]*a.h/a.w].map(Math.round)))),select:key,say:T('Replaced the picture. Check where the annotations point.')}}};
     if(x.note){
       const target={label:T('Change target'),icon:'right',go:f=>f.aim(T('Press what this annotation is about. Esc cancels.'),hit=>f.act(s=>A.connect(s,key,hit.key,null,hit.target,f.model)))};
       return [...(x.type==='note'||x.type==='badge'?[text]:[]),...(x.type==='image'?[{label:T('Annotate'),icon:'explain',items:this.noteKinds(M,key.id)},swap]:[]),color,...(x.type==='frame'?[flag('dashed','Dashed','dash')]:[]),
         ...(figure.get(x,'offset')&&x.type!=='frame'?[{label:T('Reset position'),icon:'undo',run:put(q=>figure.set(q,'offset',null))}]:[]),target,remove];
     }
     if(x.type==='image')return [{label:T('Annotate here'),icon:'explain',items:this.noteKinds(M,key.id)},swap,
-      ...(M.slide!==null&&key.id===M.photo?[{label:T('Margin'),icon:'frame',items:[{label:T('Wider'),run:s=>({source:figure.widen(s,M,220,0),select:key})},{label:T('Taller'),run:s=>({source:figure.widen(s,M,0,160),select:key})},{label:T('Fit to content'),run:s=>({source:figure.grow(s,M,true),select:key})}]}]:[]),remove];
+      ...(key.id===M.photo?this.margin(M,key):[]),remove];
     if(x.type==='focus'||x.type==='zoom'){
       const {region}=figure.detail(M,key.id),r=M.items.get(region),now=figure.get(r,'round')?'round':figure.get(r,'radius')?'soft':'';
       return [text,color,{label:T('Outline'),icon:'box',items:[['','Rectangle'],['soft','Rounded'],['round','Circle']].map(([v,label])=>({label:T(label),on:now===v,run:s=>{
@@ -6914,9 +7004,11 @@ const figureAdapter={
       }}))},remove];
     }
     const free=figure.free(M,x),turn=+figure.get(x,'rotate')||0;
-    return [...(x.block?[]:[text]),color,{label:T('Annotate'),icon:'explain',items:[...this.noteKinds(M,key.id),{label:T('Picture…'),icon:'open',pick:(name,a)=>s=>A.addImage(s,M,key.id,name,a)}]},
-      ...(x.type==='text'||x.block?[]:[flag('solid','Fill','fill'),flag('dashed','Dashed','dash'),
-        ...(figure.get(x,'points')?[]:[{label:T('Kind of shape'),icon:'diamond',items:figureShapes.filter(([t])=>t!=='text').map(([type,label])=>({label:T(label),icon:type,on:x.type===type,run:put(q=>({...q,type}))}))}])]),
+    const line=x.type==='line',sides=x.type==='polygon'&&!figure.get(x,'points');
+    return [...(x.block||line?[]:[text]),color,{label:T('Annotate'),icon:'explain',items:[...this.noteKinds(M,key.id),{label:T('Picture…'),icon:'open',pick:(name,a)=>s=>A.addImage(s,M,key.id,name,a)}]},
+      ...(line?[flag('dashed','Dashed','dash')]:x.type==='text'||x.block?[]:[flag('solid','Fill','fill'),flag('dashed','Dashed','dash'),
+        ...(sides?[{label:T('Corners'),icon:'polygon',items:polygonSides.map(n=>({label:String(n),on:(+figure.get(x,'sides')||6)===n,run:put(q=>figure.set(q,'sides',n))}))}]:[]),
+        ...(figure.get(x,'points')?[]:[{label:T('Kind of shape'),icon:'diamond',items:figureShapes.filter(([t])=>!['text','line'].includes(t)).map(([type,label])=>({label:T(label),icon:type,on:x.type===type,run:put(q=>figure.set({...q,type},'sides',type==='polygon'?+figure.get(q,'sides')||6:null))}))}])]),
       ...(free?[{label:T('Rotate'),icon:'rotate',menu:true,items:[0,45,90,135,180,-45,-90].map(a=>({label:a+'°',on:turn===a,run:put(q=>figure.set(q,'rotate',a||null))}))},
         {label:T('Duplicate'),icon:'copy',run:s=>{
           const id=freshId(s,key.id.replace(/\d+$/,'')||'s'),out=figure.settle(s,M),b=M.bounds[key.id],q=figure.read(out,M).items.get(key.id);
@@ -6930,7 +7022,7 @@ const figureAdapter={
         }}))}]:[]),remove];
   },
   handles(M,key,hit) {
-    if(!this.joins(key,hit)||M.items.get(key.id).block||M.items.get(key.id).type==='text')return [];
+    if(!this.joins(key,hit)||M.items.get(key.id).block||['text','line'].includes(M.items.get(key.id).type))return [];
     const free=!M.items.get(key.id).parent;
     return ['n','e','s','w'].map(at=>({at,connect:true,label:T(free?'Press to add. Pull to a part to connect.':'Pull to a part to connect.'),run:s=>free?this.next(s,M,key.id,at):{source:s,select:key,say:T('Pull to a part to connect.')}}));
   },
@@ -6950,6 +7042,9 @@ const figureAdapter={
       return {box,apply:(s,cx,cy,w,h)=>figure.put(s,M,key,q=>figure.set(figure.set(q,'size',list([w/p[2]*100,h/p[3]*100].map(percent))),'at',list([(cx-p[0])/p[2]*100+50,(cy-p[1])/p[3]*100+50].map(percent))))};
     }
     if(!figure.free(M,x))return null;
+    // A line is held at its two ends. They set the length and the angle.
+    if(type==='line')return {box,ends:true,angle:+figure.get(x,'rotate')||0,apply:(s,cx,cy,w,angle)=>figure.put(figure.settle(s,M),M,key,q=>
+      figure.set(figure.set(figure.set(q,'size',+w.toFixed(1)),'rotate',+angle.toFixed(2)||null),'at',figure.get(q,'ref')===undefined?list([cx,cy].map(v=>+v.toFixed(1))):figure.place(M,q,cx,cy)))};
     const single=!/\[/.test(figure.get(x,'size')??'[')&&['circle','star','ring','burst','pin'].includes(type),picture=pictureTypes.includes(type);
     return {box,turn:picture?null:(s,a)=>figure.put(figure.settle(s,M),M,key,q=>figure.set(q,'rotate',a||null)),angle:picture?0:+figure.get(x,'rotate')||0,
       corners:type==='image'||type==='text'||single,keep:['image','zoom','text'].includes(type)||single,
@@ -6957,7 +7052,7 @@ const figureAdapter={
         s=figure.settle(s,M);
         if(type==='text')return figure.put(s,M,key,q=>figure.set(figure.set(figure.set(q,'size',null),'font',Math.max(8,Math.round((+figure.get(x,'font')||18)*w/b[2]))),'at',figure.place(M,q,cx,cy)));
         let out=figure.put(s,M,key,q=>figure.set(figure.set(q,'size',single?Math.round(w):figure.measure(M,q,w,h)),'at',figure.place(M,q,cx,cy)));
-        if(type==='image')return figure.grow(out,M);
+        if(type==='image')return out;
         if(type==='focus')return figure.match(out,M,key.id);
         if(type!=='zoom')return out;
         // Pulling one side of the enlargement shows more of the photograph.
@@ -7301,6 +7396,7 @@ class FigureEditor {
   }
   size() {
     const v=this.svg.viewBox.baseVal;
+    this.svg.classList.toggle('orbfin-page',this.svg.querySelector(':scope > g[clip-path]')!==null);
     this.svg.removeAttribute('height');this.svg.setAttribute('width','100%');
     this.svg.style.maxWidth=v.width+'px';this.svg.style.height='auto';
   }
@@ -7371,6 +7467,7 @@ class FigureEditor {
       if(r.source==null)return r.say&&this.say(r.say);
       let source=r.source.replace(/\s+$/,'')+before.match(/\s*$/)[0];
       if(source===before){if(r.select)this.select(r.select);if(r.say)this.say(r.say);return}
+      if(this.language==='orbfin')source=figure.room(source,this.model);
       const same=this.language==='mermaid'&&this.bodyOf(source)===this.bodyOf(before);let drawn=this.drawn;
       try{if(same)await this.collect(source);else drawn=await this.paint(source)}
       catch(e){return this.say(this.adapter.ascii&&r.renamed?T('Mermaid may not allow this name in this kind of diagram. Try letters and digits.'):T('Mermaid or Orbfin could not draw that, so nothing was changed.')+' '+messageOf(e).split('\n')[0])}
@@ -7532,9 +7629,9 @@ class FigureEditor {
     this.pluses=A.handles(this.model,h.key,h).map(d=>{const b=add('orbfin-plus',d.label,d.arrow?'↓':'+');b.place=d;this.pull(b,d);return b});
     this.ends=A.reconnect&&(h.path||h.part?.type==='edge')&&h.key.i!==undefined?['a','b'].map(end=>{const b=add('orbfin-end',T('Pull this end to another part.'),'');this.pullEnd(b,end);b.end=end;return b}):[];
     const Z=this.sizer=A.sizer?.(this.model,h.key,this.view)??null;
-    this.sizes=!Z?[]:[[-1,-1],[1,-1],[1,1],[-1,1],...(Z.corners?[]:[[0,-1],[1,0],[0,1],[-1,0]])].map(([x,y])=>{
-      const b=add('orbfin-size',T('Pull to change the size.'),''),angle=((Math.atan2(y,x)*180/Math.PI+(Z.angle??0))%180+180)%180;
-      b.grip=[x,y];b.style.cursor=['ew-resize','nwse-resize','ns-resize','nesw-resize'][Math.round(angle/45)%4];this.stretch(b);return b;
+    this.sizes=!Z?[]:(Z.ends?[[-1,0],[1,0]]:[[-1,-1],[1,-1],[1,1],[-1,1],...(Z.corners?[]:[[0,-1],[1,0],[0,1],[-1,0]])]).map(([x,y])=>{
+      const b=add(Z.ends?'orbfin-size orbfin-tip-end':'orbfin-size',T(Z.ends?'Pull to move this end. Shift turns in steps of 15°.':'Pull to change the size.'),''),angle=((Math.atan2(y,x)*180/Math.PI+(Z.angle??0))%180+180)%180;
+      b.grip=[x,y];b.style.cursor=Z.ends?'crosshair':['ew-resize','nwse-resize','ns-resize','nesw-resize'][Math.round(angle/45)%4];this.stretch(b);return b;
     });
     this.turn=Z?.turn?add('orbfin-turn',T('Pull to rotate. Shift turns in steps of 15°.'),glyph('rotate')):null;
     if(this.turn)this.spin(this.turn);
@@ -7648,7 +7745,10 @@ class FigureEditor {
   live(source,page,limit) {
     try{
       if(this.view)this.view.update(source);
-      else{this.stage.innerHTML=this.figureSVG(source);this.svg=this.stage.querySelector('svg');this.size()}
+      else{this.stage.innerHTML=this.figureSVG(source);this.svg=this.stage.querySelector('svg');this.size();
+        // Show what leaves the page. It grows after the release.
+        this.svg.querySelector(':scope > g[clip-path]')?.removeAttribute('clip-path');
+      }
       // Hold the page still under the pointer.
       this.svg.setAttribute('viewBox',page);this.svg.style.maxWidth=limit;
       this.source=source;this.read();
@@ -7688,6 +7788,16 @@ class FigureEditor {
       if(e.button)return;
       e.preventDefault();e.stopPropagation();
       const Z=this.sizer,{x,y,w,h}=Z.box,[u,v]=b.grip,a=(Z.angle??0)*Math.PI/180,c=Math.cos(a),s=Math.sin(a),base=this.source;
+      if(Z.ends)return this.drag(e,(dx,dy,ev)=>{
+        // The other end stays. Near an upright, level or diagonal line, snap.
+        const ox=x-u*w/2*c,oy=y-u*w/2*s;let X=x+u*w/2*c+dx-ox,Y=y+u*w/2*s+dy-oy,t=Math.atan2(Y,X)*180/Math.PI;
+        const step=ev.shiftKey?15:45,q=Math.round(t/step)*step,L=Math.max(8,Math.hypot(X,Y));
+        if(ev.shiftKey||!ev.altKey&&Math.abs(t-q)<3)t=q;
+        X=L*Math.cos(t*Math.PI/180);Y=L*Math.sin(t*Math.PI/180);
+        const turn=((t+(u<0?180:0)+180)%360+360)%360-180;
+        this.tip(Math.round(L)+' / '+Math.round(turn)+'°',ev);
+        return Z.apply(base,ox+X/2,oy+Y/2,L,turn);
+      });
       this.drag(e,(dx,dy,ev)=>{
         const px=dx*c+dy*s,py=-dx*s+dy*c;let W=Math.max(12,w+u*px),H=Math.max(12,h+v*py);
         if(u&&v&&(Z.keep||ev.shiftKey)){const k=Math.max(12/Math.min(w,h),((w+u*px)*w+(h+v*py)*h)/(w*w+h*h));W=w*k;H=h*k}
@@ -7831,7 +7941,7 @@ class FigureEditor {
     if(!h){
       this.select(null);
       const {onInsert}=this.options,go=items=>items.map(i=>i.divider?i:{...i,...(i.items?{items:go(i.items)}:{go:i.run})});
-      const adds=M&&!this.failed?A.adds(M,this.source,this).flatMap(a=>a.items&&this.language==='orbfin'&&!M.photo?a.items:[a]):!this.failed&&!this.svg?go(this.kinds(f=>this.fill(f))):[];
+      const adds=M&&!this.failed?A.adds(M,this.source,this).flatMap(a=>a.items&&this.language==='orbfin'&&!M.photo&&!a.whole?a.items:[a]):!this.failed&&!this.svg?go(this.kinds(f=>this.fill(f))):[];
       const more=onInsert&&this.bodyOf(this.source).trim()?[{label:T('Insert another figure below'),icon:'shapes',items:go(this.kinds(f=>onInsert(f,this),true))}]:[];
       return [...adds,...(adds.length?[{divider:true}]:[]),...more,{label:T('Source'),icon:'code',go:()=>this.toggleSource()},{label:T('Copy source'),icon:'copy',go:async()=>{
         try{await navigator.clipboard.writeText('```'+this.language+'\n'+this.source.replace(/\n$/,'')+'\n```');this.say(T('Copied.'))}catch{this.say(T('Could not copy.'))}
