@@ -1,6 +1,6 @@
-// Four things: an editor for a whole note, with its figures in place, figures in
-// the Markdown preview, an editor for one figure beside the text, and commands
-// that put new figures into a note.
+// Five things: an editor for a whole note, with its figures in place, figures in
+// the Markdown preview and in VS Code's own Markdown Editor, an editor for one
+// figure beside the text, and commands that put new figures into a note.
 'use strict';
 const path=require('node:path');
 const vscode=require('vscode');
@@ -9,6 +9,7 @@ const {samples,pictureFigure}=require('./lib/dist/orbfin-editor.cjs');
 const {loadAssets}=require('./lib/node/assets.cjs');
 const {FigurePanel}=require('./src/panel.cjs');
 const {NoteViews}=require('./src/view.cjs');
+const {BlockEditors,builtIn}=require('./src/block.cjs');
 const {isNote,figures,folderOf,readPicture,storePicture,replace,insertAt}=require('./src/note.cjs');
 const {t,japanese}=require('./src/words.cjs');
 
@@ -20,10 +21,12 @@ function load(source,env,language) {
 }
 // A Mermaid diagram with annotations is drawn by the preview script of this
 // extension. Other Mermaid extensions and VS Code draw in their own ways and
-// would drop the annotations, so the block is taken before they see it.
+// would drop the annotations, so the block is taken before they see it. Where
+// nothing else draws Mermaid, every block is taken.
+const alone=()=>!builtIn()&&!vscode.extensions.all.some(e=>/mermaid/i.test(e.id));
 function annotatedMermaid(md) {
   md.core.ruler.push('orbfin_mermaid',state=>{
-    for(const t of state.tokens)if(t.type==='fence'&&/^mermaid\b/i.test(t.info.trim())&&annotated(t.content))t.type='orbfin_mermaid';
+    for(const t of state.tokens)if(t.type==='fence'&&/^mermaid\b/i.test(t.info.trim())&&(annotated(t.content)||alone()))t.type='orbfin_mermaid';
   });
   md.renderer.rules.orbfin_mermaid=(tokens,i,options,env)=>{
     const source=tokens[i].content,e=md.utils.escapeHtml,names=assetNames(source,'mermaid');
@@ -47,6 +50,13 @@ function menuContext(md) {
 const say=text=>void vscode.window.showInformationMessage(text);
 const activeNote=()=>[vscode.window.activeTextEditor,...vscode.window.visibleTextEditors].find(e=>e&&isNote(e.document));
 
+// VS Code's own Markdown Editor does not tell extensions where its cursor is.
+async function chooseFigure(panel,uri) {
+  const document=await vscode.workspace.openTextDocument(uri),all=figures(document);
+  if(!all.length)return say(t('This note has no figure yet.'));
+  const picked=all.length>1?await vscode.window.showQuickPick(all.map(f=>({label:f.source.split('\n').find(l=>l.trim())?.trim()||t('Empty figure'),description:f.language==='mermaid'?'Mermaid':'Orbfin',detail:t('Line {0}',document.positionAt(f.start).line+1),figure:f})),{title:t('Edit a figure')}):{figure:all[0]};
+  if(picked)await panel.open(document,picked.figure.start);
+}
 // From a CodeLens, the menu of the text, the menu of the preview or the palette.
 async function editFigure(panel,uri,start) {
   if(uri instanceof vscode.Uri&&typeof start==='number')return panel.open(await vscode.workspace.openTextDocument(uri),start);
@@ -59,6 +69,8 @@ async function editFigure(panel,uri,start) {
     }
     return say(t('The text of this figure has changed. Open the note and try again.'));
   }
+  const tab=vscode.window.tabGroups.activeTabGroup.activeTab?.input;
+  if(tab?.viewType===BlockEditors.host)return chooseFigure(panel,tab.uri);
   const editor=activeNote();
   if(!editor)return say(t('Open a Markdown file first.'));
   const all=figures(editor.document),at=editor.document.offsetAt(editor.selection.active);
@@ -165,7 +177,7 @@ class Links {
 }
 
 exports.activate=context=>{
-  const panel=new FigurePanel(context.extensionUri),links=new Links(),notes=new NoteViews(context.extensionUri),add=(...all)=>context.subscriptions.push(...all);
+  const panel=new FigurePanel(context.extensionUri),links=new Links(),blocks=new BlockEditors(context.extensionUri,panel),notes=new NoteViews(context.extensionUri),add=(...all)=>context.subscriptions.push(...all);
   const command=(name,run)=>add(vscode.commands.registerCommand('orbfin.'+name,run));
   command('editFigure',(uri,start)=>editFigure(panel,uri,start));
   command('insertFigure',()=>notes.active?notes.active.post({type:'insert'}):insertFigure(panel));
@@ -178,10 +190,10 @@ exports.activate=context=>{
   command('useForMarkdown',()=>notes.useAlways());
   command('openText',()=>notes.text());
   command('previewNote',()=>notes.preview());
-  add(panel,notes.register(),links.changed,vscode.languages.registerCodeLensProvider([{language:'markdown'},{language:'orbfin'}],links),
+  add(panel,blocks,notes.register(),links.changed,vscode.languages.registerCodeLensProvider([{language:'markdown'},{language:'orbfin'}],links),
     vscode.workspace.onDidChangeConfiguration(e=>{
       if(e.affectsConfiguration('orbfin'))links.changed.fire();
-      if(e.affectsConfiguration('orbfin.language')){notes.relabel();panel.relabel()}
+      if(e.affectsConfiguration('orbfin.language')){notes.relabel();panel.relabel();blocks.relabel()}
     }));
-  return {extendMarkdownIt:md=>md.use(markdownIt,{assets:(source,env)=>load(source,env,'orbfin')}).use(menuContext).use(annotatedMermaid)};
+  return {markdownCodeBlockEditors:blocks.api,extendMarkdownIt:md=>md.use(markdownIt,{assets:(source,env)=>load(source,env,'orbfin')}).use(menuContext).use(annotatedMermaid)};
 };

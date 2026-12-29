@@ -29,6 +29,19 @@
     "markdown.markdownItPlugins": true,
     "markdown.previewStyles": ["./lib/dist/orbfin-embed.css", "./src/preview.css"],
     "markdown.previewScripts": ["./lib/preview.js"],
+    "markdown.codeBlockEditorProviders": [
+      {
+        "id": "orbfin", "selector": {"language": "orbfin"}, "source": {"kind": "exportApi", "apiVersion": 2}, "contentType": "text",
+        "insertActions": [
+          {"label": "%block.choose%", "content": ""},
+          {"label": "%block.blank%", "content": "%block.blank.source%"},
+          {"label": "%block.sketch%", "content": "%block.sketch.source%"},
+          {"label": "%block.force%", "content": "%block.force.source%"},
+          {"label": "%block.layout%", "content": "%block.layout.source%"}
+        ]
+      },
+      {"id": "mermaid", "selector": {"languagePrefix": "mermaid"}, "source": {"kind": "exportApi", "apiVersion": 2}, "contentType": "text"}
+    ],
     "commands": [
       {"command": "orbfin.openSample", "title": "%command.openSample%", "category": "Orbfin"},
       {"command": "orbfin.newNote", "title": "%command.newNote%", "shortTitle": "%command.newNote.short%", "category": "Orbfin"},
@@ -96,7 +109,8 @@
       "editor/title": [
         {"command": "orbfin.openNote", "when": "editorLangId == markdown && resourceScheme == file && activeCustomEditorId != orbfin.note && !isInDiffEditor", "group": "navigation@0"},
         {"command": "orbfin.previewNote", "when": "activeCustomEditorId == orbfin.note", "group": "navigation@0"},
-        {"command": "orbfin.openText", "when": "activeCustomEditorId == orbfin.note", "group": "navigation@1"}
+        {"command": "orbfin.openText", "when": "activeCustomEditorId == orbfin.note", "group": "navigation@1"},
+        {"command": "orbfin.editFigure", "when": "activeCustomEditorId == vscode.markdown.editor", "group": "navigation@0"}
       ],
       "file/newFile": [{"command": "orbfin.newNote", "group": "file"}],
       "explorer/context": [
@@ -246,7 +260,7 @@
   "devDependencies": {
     "@codemirror/autocomplete": "6.20.4", "@codemirror/commands": "6.11.2", "@codemirror/lang-javascript": "6.2.5", "@codemirror/lang-json": "6.0.2", "@codemirror/lang-markdown": "6.5.3",
     "@codemirror/lang-python": "6.2.1", "@codemirror/lang-yaml": "6.1.4", "@codemirror/language": "6.13.1", "@codemirror/legacy-modes": "6.5.5", "@codemirror/search": "6.7.3",
-    "@codemirror/state": "6.7.6", "@codemirror/view": "6.44.5", "@lezer/highlight": "1.2.5", "@vscode/vsce": "4.1.1", "esbuild": "0.28.2", "mermaid": "13.0.0"
+    "@codemirror/state": "6.7.6", "@codemirror/view": "6.44.5", "@lezer/highlight": "1.2.5", "@vscode/vsce": "4.1.1", "@vscode/web-editors": "0.0.2-189", "esbuild": "0.28.2", "mermaid": "13.0.0"
   },
   "files": ["extension.cjs", "src/*.cjs", "src/preview.css", "lib", "l10n", "media", "sample", "syntaxes", "package.nls*.json", "README.md", "README.ja.md", "CHANGELOG.md", "LICENSE"]
 }

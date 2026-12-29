@@ -78,5 +78,14 @@
   "walk.insert.title": "いろいろな図を挿入する",
   "walk.insert.text": "Markdown のファイルで右クリックし、「図 (Orbfin)」を選びます。フローチャートからポンチ絵まで、30種類以上あります。\n[図を挿入](command:orbfin.insertFigure)",
   "walk.insert.image": "media/insert.ja.jpg",
-  "walk.insert.alt": "空のブロックと、挿入できる図の一覧"
+  "walk.insert.alt": "空のブロックと、挿入できる図の一覧",
+  "block.choose": "図 (Orbfin)…",
+  "block.blank": "白紙から描く (Orbfin)",
+  "block.blank.source": "figure annotation \"新しい図\"\nslide size=[900,480]\ns1: box \"箱\" at=[300,240] size=[160,80] color=blue\ns2: circle \"丸\" at=[600,240] size=110 color=mint\ns1 -> s2",
+  "block.sketch": "ポンチ絵 (Orbfin)",
+  "block.sketch.source": "figure annotation \"コンベア上のワークを上から撮るポンチ絵\"\nslide size=[900,520]\nview: polygon at=[400,275] size=[240,230] points=[[42,0],[58,0],[100,100],[0,100]] fill=#FFF3B0 border=#E0A800 alpha=60 dashed\ncam: box \"カメラ\" at=[400,80] size=[120,70] color=navy solid bold\nlens: trapezoid at=[400,138] size=[60,34] color=gray solid\nlight1: box \"照明\" at=[215,250] size=[90,34] color=amber solid rotate=-35\nlight2: box \"照明\" at=[585,250] size=[90,34] color=amber solid rotate=35\nwork: box \"ワーク\" at=[400,380] size=[150,40] color=mint solid bold\nbelt: box at=[400,416] size=[640,28] color=gray solid\nr1: circle at=[100,416] size=52 color=gray\nr2: circle at=[700,416] size=52 color=gray\nflow: arrow \"搬送\" at=[400,480] size=[180,44] color=blue\npc: box \"判定用PC\" at=[770,130] size=[140,64] color=blue\ncam -> pc \"画像\"",
+  "block.force": "力の図 (Orbfin)",
+  "block.force.source": "figure annotation \"斜面で静止する物体に働く三つの力\"\nslide size=[720,460]\nslope: polygon at=[340,250] size=[520,300] points=[[0,100],[100,100],[100,0]] color=gray\nblock: box at=[303,227] size=[110,76] rotate=-30 color=blue\no: circle at=[303,227] size=8 color=navy solid\ng: circle at=[303,347] size=2 color=red\nk: circle at=[238,115] size=2 color=blue\nr: circle at=[407,167] size=2 color=mint\no -> g color=red stroke=4 route=direct\no -> k color=blue stroke=4 route=direct\no -> r color=mint stroke=4 route=direct\ntg: text \"重力 W\" at=[350,350] ink=#cc2f26 bold font=18\ntk: text \"垂直抗力 N\" at=[238,92] ink=#1f5fd6 bold font=18\ntr: text \"摩擦力 f\" at=[440,140] ink=#0b8a6a bold font=18",
+  "block.layout": "机の配置図 (Orbfin)",
+  "block.layout.source": "figure annotation \"作業場の配置\"\nslide size=[900,500]\nroom: box at=[450,250] size=[840,440] border=#59637a stroke=4 outline\nd1: box \"受付\" at=[170,130] size=[180,90] color=blue\nd2: box \"組み立て\" at=[450,130] size=[220,90] color=mint\nd3: box \"検査\" at=[740,130] size=[180,90] color=amber\nstock: cylinder \"部品棚\" at=[170,360] size=[120,120] color=purple\nexit: box \"出荷口\" at=[740,390] size=[180,70] color=navy solid\nd1 -> d2\nd2 -> d3\nstock -> d2\nd3 -> exit"
 }

@@ -32,6 +32,12 @@ Open a Markdown file you already have with the book button at the top right, or 
 
 **Preview.** The built-in Markdown preview shows the figures and annotations. They stay when another Mermaid extension is installed. Right-click a figure there to edit it.
 
+**VS Code's own Markdown Editor (experimental).** Checked with VS Code 1.151. Right-click a file, choose **Open With...** and **Markdown Editor**, then switch to editing with the pencil.
+
+- Figures, annotated pictures and sketches in `orbfin` blocks can be edited in place. Insert them with **+** on an empty line (`Alt+Insert`), under **Blocks**.
+- VS Code draws the `mermaid` blocks there, without annotations and moved parts. The pencil button at the top right, **Edit Figure with the Mouse**, opens a diagram beside the note.
+- To edit Mermaid diagrams in place too, search for `@builtin mermaid` in the Extensions view, disable **Mermaid Markdown Features** and restart. Orbfin then draws Mermaid in the Markdown preview. Diagrams in other places, such as chat, are no longer drawn.
+
 ## How it is stored
 
 Annotations on a Mermaid diagram are comment lines. Viewers without Orbfin, such as GitHub, skip them and still draw the diagram.

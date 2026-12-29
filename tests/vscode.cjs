@@ -42,7 +42,8 @@ const vscode={Uri,Range,Position,EventEmitter,ViewColumn:{One:1,Beside:-2},EndOf
     applyEdit:async e=>{const d=documents.find(d=>d.uri.toString()===e.uri.toString());for(const {range,text} of e.all.reverse())d.edit(d.offsetAt(range.start),d.offsetAt(range.end),text);return true},
     onWillSaveTextDocument:saving.event,
     fs:{stat:async u=>fs.statSync(u.fsPath),copy:async(a,b)=>{fs.mkdirSync(path.dirname(b.fsPath),{recursive:true});fs.copyFileSync(a.fsPath,b.fsPath)},writeFile:async(u,b)=>{fs.mkdirSync(path.dirname(u.fsPath),{recursive:true});fs.writeFileSync(u.fsPath,b)}}},
-  window:{registerCustomEditorProvider:(_,p)=>{provider=p;return {dispose(){}}},get activeTextEditor(){return editor},get visibleTextEditors(){return editor?[editor]:[]},onDidChangeTextEditorSelection:selected.event,setStatusBarMessage(){},
+  extensions:{all:[],getExtension:id=>vscode.extensions.all.find(e=>e.id===id)},
+  window:{tabGroups:{activeTabGroup:{}},registerCustomEditorProvider:(_,p)=>{provider=p;return {dispose(){}}},get activeTextEditor(){return editor},get visibleTextEditors(){return editor?[editor]:[]},onDidChangeTextEditorSelection:selected.event,setStatusBarMessage(){},
     showInformationMessage:async()=>undefined,showWarningMessage:async()=>undefined,showQuickPick:async items=>items.find(answer),showOpenDialog:async()=>[answer],showTextDocument:async()=>editor,
     createWebviewPanel:()=>{
       const got=new EventEmitter(),ended=new EventEmitter();
@@ -57,7 +58,7 @@ Module._load=(name,...rest)=>name==='vscode'?vscode:load(name,...rest);
   // ---- Words ----
   const pack=JSON.parse(read('package.json')),keys=[...JSON.stringify(pack).matchAll(/"%([\w.]+)%"/g)].map(m=>m[1]);
   for(const f of ['package.nls.json','package.nls.ja.json'])assert.deepEqual(Object.keys(JSON.parse(read(f))).sort(),[...new Set(keys)].sort(),f);
-  const words=['extension.cjs','src/panel.cjs','src/note.cjs','src/view.cjs'].flatMap(f=>[...read(f).matchAll(/\bt\('((?:[^'\\]|\\.)*)'/g)].map(m=>m[1]));
+  const words=['extension.cjs','src/panel.cjs','src/note.cjs','src/view.cjs','src/block.cjs'].flatMap(f=>[...read(f).matchAll(/\bt\('((?:[^'\\]|\\.)*)'/g)].map(m=>m[1]));
   assert.deepEqual(Object.keys(JSON.parse(read('l10n/bundle.l10n.ja.json'))).sort(),[...new Set(words)].sort());
 
   // Every figure has a place in the tree of the menu, and stays out of the palette.
@@ -70,12 +71,19 @@ Module._load=(name,...rest)=>name==='vscode'?vscode:load(name,...rest);
   assert.equal(submenus.slice(1).flatMap(m=>menus[m.id]).length,kinds.length);
   assert.equal(submenus.slice(1).every(m=>menus['orbfin.menu'].some(i=>i.submenu===m.id)),true);
 
+  // The insert menu of VS Code's own Markdown Editor offers the same figures.
+  // A second provider for exactly mermaid would turn off that of VS Code.
+  const blocks=pack.contributes['markdown.codeBlockEditorProviders'],shapes=samples.filter(s=>s.language==='orbfin');
+  assert.deepEqual(blocks.map(b=>b.selector),[{language:'orbfin'},{languagePrefix:'mermaid'}]);
+  assert.deepEqual(blocks[0].insertActions.slice(1).map(a=>a.content),shapes.map(s=>'%block.'+s.id+'.source%'));
+  for(const s of shapes){assert.equal(JSON.parse(read('package.nls.json'))['block.'+s.id+'.source'],s.en??s.source);assert.equal(JSON.parse(read('package.nls.ja.json'))['block.'+s.id+'.source'],s.source)}
+
   const folder=fs.mkdtempSync(path.join(os.tmpdir(),'orbfin-'));
   fs.mkdirSync(path.join(folder,'pics'));fs.copyFileSync(path.join(dir,'sample/camera.jpg'),path.join(folder,'pics/my cam.jpg'));
   const start='# Note\r\n\r\n```mermaid\r\nflowchart LR\r\n  a[One] --> b[Two]\r\n```\r\n\r\n![Camera](pics/my%20cam.jpg)\r\n\r\n```js\r\n![no](a.png)\r\n```\r\n';
   const note=new Document(Uri.file(path.join(folder,'note.md')),start);
   editor={document:note,selection:{active:{line:0,character:0}}};
-  const {extendMarkdownIt}=require(path.join(dir,'extension.cjs')).activate({subscriptions:[],extensionUri:Uri.file(dir)});
+  const {extendMarkdownIt,markdownCodeBlockEditors}=require(path.join(dir,'extension.cjs')).activate({subscriptions:[],extensionUri:Uri.file(dir)});
   assert.equal(typeof extendMarkdownIt,'function');
   const links=lens.provideCodeLenses(note).map(l=>[l.command.command,l.range.start.line]);
   assert.deepEqual(links,[['orbfin.editFigure',2],['orbfin.annotatePicture',7]]);
@@ -174,9 +182,10 @@ Module._load=(name,...rest)=>name==='vscode'?vscode:load(name,...rest);
     assert.equal(view.title,'図: a.orbfin');settings.language='auto';
     await noteEditor(browser,folder);
     await preview(browser,extendMarkdownIt,folder);
+    await blockEditor(browser,markdownCodeBlockEditors.apiV2,folder);
     assert.deepEqual(problems,[]);
   }finally{await browser.close();fs.rmSync(folder,{recursive:true,force:true})}
-  console.log('VS Code extension passed: note editor, preview, links, panel, undo, pictures, insertion, empty blocks, Windows line ends and '+words.length+' phrases.');
+  console.log('VS Code extension passed: note editor, preview, blocks of the Markdown Editor, links, panel, undo, pictures, insertion, empty blocks, Windows line ends and '+words.length+' phrases.');
 })().catch(e=>{console.error(e);process.exitCode=1});
 
 // The Orbfin editor for a whole note, with the text document on the other side.
@@ -219,14 +228,18 @@ async function noteEditor(browser,folder) {
   settings.language='auto';
   assert.deepEqual(problems,[]);await page.close();
 }
+const mermaidOfCode={id:'vscode.mermaid-markdown-features'};
 // The Markdown preview, beside an extension that draws every Mermaid block itself.
 async function preview(browser,extend,folder) {
+  vscode.extensions.all=[mermaidOfCode];
   const rules=[],escapeHtml=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
   const md={core:{ruler:{push:(_,f)=>rules.push(f)}},utils:{escapeHtml},renderer:{rules:{fence:(t,i)=>'<pre class="other">'+escapeHtml(t[i].content)+'</pre>'},renderAttrs:t=>t.attrs.map(([k,v])=>' '+k+'="'+escapeHtml(v)+'"').join('')},use(f,o){f(this,o);return this}};
   extend(md);
   const fence=content=>({type:'fence',info:'mermaid',content,attrs:[['data-line','3']],attrJoin(k,v){this.attrs.push([k,v])}}),env={currentDocument:Uri.file(path.join(folder,'note.md'))};
   const html=source=>{const tokens=[fence(source)];for(const r of rules)r({tokens});return md.renderer.rules[tokens[0].type](tokens,0,{},env)};
   assert.match(html('flowchart LR\n a-->b\n'),/^<pre class="other">/,'plain diagrams stay with the others');
+  // Without any other extension for Mermaid, ours draws all of them.
+  vscode.extensions.all=[];assert.match(html('flowchart LR\n a-->b\n'),/orbfin-mermaid/);vscode.extensions.all=[mermaidOfCode];
   const source='flowchart LR\n  a[One] --> b[Two]\n%% orbfin n1: note "<Here>" labels b\n%% orbfin a image="pics/my cam.jpg"\n';
   const page=await browser.newPage(),problems=[];page.on('pageerror',e=>problems.push(e.message));page.on('console',m=>{if(m.type()==='error')problems.push(m.text())});
   await page.route('http://orbfin.test/**',r=>{const p=new URL(r.request().url()).pathname;return p==='/'?r.fulfill({contentType:'text/html',body:'<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src \'none\';img-src data:;style-src \'unsafe-inline\';script-src \'nonce-n1\'"><body class="vscode-light"><script nonce="n1">window.mermaid="theirs"</script><main>'+html(source)+'</main><script nonce="n1" src="/preview.js"></script>'}):r.fulfill({path:path.join(dir,'lib',p)})});
@@ -235,4 +248,56 @@ async function preview(browser,extend,folder) {
   // The preview is replaced on every edit. The drawing must be there before the next paint.
   assert.equal(await page.evaluate(html=>{document.querySelector('main').innerHTML=html;return Promise.resolve().then(()=>!!document.querySelector('.orbfin-mermaid svg'))},html(source)),true);
   assert.deepEqual(problems,[]);await page.close();
+}
+// VS Code's own Markdown Editor: the page of one block in a frame, with the
+// host side of the package that VS Code uses.
+async function blockEditor(browser,api,folder) {
+  assert.equal(api.getProvider('other'),undefined);
+  const modules=noteModules(),host=require(path.join(modules,'esbuild')).buildSync({stdin:{contents:`
+    import {WebEditorHost,WindowMessageTransport} from '@vscode/web-editors';
+    import {HubRpcConnection,JsonRpcChannel} from '@vscode/hubrpc';
+    window.start=(html,text)=>{
+      const frame=document.createElement('iframe'),heard=[];frame.style.cssText='width:800px;height:300px;border:0';document.body.append(frame);
+      const d=frame.contentDocument;d.open();
+      const connection=new HubRpcConnection(JsonRpcChannel.create(new WindowMessageTransport(window,frame.contentWindow)));
+      window.host=new WebEditorHost({connection,initialText:text,contentType:'text',hostTransport:{sendMessage:m=>window.toHost(m),onMessage:f=>{heard.push(f);return {dispose(){}}}}});
+      window.fromHost=m=>heard.forEach(f=>f(m));
+      host.onDidChangeText(({text})=>window.changed(text));
+      host.onDidReportSize(({height})=>{frame.style.height=height+'px'});
+      d.write(html);d.close();
+    };`,resolveDir:modules,loader:'js'},bundle:true,write:false,format:'iife',nodePaths:[modules],logLevel:'silent'}).outputFiles[0].text;
+  const at='```orbfin\n',doc=new Document(Uri.file(path.join(folder,'blocks.md')),'# Blocks\n\n'+at+'a: box "One" at=[100,100]\nphoto: image src="pics/my cam.jpg" at=[300,100] size=[160,120]\n```\n');
+  const provider=api.getProvider('orbfin');
+  assert.equal(provider.resolve({documentUri:doc.uri,language:'mermaidx'}),undefined);
+  const made=provider.resolve({documentUri:doc.uri,language:'orbfin'}),again=provider.resolve({documentUri:doc.uri,language:'orbfin'});
+  assert.equal(made.runtimeKey,again.runtimeKey);assert.notEqual(made.runtimeKey,provider.resolve({documentUri:Uri.file('/b.md'),language:'orbfin'}).runtimeKey);
+  const page=await browser.newPage({viewport:{width:900,height:900}}),got=new EventEmitter(),problems=[];page.setDefaultTimeout(8000);page.on('pageerror',e=>problems.push(e.message));
+  await page.exposeFunction('toHost',m=>got.fire(m));
+  // VS Code writes the text of the frame into the block.
+  const inner=()=>doc.text.match(/```(?:orbfin|mermaid)\n([^]*?)\n?```/);
+  await page.exposeFunction('changed',text=>{const m=inner(),from=m.index+m[0].indexOf('\n')+1;doc.edit(from,from+m[1].length,text)});
+  provider.createHostTransport({runtimeKey:made.runtimeKey,onDidReceiveMessage:got.event,sendMessage:m=>page.evaluate(m=>window.fromHost(m),m)});
+  await page.route('http://orbfin.test/**',r=>{const p=new URL(r.request().url()).pathname;return p==='/'?r.fulfill({contentType:'text/html',body:'<!doctype html><script>'+host.replace(/<\/script/g,'<\\/script')+'</script>'}):r.fulfill({path:path.join(dir,'lib',p)})});
+  await page.goto('http://orbfin.test/');
+  await page.evaluate(([html,text])=>start(html,text),[made.content.html.replace('<head>','<head><base href="http://orbfin.test/">'),inner()[1]]);
+  const frame=page.frameLocator('iframe'),until=async(f,what)=>{for(let i=0;i<100&&!f();i++)await page.waitForTimeout(50);assert.ok(f(),what+'\n'+doc.text)};
+  await frame.locator('.orbfin-stage svg').getByText('One').waitFor();
+  await frame.locator('.orbfin-stage image').first().waitFor({state:'attached'});
+  // Move a part, and take it back.
+  const place=await frame.locator('.orbfin-stage svg').getByText('One').boundingBox(),[x,y]=[place.x+place.width/2,place.y+place.height/2];
+  await page.mouse.move(x,y);await page.mouse.down();await page.mouse.move(x+40,y+30,{steps:5});await page.mouse.up();
+  await until(()=>!/"One" at=\[100,100\]/.test(doc.text),'the move did not arrive');assert.match(doc.text,/^# Blocks\n\n```orbfin\na: box "One" at=\[[\d.]+,[\d.]+\]\nphoto[^\n]+\n```\n$/);
+  await page.keyboard.press('Control+z');await until(()=>/"One" at=\[100,100\]/.test(doc.text),'no undo');
+  // Read only.
+  await page.evaluate(()=>host.setReadOnly(true));await frame.locator('.orbfin-bar').waitFor({state:'hidden'});await page.evaluate(()=>host.setReadOnly(false));
+  // An empty block takes a figure of Mermaid, and the block gets its name.
+  doc.edit(0,doc.text.length,'# Blocks\n\n```orbfin\n\n```\n');await page.evaluate(()=>host.setText(''));
+  await frame.locator('.orbfin-offer button',{hasText:'Mind map'}).click();
+  await until(()=>/^# Blocks\n\n```mermaid\nmindmap[^`]+\n```\n$/.test(doc.text),'no Mermaid block');
+  assert.deepEqual(problems,[]);await page.close();
+  // The note is open in that editor, which has no cursor for extensions: choose from a list.
+  doc.edit(doc.text.length,doc.text.length,'\n```orbfin\nb: box "Two" at=[100,100]\n```\n');
+  vscode.window.tabGroups.activeTabGroup={activeTab:{input:{viewType:'vscode.markdown.editor',uri:doc.uri}}};
+  answer=i=>i.description==='Orbfin';await commands['orbfin.editFigure']();assert.equal(view.title,'Figure: blocks.md');
+  vscode.window.tabGroups.activeTabGroup={};
 }
