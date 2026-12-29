@@ -360,7 +360,7 @@ rel note labels target
 
 | 用途 | 型 |
 | --- | --- |
-| 基本図形 | `box`、`circle`、`ellipse`、`diamond`、`triangle`、`pentagon`、`hexagon`、`octagon`、`polygon`、`trapezoid`、`parallelogram` |
+| 基本図形 | `box`、`line`、`circle`、`ellipse`、`diamond`、`triangle`、`pentagon`、`hexagon`、`octagon`、`polygon`、`trapezoid`、`parallelogram` |
 | 方向や強調 | `arrow`、`doubleArrow`、`chevron`、`corner`、`star`、`burst`、`cross`、`heart`、`lightning`、`flag` |
 | 説明図 | `cloud`、`callout`、`cylinder`、`ring`、`pin`、`text` |
 | 写真 | `image`、`focus`、`zoom` |
@@ -387,6 +387,7 @@ rel note labels target
 - 色は `#RRGGBB` または `blue navy mint amber red purple gray yellow pink black white`。任意の色を厳密に指定したい場合は16進表記を使います。
 - `bold`、`mono`（文字）、`outline`、`flat`、`dashed`、`solid`、`shadow` はフラグです。`alpha` は全体の不透明度、`tint` は塗りの不透明度を0〜100で指定します。
 - `polygon sides=6` は正六角形です。幅と高さを変えるとその枠に合わせて伸縮します。`sides` は3〜64の整数。任意形状は `points=[[0,50],[50,0],[100,50],[50,100]]` のようにローカル座標0〜100で3〜128頂点を指定し、`sides` とは併用しません。
+- `line` は直線です。`at` は中点、`size` は長さ、`rotate` は水平からの角度で、`line at=[200,120] size=180 rotate=-30 color=red dashed` のように書きます。線幅は `stroke`(既定は2)です。図形どうしをつなぐ線には `a -> b` を使います。
 - `rotate` の単位は度です。画像、注目枠、拡大図の回転には対応していません。`radius` は角丸、`round` は画像や枠を丸くします。
 
 ### 画像の参照を壊さない

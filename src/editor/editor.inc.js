@@ -155,6 +155,7 @@ class FigureEditor {
   }
   size() {
     const v=this.svg.viewBox.baseVal;
+    this.svg.classList.toggle('orbfin-page',this.svg.querySelector(':scope > g[clip-path]')!==null);
     this.svg.removeAttribute('height');this.svg.setAttribute('width','100%');
     this.svg.style.maxWidth=v.width+'px';this.svg.style.height='auto';
   }
@@ -225,6 +226,7 @@ class FigureEditor {
       if(r.source==null)return r.say&&this.say(r.say);
       let source=r.source.replace(/\s+$/,'')+before.match(/\s*$/)[0];
       if(source===before){if(r.select)this.select(r.select);if(r.say)this.say(r.say);return}
+      if(this.language==='orbfin')source=figure.room(source,this.model);
       const same=this.language==='mermaid'&&this.bodyOf(source)===this.bodyOf(before);let drawn=this.drawn;
       try{if(same)await this.collect(source);else drawn=await this.paint(source)}
       catch(e){return this.say(this.adapter.ascii&&r.renamed?T('Mermaid may not allow this name in this kind of diagram. Try letters and digits.'):T('Mermaid or Orbfin could not draw that, so nothing was changed.')+' '+messageOf(e).split('\n')[0])}
@@ -386,9 +388,9 @@ class FigureEditor {
     this.pluses=A.handles(this.model,h.key,h).map(d=>{const b=add('orbfin-plus',d.label,d.arrow?'↓':'+');b.place=d;this.pull(b,d);return b});
     this.ends=A.reconnect&&(h.path||h.part?.type==='edge')&&h.key.i!==undefined?['a','b'].map(end=>{const b=add('orbfin-end',T('Pull this end to another part.'),'');this.pullEnd(b,end);b.end=end;return b}):[];
     const Z=this.sizer=A.sizer?.(this.model,h.key,this.view)??null;
-    this.sizes=!Z?[]:[[-1,-1],[1,-1],[1,1],[-1,1],...(Z.corners?[]:[[0,-1],[1,0],[0,1],[-1,0]])].map(([x,y])=>{
-      const b=add('orbfin-size',T('Pull to change the size.'),''),angle=((Math.atan2(y,x)*180/Math.PI+(Z.angle??0))%180+180)%180;
-      b.grip=[x,y];b.style.cursor=['ew-resize','nwse-resize','ns-resize','nesw-resize'][Math.round(angle/45)%4];this.stretch(b);return b;
+    this.sizes=!Z?[]:(Z.ends?[[-1,0],[1,0]]:[[-1,-1],[1,-1],[1,1],[-1,1],...(Z.corners?[]:[[0,-1],[1,0],[0,1],[-1,0]])]).map(([x,y])=>{
+      const b=add(Z.ends?'orbfin-size orbfin-tip-end':'orbfin-size',T(Z.ends?'Pull to move this end. Shift turns in steps of 15°.':'Pull to change the size.'),''),angle=((Math.atan2(y,x)*180/Math.PI+(Z.angle??0))%180+180)%180;
+      b.grip=[x,y];b.style.cursor=Z.ends?'crosshair':['ew-resize','nwse-resize','ns-resize','nesw-resize'][Math.round(angle/45)%4];this.stretch(b);return b;
     });
     this.turn=Z?.turn?add('orbfin-turn',T('Pull to rotate. Shift turns in steps of 15°.'),glyph('rotate')):null;
     if(this.turn)this.spin(this.turn);
@@ -502,7 +504,10 @@ class FigureEditor {
   live(source,page,limit) {
     try{
       if(this.view)this.view.update(source);
-      else{this.stage.innerHTML=this.figureSVG(source);this.svg=this.stage.querySelector('svg');this.size()}
+      else{this.stage.innerHTML=this.figureSVG(source);this.svg=this.stage.querySelector('svg');this.size();
+        // Show what leaves the page. It grows after the release.
+        this.svg.querySelector(':scope > g[clip-path]')?.removeAttribute('clip-path');
+      }
       // Hold the page still under the pointer.
       this.svg.setAttribute('viewBox',page);this.svg.style.maxWidth=limit;
       this.source=source;this.read();
@@ -542,6 +547,16 @@ class FigureEditor {
       if(e.button)return;
       e.preventDefault();e.stopPropagation();
       const Z=this.sizer,{x,y,w,h}=Z.box,[u,v]=b.grip,a=(Z.angle??0)*Math.PI/180,c=Math.cos(a),s=Math.sin(a),base=this.source;
+      if(Z.ends)return this.drag(e,(dx,dy,ev)=>{
+        // The other end stays. Near an upright, level or diagonal line, snap.
+        const ox=x-u*w/2*c,oy=y-u*w/2*s;let X=x+u*w/2*c+dx-ox,Y=y+u*w/2*s+dy-oy,t=Math.atan2(Y,X)*180/Math.PI;
+        const step=ev.shiftKey?15:45,q=Math.round(t/step)*step,L=Math.max(8,Math.hypot(X,Y));
+        if(ev.shiftKey||!ev.altKey&&Math.abs(t-q)<3)t=q;
+        X=L*Math.cos(t*Math.PI/180);Y=L*Math.sin(t*Math.PI/180);
+        const turn=((t+(u<0?180:0)+180)%360+360)%360-180;
+        this.tip(Math.round(L)+' / '+Math.round(turn)+'°',ev);
+        return Z.apply(base,ox+X/2,oy+Y/2,L,turn);
+      });
       this.drag(e,(dx,dy,ev)=>{
         const px=dx*c+dy*s,py=-dx*s+dy*c;let W=Math.max(12,w+u*px),H=Math.max(12,h+v*py);
         if(u&&v&&(Z.keep||ev.shiftKey)){const k=Math.max(12/Math.min(w,h),((w+u*px)*w+(h+v*py)*h)/(w*w+h*h));W=w*k;H=h*k}
@@ -685,7 +700,7 @@ class FigureEditor {
     if(!h){
       this.select(null);
       const {onInsert}=this.options,go=items=>items.map(i=>i.divider?i:{...i,...(i.items?{items:go(i.items)}:{go:i.run})});
-      const adds=M&&!this.failed?A.adds(M,this.source,this).flatMap(a=>a.items&&this.language==='orbfin'&&!M.photo?a.items:[a]):!this.failed&&!this.svg?go(this.kinds(f=>this.fill(f))):[];
+      const adds=M&&!this.failed?A.adds(M,this.source,this).flatMap(a=>a.items&&this.language==='orbfin'&&!M.photo&&!a.whole?a.items:[a]):!this.failed&&!this.svg?go(this.kinds(f=>this.fill(f))):[];
       const more=onInsert&&this.bodyOf(this.source).trim()?[{label:T('Insert another figure below'),icon:'shapes',items:go(this.kinds(f=>onInsert(f,this),true))}]:[];
       return [...adds,...(adds.length?[{divider:true}]:[]),...more,{label:T('Source'),icon:'code',go:()=>this.toggleSource()},{label:T('Copy source'),icon:'copy',go:async()=>{
         try{await navigator.clipboard.writeText('```'+this.language+'\n'+this.source.replace(/\n$/,'')+'\n```');this.say(T('Copied.'))}catch{this.say(T('Could not copy.'))}

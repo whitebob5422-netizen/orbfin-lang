@@ -1,7 +1,7 @@
 // Intrinsic sizing is independent of a DOM, device pixel ratio and available fonts.
 // It deliberately leaves a little room for cross-platform text metrics.
 const polarTypes=new Set(['radial','orbit','cluster']);
-const squareTypes=new Set(['circle','ring','pin','star','burst']);
+const squareTypes=new Set(['circle','ring','pin','star','burst','line']);
 const locations=['at','in','ref','left','right','above','below'];
 const positioned=n=>locations.some(k=>own(n,k));
 const sum=a=>a.reduce((t,x)=>t+x,0);
@@ -71,6 +71,7 @@ function intrinsicLeaf(n,assets,excerpt){
   }
   if(pair(n.size))[w,h]=n.size;
   else if(Number.isFinite(n.size))w=h=n.size;
+  if(n.type==='line'){w=n.size??160;h=Math.max(1,n.stroke??2)}
   const rot=Math.abs((n.rotate??0)*Math.PI/180),si=Math.abs(Math.sin(rot)),co=Math.abs(Math.cos(rot));
   const ext=Math.max(0,(n.stroke??2)-3)+(n.shadow?12:0);
   return {w:Math.ceil(w*co+h*si+ext),h:Math.ceil(w*si+h*co+ext),bodyW:w,bodyH:h,display:paragraph?txt:m.display};

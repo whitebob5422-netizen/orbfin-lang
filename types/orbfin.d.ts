@@ -29,6 +29,9 @@ export interface Engine {
   readDeck(source: string, numbering?: { page?: number; pages?: number }): { preamble: string; pages: string[]; resolved: string[]; masters: string[]; bindings: unknown[] };
   /** Returns an SVG string. Throws an Error that names the line. */
   render(page: Page, assets?: Assets): string;
+  /** How far the drawing reaches, also beyond its page, as [left, top, right,
+   *  bottom]. flush holds the pictures and ink everything else. */
+  extent(page: Page, assets?: Assets): { flush: number[] | null; ink: number[] | null };
   describe(page: Page, assets?: Assets): Description;
   parse(page: Page, assets?: Assets): Record<string, unknown>;
   toJSON(page: Page): Record<string, any>;

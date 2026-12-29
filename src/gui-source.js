@@ -7,7 +7,7 @@ const GuiSource = (() => {
   const quoted = /^"(?:\\.|[^"\\])*"/;
   const continued = /^\s+[A-Za-z_]\w*\s*=/;
   const labels = {
-    box:'図形', circle:'円', ellipse:'楕円', text:'テキスト', diamond:'判断', chevron:'工程',
+    box:'図形', line:'直線', circle:'円', ellipse:'楕円', text:'テキスト', diamond:'判断', chevron:'工程',
     triangle:'三角形', pentagon:'五角形', hexagon:'六角形', octagon:'八角形', polygon:'多角形',
     trapezoid:'台形', parallelogram:'平行四辺形', arrow:'矢印', doubleArrow:'両矢印',
     corner:'コーナー', star:'星', burst:'強調', cross:'十字', heart:'ハート', lightning:'稲妻',
