@@ -13,12 +13,7 @@ copy(mermaid,'mermaid.min.js');
 copy(path.join(path.dirname(mermaid),'../LICENSE'),'mermaid-LICENSE.txt');
 // The preview loads scripts asynchronously. One file keeps their order.
 fs.writeFileSync(to('preview.js'),fs.readFileSync(from('dist/orbfin-embed.js'),'utf8')+fs.readFileSync(path.join(__dirname,'src/preview.js'),'utf8'));
-const {metafile}=require(path.join(modules,'esbuild')).buildSync({metafile:true,absWorkingDir:modules,entryPoints:['note','block'].map(f=>path.join(__dirname,'src',f+'.js')),outdir:to(),bundle:true,minify:true,format:'iife',target:'es2022',nodePaths:[modules],legalComments:'none',logLevel:'warning'});
-const inside=new Set(Object.keys(metafile.inputs).map(f=>f.match(/^((?:@[^/]+\/)?[^/.][^/]*)\//)?.[1]).filter(Boolean));
-fs.writeFileSync(to('note-LICENSES.txt'),[...inside].sort().map(name=>{
-  const at=path.join(modules,name),p=require(path.join(at,'package.json')),file=fs.readdirSync(at).find(f=>/^licen[sc]e/i.test(f));
-  return p.name+' '+p.version+' ('+p.license+')\n'+(file?fs.readFileSync(path.join(at,file),'utf8').trim():'');
-}).join('\n\n----\n')+'\n');
+require('../bundle-note.cjs')({modules,entries:['note','block'].map(f=>path.join(__dirname,'src',f+'.js')),out:to()});
 fs.writeFileSync(to('note.css'),fs.readFileSync(from('note/note.css'),'utf8')+fs.readFileSync(path.join(__dirname,'src/note.css'),'utf8'));
 const version=require(from('package.json')).version;
 if(require('./package.json').version!==version)throw Error('Set the extension version to '+version+'.');

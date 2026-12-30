@@ -1,8 +1,8 @@
 # Orbfin
 
-**Annotate Mermaid diagrams and screenshots. Keep it all as text.**
+**A Markdown editor where you build Mermaid diagrams with the mouse.**
 
-Point a note at any part of a diagram or a picture, and edit diagrams with the mouse, inside your Markdown files. Everything is saved as text in the same file, so it stays searchable and easy to review in Git. No account needed.
+Type Markdown, and headings, lists and tables take their finished form on the spot. You write and read in one view, without a separate preview. Live Preview in Obsidian is one example of this way of writing. Build diagrams by text or by hand, then add shapes, pictures and annotations that say what they mean. Everything is saved as text in the same file, so it stays searchable and easy to review in Git. No account needed.
 
 ![Moving a part of a flowchart, adding a note to it, then to a photograph, and the text that this leaves in the file](https://raw.githubusercontent.com/whitebob5422-netizen/orbfin-lang/main/integrations/vscode/demo/demo.gif)
 

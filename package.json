@@ -1,7 +1,7 @@
 {
   "name": "orbfin",
   "version": "0.13.0",
-  "description": "Annotate Mermaid diagrams and screenshots in Markdown, and edit them with the mouse. Everything stays text.",
+  "description": "Write Markdown in its finished look. Build and edit Mermaid diagrams with the mouse, and add shapes, pictures and annotations. Everything stays text.",
   "license": "MIT",
   "main": "./dist/orbfin.cjs",
   "module": "./dist/orbfin.mjs",
@@ -120,6 +120,7 @@
     "image-annotation",
     "screenshot",
     "markdown",
+    "markdown-editor",
     "codemirror",
     "markdown-it",
     "electron",
