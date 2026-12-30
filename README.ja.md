@@ -1,10 +1,10 @@
-# Orbfin 0.13.0
+# Orbfin 0.14.0
 
 **Markdown を書きながら、Mermaid の図をマウスで組み立てるエディタです。**
 
 Markdown の記号を打つと、見出しや箇条書き、表が、その場で仕上がった形に変わります。編集とプレビューの画面を行き来せずに、1つの画面で書いて読めます(例えば、Obsidian のライブプレビューのような書き方です)。図はテキストでもマウスでも作れ、図形、画像、注釈を加えて意味を書き込めます。結果はすべて、Markdown のファイルに文字で残ります。
 
-[VS Code の拡張機能](https://marketplace.visualstudio.com/items?itemName=orbfin.orbfin) ・ [npm](https://www.npmjs.com/package/orbfin) ・ [English](README.md)
+[**ブラウザーで試す**](https://whitebob5422-netizen.github.io/orbfin-lang/ja/) ・ [VS Code の拡張機能](https://marketplace.visualstudio.com/items?itemName=orbfin.orbfin) ・ [npm](https://www.npmjs.com/package/orbfin) ・ [English](README.md)
 
 ![Markdown の文章を書き、フローチャートをマウスで組み立て、図と写真に注釈を付け、その結果が文字で残る様子](integrations/vscode/demo/demo.ja.gif)
 

@@ -3,8 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Orbfin: a Markdown editor for Mermaid diagrams, pictures and notes</title>
+<title>Orbfin: a Markdown editor to edit Mermaid diagrams with the mouse</title>
 <meta name="description" content="Write Markdown in its finished look, build Mermaid diagrams with the mouse, and add shapes, pictures and annotations. Try it in the browser, without an account.">
+<!-- Google checks this again and again. Without it, the page leaves Search Console. -->
+<meta name="google-site-verification" content="LcH_kQn4pj4VAHIrUHdOCSB8_7dMDcrr9L6BjxT7uVk">
+<link rel="canonical" href="https://whitebob5422-netizen.github.io/orbfin-lang/">
+<link rel="alternate" hreflang="en" href="https://whitebob5422-netizen.github.io/orbfin-lang/">
+<link rel="alternate" hreflang="ja" href="https://whitebob5422-netizen.github.io/orbfin-lang/ja/">
+<link rel="alternate" hreflang="x-default" href="https://whitebob5422-netizen.github.io/orbfin-lang/">
 <meta property="og:title" content="A Markdown editor where you build Mermaid diagrams with the mouse.">
 <meta property="og:description" content="Try Orbfin in the browser. No account and no installation.">
 <meta property="og:type" content="website">
@@ -23,7 +29,7 @@
 <a href="https://marketplace.visualstudio.com/items?itemName=orbfin.orbfin">VS Code</a>
 <a href="https://www.npmjs.com/package/orbfin">npm</a>
 <a href="https://github.com/whitebob5422-netizen/orbfin-lang">GitHub</a>
-<button id="language" type="button" lang="ja">日本語</button>
+<a id="language" href="ja/" lang="ja" hreflang="ja">日本語</a>
 </nav>
 </header>
 <main>
@@ -38,9 +44,21 @@
 </div>
 <p id="said" role="status"></p>
 <p class="small" data-t="privacy">Diagrams and pictures stay in this browser. This page does not send them anywhere, and closing it discards them. Editing needs a mouse. On a phone you can look around.</p>
+<section id="about">
+<h2 data-t="title2">What you can do with Orbfin</h2>
+<h3 data-t="write">Write</h3>
+<p data-t="writeText">Write headings, lists, tables, checklists and code in their finished look. The file is ordinary Markdown, so other apps open it as it is.</p>
+<h3 data-t="build">Build diagrams</h3>
+<p data-t="buildText">Orbfin works with more than 30 kinds of Mermaid diagrams, such as flowcharts, sequence, class, state and ER diagrams, and Gantt charts. Add parts, connect them, and change their position, shape and color. The Mermaid text follows.</p>
+<h3 data-t="mean">Add meaning</h3>
+<p data-t="meanText">Put notes with leader lines, numbers, frames and enlarged details on a part of a diagram, or on a point of a screenshot or photograph. Draw what Mermaid cannot, such as floor plans and sketches of machines.</p>
+<h3 data-t="where">Where it works</h3>
+<p data-t="whereText">Install it as a VS Code extension and start. Developers can embed it in Electron and web apps with the npm package. Save a figure as SVG or PNG for GitHub, mail and slides.</p>
+</section>
 </main>
 <script src="mermaid.min.js"></script>
 <script src="orbfin-note.js"></script>
+<script src="words.js"></script>
 <script src="examples.js"></script>
 <script src="app.js"></script>
 </body>

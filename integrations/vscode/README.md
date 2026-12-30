@@ -2,7 +2,7 @@
 
 **A Markdown editor where you build Mermaid diagrams with the mouse.**
 
-Type Markdown, and headings, lists and tables take their finished form on the spot. You write and read in one view, without a separate preview. Live Preview in Obsidian is one example of this way of writing. Build diagrams by text or by hand, then add shapes, pictures and annotations that say what they mean. Everything is saved as text in the same file, so it stays searchable and easy to review in Git. No account needed.
+Type Markdown, and headings, lists and tables take their finished form on the spot. You write and read in one view, without a separate preview. Live Preview in Obsidian is one example of this way of writing. Build diagrams by text or by hand, then add shapes, pictures and annotations that say what they mean. Everything is saved as text in the same file, so it stays searchable and easy to review in Git. No account needed. [Try it in the browser](https://whitebob5422-netizen.github.io/orbfin-lang/).
 
 ![Writing a Markdown note, building a flowchart in it with the mouse, adding a note to the flowchart and to a photograph, and the text that this leaves in the file](https://raw.githubusercontent.com/whitebob5422-netizen/orbfin-lang/main/integrations/vscode/demo/demo.gif)
 

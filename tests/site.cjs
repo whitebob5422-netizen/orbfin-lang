@@ -49,7 +49,19 @@ const {execFileSync}=require('node:child_process'),{chromium}=require('playwrigh
     await page.waitForFunction(()=>document.querySelector('#source').value.includes('src="settings.png"'));
     await page.evaluate(()=>playground.ready);assert.equal(await page.evaluate(()=>playground.failed),false);
     proved('SITE-02');
-    await page.click('#language');assert.equal(await page.getAttribute('html','lang'),'ja');assert.match(await page.textContent('h1'),/図をマウスで/);
+    const kept=await page.inputValue('#source');await page.click('#language');assert.equal(await page.inputValue('#source'),kept);assert.equal(page.url(),base+'ja/');assert.equal(await page.getAttribute('html','lang'),'ja');assert.match(await page.textContent('h1'),/図をマウスで/);
+    // Each language has an address whose words are readable without a script.
+    const plain=await browser.newPage({javaScriptEnabled:false}),map=fs.readFileSync(path.join(dir,'sitemap.xml'),'utf8'),home='https://whitebob5422-netizen.github.io/orbfin-lang/';
+    for(const [at,lang,words] of [['','en',/Mermaid diagrams with the mouse/],['ja/','ja',/図をマウスで組み立てる/]]){
+      await plain.goto(base+at);assert.equal(await plain.getAttribute('html','lang'),lang);assert.match(await plain.textContent('h1'),words);
+      assert.equal(await plain.getAttribute('link[rel=canonical]','href'),home+at);assert(map.includes(`<loc>${home+at}</loc>`));
+      assert.equal(await plain.locator('link[hreflang]').count(),3);assert((await plain.textContent('#about')).length>300);
+    }
+    assert(!/[A-Za-z ]{40}/.test(await plain.textContent('main')));
+    const japanese=await browser.newPage({locale:'en-US'});japanese.on('pageerror',e=>errors.push(e.message));
+    await japanese.goto(base+'ja/');await japanese.locator('.orbfin-stage svg .node').first().waitFor();assert.match(await japanese.inputValue('#source'),/[ぁ-ん]/);
+    await japanese.click('#language');assert.match(await japanese.textContent('h1'),/^Write Markdown/);assert.match(await japanese.title(),/mouse/);assert.equal(japanese.url(),base+'?lang=en');
+    proved('SITE-06');
     const phone=await browser.newPage({viewport:{width:390,height:800},locale:'ja-JP'});await phone.goto(base);await phone.evaluate(()=>playground.ready);
     assert.equal(await phone.getAttribute('html','lang'),'ja');assert(await phone.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
     assert.deepEqual(asked.filter(u=>!u.startsWith(base)&&!/^(data|blob):/.test(u)),[]);assert.deepEqual([errors,missing.filter(n=>n!=='/favicon.ico')],[[],[]]);
