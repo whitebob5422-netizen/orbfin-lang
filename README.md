@@ -6,7 +6,7 @@ Type Markdown, and headings, lists and tables take their finished form on the sp
 
 [![VS Code Marketplace](https://img.shields.io/visual-studio-marketplace/v/orbfin.orbfin?label=VS%20Code)](https://marketplace.visualstudio.com/items?itemName=orbfin.orbfin) [![npm](https://img.shields.io/npm/v/orbfin)](https://www.npmjs.com/package/orbfin) [![Tests](https://github.com/whitebob5422-netizen/orbfin-lang/actions/workflows/test.yml/badge.svg)](https://github.com/whitebob5422-netizen/orbfin-lang/actions/workflows/test.yml) [![MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
-[**Install for VS Code**](https://marketplace.visualstudio.com/items?itemName=orbfin.orbfin) · [Use it in your app](#use-it-in-your-app) · [日本語](README.ja.md)
+[**Install for VS Code**](https://marketplace.visualstudio.com/items?itemName=orbfin.orbfin) · [**Try it in the browser**](https://whitebob5422-netizen.github.io/orbfin-lang/) · [Use it in your app](#use-it-in-your-app) · [日本語](README.ja.md)
 
 ![Writing a Markdown note, building a flowchart in it with the mouse, adding a note to the flowchart and to a photograph, and the text that this leaves in the file](https://raw.githubusercontent.com/whitebob5422-netizen/orbfin-lang/main/integrations/vscode/demo/demo.gif)
 
