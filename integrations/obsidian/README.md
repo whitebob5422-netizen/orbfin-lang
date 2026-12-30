@@ -1,35 +1,38 @@
 # Orbfin for Obsidian
 
-Obsidian のノートの中で、Mermaid の図、ポンチ絵、写真の注釈を、マウスで編集できるようにします。
+**Build and edit Mermaid diagrams with the mouse, right in your notes. Add annotations, pictures and drawings that say what they mean.**
 
-Edit Mermaid diagrams, sketches and annotated photos with the mouse, inside your Obsidian notes.
+[日本語](README.ja.md) · [Try the editor in the browser](https://whitebob5422-netizen.github.io/orbfin-lang/)
 
-## 入れる
+![A flowchart built in a note, annotated, and annotations on a photograph](https://raw.githubusercontent.com/whitebob5422-netizen/orbfin-lang/main/integrations/vscode/demo/demo.gif)
 
-1. `main.js`、`manifest.json`、`styles.css` を、保管庫の `.obsidian/plugins/orbfin/` に置きます。`.obsidian` は隠しフォルダーです。
-2. Obsidian の「設定」→「コミュニティプラグイン」を開きます。初めてのときは「コミュニティプラグインを有効化」を押します。
-3. 一覧の「Orbfin」をオンにします。
+The recording shows the same editor in VS Code.
 
-## 使う
+## What you can do
 
-- **図を入れる**: 本文を右クリックして「図を挿入」から選びます。コマンドパレットの「図を挿入」では、見本を見ながら選べます。
-- **図を直す**: ライブプレビューで、部品を引いて動かします。ダブルクリックで文字を直し、四方の「+」で部品を足したりつないだりします。結果はすぐノートの記法に戻り、Ctrl+Z(Mac は ⌘Z)で取り消せます。
-- **写真に注釈を付ける**: ノートに貼った画像を右クリックして「この画像に注釈を付ける」を選びます。画像のファイルは変わりません。
-- **記法を直す**: 図の上の「記法」を押すと、図の下に記法が出ます。ソースモードでは、いつもの文字のまま編集できます。
+- **Build a diagram.** In Live Preview, right-click and choose **Insert figure**, or run the command of the same name. Press + to add a connected part, drag a part to move it, and double-click to change its words.
+- **Edit the Mermaid you already have.** Diagrams in your notes open in the same editor. The Mermaid text follows every action, and Ctrl+Z (⌘Z on a Mac) takes it back.
+- **Annotate.** Right-click a part of a diagram to add a note, a number or a frame. Right-click a picture in a note and choose **Annotate this picture**. The picture file does not change.
+- **Draw what Mermaid cannot**, such as floor plans and sketches of machines.
+- **Save as a picture.** The button above a figure writes it to an SVG or PNG file among your attachments, with its annotations inside.
 
-閲覧表示と PDF の書き出しでも、同じ図が出ます。引用やコールアウトの中の図は、表示だけです。
+Everything is text in your note: Mermaid with comment lines that begin with `%% orbfin`, or a code block named `orbfin`. Without the plugin, the Mermaid diagrams still show, without the annotations.
 
-Mermaid の図を Obsidian 標準の表示に戻すには、プラグインの設定で「Mermaid の図も Orbfin で表示する」をオフにします。
+Reading view and PDF export show the same figures. Figures inside quotes and callouts can be viewed but not edited.
 
-画像は PNG、JPEG、WebP に対応します。新しい画像は、Obsidian の添付ファイルの設定に従って保存します。通信はしません。
+## Good to know
 
-## 作る
+- Obsidian draws Mermaid with its own renderer. This plugin draws it with Mermaid itself, so a diagram can look a little different. **Show Mermaid diagrams with Orbfin** in the settings of the plugin turns this off.
+- Pictures can be PNG, JPEG or WebP.
+- Editing is made for a mouse. Phones and tablets are not tested yet.
+- The plugin uses no network, no account and no telemetry. It reads and writes only files in your vault.
 
-```sh
-npm install      # この下のフォルダーで
-npm run build    # plugin/ に3つのファイルができる
-```
+## Install by hand
 
-`node build.cjs <保管庫>/.obsidian/plugins/orbfin` で、直接入れられます。先にリポジトリーの一番上で `npm run build` を実行してください。
+Put `main.js`, `manifest.json` and `styles.css` in `.obsidian/plugins/orbfin/` in your vault, then turn on **Orbfin** under **Settings → Community plugins**.
 
-動作は Obsidian 1.15.1(デスクトップ版)で確かめています。スマートフォン版は未確認です。
+## Licenses
+
+Orbfin is under the MIT License. `main.js` contains [Mermaid](https://github.com/mermaid-js/mermaid) (MIT) and the packages it needs. Their licenses are at the end of that file.
+
+Report a problem in the [issues of Orbfin](https://github.com/whitebob5422-netizen/orbfin-lang/issues).

@@ -62,7 +62,7 @@
   },
   "types": "./types/orbfin.d.ts",
   "bin": {
-    "orbfin": "./cli.cjs"
+    "orbfin": "cli.cjs"
   },
   "files": [
     "dist/*.js",

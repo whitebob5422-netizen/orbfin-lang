@@ -20,15 +20,28 @@ const mermaid=path.resolve(path.dirname(install(wanted).file),'../..');
     registerMarkdownPostProcessor(){got.processors++}
     registerEditorExtension(e){assert.ok(e.length,'nothing for the editor');got.editor++}
     registerEvent(name){got.events.push(name)}
-    registerDomEvent(){} addSettingTab(){got.tabs++}
+    registerDomEvent(){} addSettingTab(t){got.tabs++;Object.defineProperty(got,'tab',{value:t,configurable:true})}
   }
-  const obsidian={Plugin,PluginSettingTab:class{},Setting:class{},Notice:class{},MarkdownRenderChild:class{},getLanguage:()=>'ja',normalizePath:s=>s,editorInfoField:{},editorLivePreviewField:{}};
+  const obsidian={Plugin,PluginSettingTab:class{constructor(app){this.app=app}},Setting:class{},Notice:class{},MarkdownRenderChild:class{},getLanguage:()=>'ja',normalizePath:s=>s,editorInfoField:{},editorLivePreviewField:{}};
   const load=Module._load;
   Module._load=(name,...rest)=>name==='obsidian'?obsidian:/^@codemirror\/(state|view|commands)$/.test(name)?load(path.join(modules,name),...rest):load(name,...rest);
   const Main=require(path.join(out,'main.js')).default;
-  globalThis.document={body:{classList:{contains:()=>false}}};
+  globalThis.activeDocument={body:{classList:{contains:()=>false}}};
   const plugin=new Main();await plugin.onload();
-  assert.deepEqual(got,{commands:['insert-figure','annotate-picture'],blocks:['orbfin'],events:['editor-menu','file-menu','css-change'],processors:1,editor:1,tabs:1});
+  assert.deepEqual(got,{commands:['insert-figure','annotate-picture'],blocks:['orbfin'],events:['editor-menu','window-open','file-menu','css-change'],processors:1,editor:1,tabs:1});
+  // Obsidian 1.13 and later ask for the settings as a list.
+  const tab=got.tab,set=[];plugin.setMermaid=async on=>{set.push(on)};
+  assert.deepEqual(tab.getSettingDefinitions().map(d=>[typeof d.name,d.control.type,d.control.key]),[['string','toggle','mermaid']]);
+  await tab.setControlValue('mermaid',false);assert.deepEqual(set,[false]);delete got.tab;
   proved('OBSIDIAN-01');
+  // The same plugin as a repository of its own, with Orbfin from a package.
+  const own=path.join(out,'own'),built=path.join(out,'built');
+  execFileSync(process.execPath,[path.join(dir,'standalone.cjs'),own],{stdio:'ignore'});
+  fs.mkdirSync(path.join(own,'node_modules'));fs.symlinkSync(path.join(__dirname,'..'),path.join(own,'node_modules/orbfin'),'junction');
+  execFileSync(process.execPath,[path.join(own,'build.cjs'),built],{env:{...process.env,NODE_PATH:[modules,mermaid].join(path.delimiter)},stdio:['ignore','ignore','inherit']});
+  for(const f of ['manifest.json','styles.css'])assert.equal(fs.readFileSync(path.join(built,f),'utf8'),fs.readFileSync(path.join(out,f),'utf8'));
+  assert.equal(typeof require(path.join(built,'main.js')).default,'function');
+  const {version}=require('../package.json');assert.equal(require(path.join(own,'package.json')).dependencies.orbfin,version);assert.ok(require(path.join(own,'versions.json'))[version]);
+  proved('OBSIDIAN-02');
   console.log('Obsidian plugin passed: bundle, commands, menus, blocks and settings.');
 })().catch(e=>{console.error(e);process.exitCode=1}).finally(()=>fs.rmSync(out,{recursive:true,force:true}));
