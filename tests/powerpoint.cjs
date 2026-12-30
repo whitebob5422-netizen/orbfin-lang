@@ -139,7 +139,9 @@ const serve=()=>new Promise(done=>{
       assert.equal((await inside(page)).shapes[1].text,'大きな画面|出荷');await big.close();
     });
     await check('a picture on the slide becomes an annotated figure and keeps its pixels',async()=>{
-      await press(page,'新しい図');
+      // The figure on the slide is still selected, and the pane follows the
+      // selection a moment later. Clear it first, or the pane opens it again.
+      await page.evaluate(()=>pp.select([]));await page.waitForTimeout(400);await press(page,'新しい図');
       await page.evaluate(()=>{const c=document.createElement('canvas');c.width=300;c.height=200;c.getContext('2d').fillStyle='#c33';c.getContext('2d').fillRect(0,0,300,200);pp.image=c.toDataURL().split(',')[1];pp.select([])});
       const b=page.getByRole('button',{name:'スライドで選んだ図や写真に注釈を付ける'});await b.click();await idle(page);assert.match(await notice(page),/1つ選んで/);
       await page.evaluate(()=>{const s=pp.slides[0];pp.selected=[pp.idOf(pp.shapes(s)[0])]});await b.click();await page.locator('.orbfin-stage svg').waitFor();await idle(page);
