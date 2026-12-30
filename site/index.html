@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Orbfin: a Markdown editor for Mermaid diagrams, pictures and notes</title>
+<meta name="description" content="Write Markdown in its finished look, build Mermaid diagrams with the mouse, and add shapes, pictures and annotations. Try it in the browser, without an account.">
+<meta property="og:title" content="A Markdown editor where you build Mermaid diagrams with the mouse.">
+<meta property="og:description" content="Try Orbfin in the browser. No account and no installation.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://whitebob5422-netizen.github.io/orbfin-lang/">
+<meta property="og:image" content="https://whitebob5422-netizen.github.io/orbfin-lang/images/social.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="images/icon.png">
+<link rel="stylesheet" href="orbfin-editor.css">
+<link rel="stylesheet" href="note.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+<a class="name" href="./"><img src="images/icon.png" alt="" width="28" height="28">Orbfin</a>
+<nav>
+<a href="https://marketplace.visualstudio.com/items?itemName=orbfin.orbfin">VS Code</a>
+<a href="https://www.npmjs.com/package/orbfin">npm</a>
+<a href="https://github.com/whitebob5422-netizen/orbfin-lang">GitHub</a>
+<button id="language" type="button" lang="ja">日本語</button>
+</nav>
+</header>
+<main>
+<h1 data-t="title">Write Markdown. Build Mermaid diagrams with the mouse.</h1>
+<p class="lead" data-t="lead">Type Markdown, and headings, lists and tables take their finished form on the spot. You write and read in one view, without a separate preview. Live Preview in Obsidian is one example of this way of writing. Build diagrams by text or by hand, then add shapes, pictures and annotations. Everything stays text in your file.</p>
+<p class="actions"><a class="main" href="https://marketplace.visualstudio.com/items?itemName=orbfin.orbfin" data-t="install">Install for VS Code</a><span data-t="free">Free, open source, no account</span></p>
+<div id="tabs" role="group" aria-label="Examples"></div>
+<p id="hint"></p>
+<div id="work">
+<section><div class="bar"><span data-t="text">Text in your Markdown file</span><button id="copy" type="button" data-t="copy">Copy</button></div><textarea id="source" spellcheck="false" aria-label="Source"></textarea></section>
+<section><div class="bar"><span data-t="figure">What you see</span><button id="picture" type="button" data-t="picture">Use your own picture</button></div><div id="figure"></div></section>
+</div>
+<p id="said" role="status"></p>
+<p class="small" data-t="privacy">Diagrams and pictures stay in this browser. This page does not send them anywhere, and closing it discards them. Editing needs a mouse. On a phone you can look around.</p>
+</main>
+<script src="mermaid.min.js"></script>
+<script src="orbfin-note.js"></script>
+<script src="examples.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

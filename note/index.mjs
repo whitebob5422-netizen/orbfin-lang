@@ -209,7 +209,7 @@ function codeLanguage(info) {
 export function createNoteEditor(parent,options={}) {
   const doc=parent.ownerDocument,locale=/^ja\b/i.test(options.locale??doc.documentElement.lang)?'ja':'en';
   setWords(locale);
-  const own={...options,locale},{mermaid,resolve,saveImage,onMessage,theme}=options,shared={mermaid,resolve,saveImage,onMessage,theme,locale};
+  const own={...options,locale},{mermaid,resolve,saveImage,saveFigure,onMessage,theme}=options,shared={mermaid,resolve,saveImage,saveFigure,onMessage,theme,locale};
   const host={copy:text=>(options.clipboard??navigator.clipboard).writeText(text),url:name=>options.imageURL?.(name)??name,canAnnotate:name=>canAnnotate(options,name),annotate};
   const cm=new EditorView({parent,state:state.EditorState.create({doc:options.markdown??'',selection:options.selection,extensions:[
     settings.of(own),

@@ -2,7 +2,7 @@ import type { EditorView } from '@codemirror/view';
 import type { EditorSelection, Extension } from '@codemirror/state';
 import type { LookOptions, MenuItem, MermaidLike, PictureOptions } from './editor.js';
 
-export interface NoteEditorOptions extends Pick<PictureOptions, 'resolve' | 'saveImage'>, Pick<LookOptions, 'theme' | 'locale' | 'onMessage'> {
+export interface NoteEditorOptions extends Pick<PictureOptions, 'resolve' | 'saveImage' | 'saveFigure'>, Pick<LookOptions, 'theme' | 'locale' | 'onMessage'> {
   markdown?: string;
   /** The host's own Mermaid. Without it, Mermaid blocks stay text. */
   mermaid?: MermaidLike;

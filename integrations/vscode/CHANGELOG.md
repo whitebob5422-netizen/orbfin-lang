@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.14.0
+
+- **Save as a picture** above a figure writes it to an SVG or PNG file, with its annotations and pictures inside. The file also looks right on GitHub, in a mail or in a slide. **Copy Markdown** then gives the link to it. / 図の上の「画像として保存」で、注釈と画像の入った SVG か PNG を作れます。GitHub やメール、スライドでも同じ見た目です。保存の後の「Markdown をコピー」で、ノートに貼るリンクが取れます。
+
 ## 0.13.0
 
 - **Align** puts a figure at the left, center or right of the text, also in the preview. Without a choice it stays at the left. / 「揃え」で、図を本文の左、中央、右に置けます。プレビューでも同じ位置です。選ばなければ左に置きます。

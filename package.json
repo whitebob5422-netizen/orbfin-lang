@@ -1,7 +1,7 @@
 {
   "name": "orbfin",
   "version": "0.13.0",
-  "description": "Orbfin is a declarative language for diagrams, image annotations and slides",
+  "description": "Write Markdown in its finished look. Build and edit Mermaid diagrams with the mouse, and add shapes, pictures and annotations. Everything stays text.",
   "license": "MIT",
   "main": "./dist/orbfin.cjs",
   "module": "./dist/orbfin.mjs",
@@ -55,8 +55,8 @@
   },
   "scripts": {
     "build": "node build.cjs",
-    "test": "node build.cjs && node tests/test.cjs && node tests/auto.cjs && node tests/polar.cjs && node tests/player.cjs && node tests/studio.cjs && node tests/network.cjs && node tests/reference.cjs && node tests/web-ui.cjs && node tests/orthogonal.cjs && node tests/survey.cjs && node tests/photo-box.cjs && node tests/concept-photo.cjs && node tests/extensions.cjs && node tests/orbfin.cjs && node tests/gui-source.cjs && node tests/typography.cjs && node tests/table.cjs && node tests/masters.cjs && node tests/gui-document.cjs && node tests/document.cjs && node tests/annotation.cjs && node tests/mermaid-source.cjs && node tests/embed.cjs && node tests/editor.cjs",
-    "test:browser": "node tests/gui-browser.cjs && node tests/embed-browser.cjs && node tests/editor-browser.cjs && node tests/editor-note.cjs && node tests/note.cjs && node tests/editor-kinds.cjs && node tests/powerpoint.cjs && node tests/vscode.cjs && node tests/obsidian.cjs && node tests/skill.cjs",
+    "test": "node build.cjs && node tests/test.cjs && node tests/auto.cjs && node tests/polar.cjs && node tests/player.cjs && node tests/studio.cjs && node tests/network.cjs && node tests/reference.cjs && node tests/web-ui.cjs && node tests/orthogonal.cjs && node tests/survey.cjs && node tests/photo-box.cjs && node tests/concept-photo.cjs && node tests/extensions.cjs && node tests/orbfin.cjs && node tests/gui-source.cjs && node tests/typography.cjs && node tests/table.cjs && node tests/masters.cjs && node tests/gui-document.cjs && node tests/document.cjs && node tests/annotation.cjs && node tests/mermaid-source.cjs && node tests/embed.cjs && node tests/editor.cjs && node tests/metrics.cjs",
+    "test:browser": "node tests/gui-browser.cjs && node tests/embed-browser.cjs && node tests/editor-browser.cjs && node tests/editor-note.cjs && node tests/note.cjs && node tests/editor-kinds.cjs && node tests/powerpoint.cjs && node tests/vscode.cjs && node tests/obsidian.cjs && node tests/skill.cjs && node tests/site.cjs",
     "test:mermaid": "node tests/mermaid-browser.cjs",
     "verify": "node tests/verify.cjs"
   },
@@ -111,10 +111,17 @@
     "./note/*.css"
   ],
   "keywords": [
-    "diagram",
-    "markdown",
     "mermaid",
+    "mermaid-editor",
+    "diagram",
+    "diagram-editor",
+    "diagram-as-code",
     "annotation",
+    "image-annotation",
+    "screenshot",
+    "markdown",
+    "markdown-editor",
+    "codemirror",
     "markdown-it",
     "electron",
     "svg"

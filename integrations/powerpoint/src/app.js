@@ -45,7 +45,7 @@ async function work(run) {
 }
 
 // ---- The figure ----
-const common=()=>({mermaid:themed,locale:document.documentElement.lang,imageLimit:1600,onMessage:t=>say(t)});
+const common=()=>({mermaid:themed,locale:document.documentElement.lang,imageLimit:1600,saveFigure:false,onMessage:t=>say(t)});
 /** Show a figure: {language, source, assets}. figure is its place on a slide. */
 async function open(data,figure=null) {
   state.editor?.destroy();$('stage').replaceChildren();$('stage').className='';

@@ -1,8 +1,10 @@
 # Orbfin
 
-Edit Mermaid diagrams with the mouse, annotate screenshots and draw sketches inside your Markdown files. Everything you do is saved as text in the same file, so it stays searchable and easy to review in Git.
+**A Markdown editor where you build Mermaid diagrams with the mouse.**
 
-![Moving a part of a flowchart, adding a note to it, then to a photograph, and the text that this leaves in the file](https://raw.githubusercontent.com/whitebob5422-netizen/orbfin-lang/main/integrations/vscode/demo/demo.gif)
+Type Markdown, and headings, lists and tables take their finished form on the spot. You write and read in one view, without a separate preview. Live Preview in Obsidian is one example of this way of writing. Build diagrams by text or by hand, then add shapes, pictures and annotations that say what they mean. Everything is saved as text in the same file, so it stays searchable and easy to review in Git. No account needed.
+
+![Writing a Markdown note, building a flowchart in it with the mouse, adding a note to the flowchart and to a photograph, and the text that this leaves in the file](https://raw.githubusercontent.com/whitebob5422-netizen/orbfin-lang/main/integrations/vscode/demo/demo.gif)
 
 [日本語の説明](https://github.com/whitebob5422-netizen/orbfin-lang/blob/main/integrations/vscode/README.ja.md)
 
@@ -46,7 +48,7 @@ Open a Markdown file you already have with the book button at the top right, or 
 
 ## How it is stored
 
-Annotations on a Mermaid diagram are comment lines. Viewers without Orbfin, such as GitHub, skip them and still draw the diagram.
+Annotations on a Mermaid diagram are comment lines. Viewers without Orbfin, such as GitHub, skip them and still draw the diagram. **Save as a picture** above the figure gives an SVG or PNG with the annotations in it, for places like these.
 
 ````markdown
 ```mermaid
@@ -56,7 +58,7 @@ flowchart LR
 ```
 ````
 
-Annotated pictures and sketches use an `orbfin` block. Viewers without Orbfin show it as text, so an annotated picture is not visible on GitHub.
+Annotated pictures and sketches use an `orbfin` block. Viewers without Orbfin show it as text, so on GitHub, use **Save as a picture** and link to the file.
 
 ````markdown
 ```orbfin

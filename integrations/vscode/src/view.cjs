@@ -4,7 +4,7 @@
 'use strict';
 const path=require('node:path');
 const vscode=require('vscode');
-const {folderOf,readPicture,keepPicture,tell}=require('./note.cjs');
+const {folderOf,readPicture,keepPicture,saveFigure,tell}=require('./note.cjs');
 const {t,japanese}=require('./words.cjs');
 
 // CodeMirror counts a line end as one character, also in a Windows file.
@@ -86,6 +86,7 @@ class NoteView {
     if(m.type==='say')return tell(m);
     if(m.type==='picture')return reply(readPicture(uri,m.name));
     if(m.type==='save')return reply(await keepPicture(uri,m));
+    if(m.type==='export')return saveFigure(uri,m);
     if(m.type==='copy')return vscode.env.clipboard.writeText(m.text);
     if(m.type==='paste')return reply(plain(await vscode.env.clipboard.readText()));
     if(m.type==='link')return this.openLink(m.href);

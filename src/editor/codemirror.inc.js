@@ -7,7 +7,7 @@ function codeMirror(modules,options={}) {
   setLanguage(options.locale);
   const refresh=StateEffect.define(),full=isolate?[isolate.of('full')]:[];
   // One extension can serve many notes, so the callbacks also get the view.
-  const inView=(view,more)=>({...options,...Object.fromEntries(['resolve','saveImage','pickImage','onAsset'].filter(k=>options[k]).map(k=>[k,(...a)=>options[k](...a,view)])),...more});
+  const inView=(view,more)=>({...options,...Object.fromEntries(['resolve','saveImage','saveFigure','pickImage','onAsset'].filter(k=>options[k]).map(k=>[k,(...a)=>options[k](...a,view)])),...more});
   // One editor per code block. It moves with its block and outlives redraws.
   class Slot {
     constructor(){this.box=null;this.editor=null;this.open=false;this.height=0}

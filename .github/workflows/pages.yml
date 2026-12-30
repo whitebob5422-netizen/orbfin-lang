@@ -1,6 +1,6 @@
 name: pages
-# Puts the PowerPoint add-in on GitHub Pages. PowerPoint loads the add-in from
-# there, so a new version reaches everyone without a new installation.
+# Puts the page where people try Orbfin on GitHub Pages, and the PowerPoint
+# add-in in a folder beside it. PowerPoint loads the add-in from there, so a new version reaches everyone without a new installation.
 # It waits until Pages is turned on in the settings of the repository.
 on:
   push:
@@ -27,6 +27,7 @@ jobs:
       - run: npm install --omit=dev --ignore-scripts --no-audit --no-fund
         working-directory: integrations/powerpoint
       - run: node integrations/powerpoint/build.cjs "" "$RUNNER_TEMP/pages/powerpoint"
+      - run: node site/build.cjs "$RUNNER_TEMP/pages"
       - uses: actions/upload-pages-artifact@v5
         with: {path: '${{ runner.temp }}/pages'}
       - id: deploy

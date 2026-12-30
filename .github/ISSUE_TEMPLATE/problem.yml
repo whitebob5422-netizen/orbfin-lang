@@ -1,0 +1,26 @@
+name: Problem / 不具合
+description: Something does not work as you expected / 思ったとおりに動かない
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened? / 何が起きましたか
+      description: What did you do, and what did you expect? / したことと、期待した結果
+    validations: {required: true}
+  - type: textarea
+    id: source
+    attributes:
+      label: Text of the figure / 図のテキスト
+      description: Issues are public. Remove private content first. / Issue は公開されます。見せたくない内容は消してください
+      render: text
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where? / 使っている場所
+      options: [VS Code, 'npm package / 自分のアプリ', Obsidian, PowerPoint, 'Other / その他']
+    validations: {required: true}
+  - type: input
+    id: version
+    attributes:
+      label: Versions / 版
+      placeholder: Orbfin 0.13.0, VS Code 1.151, Windows 11

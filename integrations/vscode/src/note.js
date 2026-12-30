@@ -30,6 +30,7 @@ function open(m) {
     markdown:m.text,selection:{anchor:at},mermaid:themed,imageURL:url,onMessage:say,
     resolve:name=>ask({type:'picture',name}),
     saveImage:async(file,asset)=>{const name=await ask({type:'save',name:file.name,url:asset.url});return name&&{name,asset}},
+    saveFigure:({name,alt,url})=>send({type:'export',name,alt,url}),
     onOpenLink:href=>send({type:'link',href}),
     clipboard:{writeText:text=>send({type:'copy',text}),readText:()=>ask({type:'paste'})},
     extensions:EditorView.updateListener.of(u=>{

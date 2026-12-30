@@ -5397,6 +5397,7 @@ const words={ja:{
   'Also removed {n} attached annotations.':'付いていた注釈{n}件も消しました。','Also removed {n} connectors.':'つながる線{n}本も消しました。','Also removed {n} messages and notes.':'やり取りとメモ{n}件も消しました。','Also removed {n} relations.':'関係{n}本も消しました。',
   'An annotation cannot point at itself.':'注釈の相手を、その注釈自身にはできません。','Annotate here':'ここに注釈',Annotate:'注釈','Annotated picture…':'自分の画像に注釈を付ける…','Annotated picture':'画像の注釈',Annotation:'注釈','Automatic layout':'自動配置に戻す',
   Back:'戻る',Box:'箱','Change target':'相手を変える','Changed the target.':'注釈の相手を変えました。',Class:'クラス',Cloud:'雲',Color:'色',Column:'列を追加','Connected.':'つなぎました。','Choose a kind of figure':'図の種類を選んでください','Copied.':'コピーしました。','Copy source':'記法をコピー','Could not copy.':'コピーできませんでした。',
+  'Save as a picture':'画像として保存','SVG (stays sharp)':'SVG(拡大しても鮮明)','PNG (opens anywhere)':'PNG(どこでも開ける)','The picture file could not be made.':'画像のファイルを作れませんでした。',
   Dashed:'点線','Delete figure':'図を削除',Delete:'削除',Detail:'拡大する所',Down:'下へ',Duplicate:'複製',Extend:'枝を伸ばす',Figure:'図形','Fit to content':'中身に合わせる',Group:'囲み',Icon:'アイコン','Insert between':'間に追加','Insert figure':'図を挿入','Insert another figure below':'下に別の図を挿入','It goes into this block, ready to edit with the mouse. You can also right-click here.':'選んだ図がここに入り、そのままマウスで編集できます。右クリックでも選べます。',Item:'項目',
   'Kind of shape':'形',Kind:'種別',Left:'左へ','Line {n}: ':'{n}行目: ',Line:'線',Look:'姿',Margin:'余白',Memo:'メモ','Mermaid diagram':'Mermaid の図',
   'Mermaid may not allow this name in this kind of diagram. Try letters and digits.':'この種類の図では、Mermaid の決まりで日本語の名前を使えないことがあります。英数字でお試しください。','Mermaid or Orbfin could not draw that, so nothing was changed.':'図として描けなくなるので、変えませんでした。',
@@ -5532,6 +5533,7 @@ const glyphs={
   explain:'<rect x="10" y="3" width="12" height="8" rx="1"/><circle cx="4" cy="19" r="1.5"/><path d="m5 18 6-7"/>',
   zoom:'<circle cx="10" cy="10" r="7"/><path d="m15 15 6 6M10 7v6M7 10h6"/>',
   photo:'<rect x="3" y="5" width="18" height="14" rx="1"/><circle cx="8" cy="10" r="1.5"/><path d="m5 18 5-5 3 3 3-4 5 6"/>',
+  save:'<path d="M12 4v12m-4-4 4 4 4-4M4 15v5h16v-5"/>',
   open:'<path d="M12 16V4m-4 4 4-4 4 4M4 15v5h16v-5"/>',
   frame:'<path d="M4 6h16v12H4z" stroke-dasharray="3 2.5"/>',
   alignleft:'<path d="M3 4v16M7 7h13v4H7zM7 15h8v3H7z"/>',
@@ -7342,7 +7344,7 @@ class FigureEditor {
       url=URL.createObjectURL(new Blob([Uint8Array.from(atob(data),c=>c.charCodeAt(0))],{type:head.match(/:(.*?);/)[1]}));
       this.stops.push(()=>URL.revokeObjectURL(url));
     }
-    this.pictures.set(name,{from,url,w:a.w,h:a.h,added,mark:'data:image/png;base64,'+btoa('orbfin-asset-'+String(this.pictures.size).padStart(5,'0'))});
+    this.pictures.set(name,{from,url,data:/^data:/.test(a.url)?a.url:null,w:a.w,h:a.h,added,mark:'data:image/png;base64,'+btoa('orbfin-asset-'+String(this.pictures.size).padStart(5,'0'))});
     // The engine only sees a short stand-in, so a redraw stays quick.
     this.assets[name]=this.language==='orbfin'?{...this.pictures.get(name),url:this.pictures.get(name).mark}:{url,w:a.w,h:a.h};
   }
@@ -7675,6 +7677,8 @@ class FigureEditor {
     }
     const code=this.button(bar,T('Source'),glyph('code')+escapeText(T('Source')),()=>this.toggleSource());
     code.setAttribute('aria-pressed',String(!!(options.sourceShown?.()??this.code)));
+    const files=this.exportItems();
+    if(files.length){const b=this.button(bar,T('Save as a picture'),glyph('save'),()=>this.menuAt(files,b))}
     if(options.onRemove)this.button(bar,T('Delete figure'),glyph('delete'),()=>options.onRemove(this));
   }
   menuAt(items,b){const r=b.getBoundingClientRect();menu.open(this.doc,this.menuItems(items),r.left,r.bottom+4,{back:()=>b.isConnected&&b.focus(),dark:this.dark})}
@@ -8025,7 +8029,7 @@ class FigureEditor {
       const more=onInsert&&this.bodyOf(this.source).trim()?[{label:T('Insert another figure below'),icon:'shapes',items:go(this.kinds(f=>onInsert(f,this),true))}]:[];
       return [...adds,...(adds.length?[{divider:true}]:[]),...more,{label:T('Source'),icon:'code',go:()=>this.toggleSource()},{label:T('Copy source'),icon:'copy',go:async()=>{
         try{await navigator.clipboard.writeText('```'+this.language+'\n'+this.source.replace(/\n$/,'')+'\n```');this.say(T('Copied.'))}catch{this.say(T('Could not copy.'))}
-      }},...(this.options.onRemove?[{label:T('Delete figure'),icon:'delete',remove:true,go:()=>this.options.onRemove(this)}]:[])];
+      }},...(this.exportItems().length?[{label:T('Save as a picture'),icon:'save',items:this.exportItems()}]:[]),...(this.options.onRemove?[{label:T('Delete figure'),icon:'delete',remove:true,go:()=>this.options.onRemove(this)}]:[])];
     }
     this.select(h.key);
     const tools=A.tools(M,h.key,this.source,this);
@@ -8088,6 +8092,126 @@ function toast(doc,text) {
   if(!t){t=doc.createElement('div');t.className='orbfin-toast';t.setAttribute('role','status');doc.body.append(t)}
   t.textContent=text;t.hidden=false;clearTimeout(toast.timer);toast.timer=setTimeout(()=>{t.hidden=true},Math.max(3200,text.length*90));
 }
+
+// ---- The figure as a picture file ----
+// A file has to look right where no script runs, such as on GitHub, in a mail
+// or in a document. So it holds its pictures, its words are SVG text, and it is
+// light with a white page, whatever the editor looks like.
+let ruler;
+// The middle of a line of words, measured from its baseline.
+function middleOf(style) {
+  ruler??=document.createElement('canvas').getContext('2d');
+  ruler.font=[style.fontStyle,style.fontWeight,style.fontSize,style.fontFamily].join(' ');
+  const m=ruler.measureText('x');return (m.fontBoundingBoxAscent-m.fontBoundingBoxDescent)/2;
+}
+// Many programs cannot show HTML inside an SVG. Write its words as SVG text.
+function plainWords(svg) {
+  const doc=svg.ownerDocument,make=(tag,a)=>{const e=doc.createElementNS('http://www.w3.org/2000/svg',tag);for(const k in a)e.setAttribute(k,a[k]);return e};
+  const round=n=>Math.round(n*100)/100;
+  for(const f of [...svg.querySelectorAll('foreignObject')]){
+    // Formulas and drawings inside words stay as they are.
+    if(f.querySelector('math,svg,canvas,table,.katex'))continue;
+    const out=make('g',{}),m=f.getScreenCTM()?.inverse(),range=doc.createRange();
+    if(!m)continue;
+    const local=(x,y)=>new DOMPoint(x,y).matrixTransform(m),scale=Math.hypot(m.a,m.b);
+    for(const a of ['transform','opacity'])if(f.hasAttribute(a))out.setAttribute(a,f.getAttribute(a));
+    for(const el of f.querySelectorAll('*')){
+      const s=getComputedStyle(el),r=el.getBoundingClientRect(),c=channels(s.backgroundColor);
+      if(!r.width||!r.height||s.visibility==='hidden')continue;
+      const p=local(r.left+r.width/2,r.top+r.height/2),w=r.width*scale,h=r.height*scale,box={x:round(p.x-w/2),y:round(p.y-h/2),width:round(w),height:round(h)};
+      if(c?.[3]>0){const e=make('rect',box);e.style.cssText='fill:'+s.backgroundColor+';stroke:none';out.append(e)}
+      if(el.tagName==='IMG'&&el.src)out.append(make('image',{...box,href:el.src}));
+    }
+    const walk=doc.createTreeWalker(f,NodeFilter.SHOW_TEXT);
+    for(let node;node=walk.nextNode();){
+      const s=getComputedStyle(node.parentElement),text=node.data;
+      if(!text.trim()||s.visibility==='hidden'||s.display==='none')continue;
+      const add=(from,to)=>{
+        while(from<to&&/\s/.test(text[from]))from++;
+        while(to>from&&/\s/.test(text[to-1]))to--;
+        if(from===to)return;
+        range.setStart(node,from);range.setEnd(node,to);
+        const r=range.getBoundingClientRect();if(!r.width)return;
+        const p=local(r.left+r.width/2,r.top+r.height/2),e=make('text',{x:round(p.x),y:round(p.y+middleOf(s))});
+        e.textContent=text.slice(from,to).replace(/\s+/g,' ');
+        for(const [k,v] of Object.entries({fill:s.color,stroke:'none','text-anchor':'middle','dominant-baseline':'auto','font-family':s.fontFamily,'font-size':s.fontSize,'font-weight':s.fontWeight,'font-style':s.fontStyle,'letter-spacing':s.letterSpacing,'text-decoration-line':s.textDecorationLine}))if(v!=='normal'||/^font/.test(k))e.style.setProperty(k,v);
+        out.append(e);
+      };
+      // One piece for each line that the browser made.
+      let from=0,top=null;
+      for(let i=0;i<text.length;i++){
+        range.setStart(node,i);range.setEnd(node,i+1);
+        const r=range.getBoundingClientRect();
+        if(!r.width||/\s/.test(text[i]))continue;
+        if(top!==null&&Math.abs(r.top-top)>r.height/2){add(from,i);from=i}
+        top=r.top;
+      }
+      add(from,text.length);
+    }
+    f.replaceWith(out);
+  }
+}
+// A picture as a data URL. Anything else would be missing in the file.
+async function inlined(url) {
+  if(/^data:/i.test(url))return url;
+  const img=new Image();img.crossOrigin='anonymous';img.src=url;await img.decode();
+  const c=document.createElement('canvas');c.width=img.naturalWidth||600;c.height=img.naturalHeight||400;
+  c.getContext('2d').drawImage(img,0,0,c.width,c.height);return c.toDataURL('image/png');
+}
+const base64=text=>{let s='';const b=new TextEncoder().encode(text);for(let i=0;i<b.length;i+=8192)s+=String.fromCharCode(...b.subarray(i,i+8192));return btoa(s)};
+// A dark editor draws dark Mermaid. A theme in the source stays the choice.
+function lightSource(source) {
+  const front=source.match(/^\s*---[ \t]*\r?\n[\s\S]*?\n---[ \t]*(?:\r?\n|$)/)?.[0]??'';
+  if(/\btheme\b/.test(front)||/%%\{[^]*?\btheme\b[^]*?\}%%/.test(source))return source;
+  return front+'%%{init: {"theme": "default"}}%%\n'+source.slice(front.length);
+}
+Object.assign(FigureEditor.prototype,{
+  /** The figure as a file: {name, type, url, w, h}. type is svg or png. */
+  async exportImage(type='svg') {
+    await this.idle();
+    if(this.failed||!this.svg)throw new Error(T('The source cannot be read.'));
+    const {source,language,doc,dark}=this,pictures={},stage=doc.createElement('div');
+    for(const [name,p] of this.pictures)pictures[name]={url:p.data??await inlined(p.url),w:p.w,h:p.h};
+    // Words are measured, so the copy needs a place on the page.
+    stage.style.cssText='position:absolute;left:-30000px;top:0;width:1600px;color:#000;background:#fff;color-scheme:light;font:16px sans-serif;text-align:left;letter-spacing:normal;pointer-events:none';
+    stage.setAttribute('aria-hidden','true');doc.body.append(stage);
+    try{
+      const mermaid=language==='mermaid';
+      stage.innerHTML=mermaid?(await inTurn(()=>this.options.mermaid.render('orbfin-export-'+(++serialNumber),dark?lightSource(source):source))).svg:this.engine.render(source,pictures);
+      const svg=stage.querySelector('svg');
+      if(mermaid)OrbfinMermaid.apply(svg,source,{assets:pictures,icons:this.icons});
+      plainWords(svg);
+      for(const e of svg.querySelectorAll('image')){
+        const url=e.getAttribute('href')??e.getAttribute('xlink:href');
+        if(url&&!/^data:/i.test(url)){const own=await inlined(url).catch(()=>null);if(own){e.removeAttribute('xlink:href');e.setAttribute('href',own)}}
+      }
+      // Whole pixels, or the edge of the page would be half transparent.
+      const b=svg.viewBox.baseVal,pad=mermaid?8:0,[x,y,w,h]=[b.x-pad,b.y-pad,Math.ceil(b.width+2*pad),Math.ceil(b.height+2*pad)],page=doc.createElementNS('http://www.w3.org/2000/svg','rect');
+      for(const [k,v] of Object.entries({x,y,width:w,height:h}))page.setAttribute(k,v);
+      page.style.cssText='fill:#fff;stroke:none';svg.prepend(page);
+      svg.setAttribute('viewBox',[x,y,w,h].join(' '));svg.setAttribute('width',w);svg.setAttribute('height',h);
+      for(const p of ['max-width','width','height','margin','display','background-color'])svg.style.removeProperty(p);
+      const name=(mermaid?this.kind:this.model?.photo?'annotation':'figure')+'.'+type;
+      let url='data:image/svg+xml;base64,'+base64(new XMLSerializer().serializeToString(svg));
+      if(type==='png'){
+        const img=new Image(),k=Math.min(2,8192/Math.max(w,h)),c=doc.createElement('canvas');img.src=url;await img.decode();
+        c.width=Math.ceil(w*k);c.height=Math.ceil(h*k);c.getContext('2d').drawImage(img,0,0,c.width,c.height);url=c.toDataURL('image/png');
+      }
+      return {name,type:type==='png'?'image/png':'image/svg+xml',url,w,h};
+    }finally{stage.remove()}
+  },
+  async saveImageFile(type) {
+    try{
+      const file=await this.exportImage(type),{saveFigure}=this.options;
+      if(saveFigure)return void await saveFigure({...file,alt:this.title()});
+      const a=this.doc.createElement('a');a.href=file.url;a.download=file.name;this.doc.body.append(a);a.click();a.remove();
+    }catch(e){console.error(e);this.say(T('The picture file could not be made.')+' '+messageOf(e).split('\n')[0],true)}
+  },
+  exportItems() {
+    if(this.options.saveFigure===false||this.failed||!this.svg)return [];
+    return [{label:T('SVG (stays sharp)'),icon:'shapes',go:()=>this.saveImageFile('svg')},{label:T('PNG (opens anywhere)'),icon:'photo',go:()=>this.saveImageFile('png')}];
+  }
+});
 
 // The name to show above a code block, from the words after its fence.
 const codeNames=Object.fromEntries(Object.entries({
@@ -8252,7 +8376,7 @@ function codeMirror(modules,options={}) {
   setLanguage(options.locale);
   const refresh=StateEffect.define(),full=isolate?[isolate.of('full')]:[];
   // One extension can serve many notes, so the callbacks also get the view.
-  const inView=(view,more)=>({...options,...Object.fromEntries(['resolve','saveImage','pickImage','onAsset'].filter(k=>options[k]).map(k=>[k,(...a)=>options[k](...a,view)])),...more});
+  const inView=(view,more)=>({...options,...Object.fromEntries(['resolve','saveImage','saveFigure','pickImage','onAsset'].filter(k=>options[k]).map(k=>[k,(...a)=>options[k](...a,view)])),...more});
   // One editor per code block. It moves with its block and outlives redraws.
   class Slot {
     constructor(){this.box=null;this.editor=null;this.open=false;this.height=0}

@@ -1,6 +1,6 @@
 {
   "displayName": "Orbfin: Mermaid の編集と画像への注釈",
-  "description": "Mermaid の図をマウスで整え、画像に注釈を付け、ポンチ絵を描けます。結果はすべて Markdown の文字として残ります。",
+  "description": "Markdown を仕上がりの見た目のまま書き、Mermaid の図をマウスで組み立て、図形、画像、注釈を加えられます。結果はすべて文字で残ります。",
   "virtual": "画像は、このパソコンのフォルダーからだけ読みます。",
   "menu": "図 (Orbfin)",
   "menu.connections": "つながり",

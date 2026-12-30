@@ -4,7 +4,7 @@
 const path=require('node:path');
 const vscode=require('vscode');
 const {figureChange}=require('../lib/dist/orbfin-editor.cjs');
-const {isNote,figures,readPicture,keepPicture,replace,insertAt,tell}=require('./note.cjs');
+const {isNote,figures,readPicture,keepPicture,saveFigure,replace,insertAt,tell}=require('./note.cjs');
 const {t,japanese}=require('./words.cjs');
 
 class FigurePanel {
@@ -88,6 +88,8 @@ class FigurePanel {
     const {uri}=this.at;
     if(m.type==='picture')return this.post({type:'reply',id:m.id,value:readPicture(uri,m.name)});
     if(m.type==='save')return this.post({type:'reply',id:m.id,value:await keepPicture(uri,m)});
+    // Not awaited: the dialog stays open while the figure goes on changing.
+    if(m.type==='export')return void saveFigure(uri,m).catch(e=>console.error(e));
     const document=await vscode.workspace.openTextDocument(uri),f=this.figure(document);
     if(!f)return this.gone();
     if(m.type==='reveal'){

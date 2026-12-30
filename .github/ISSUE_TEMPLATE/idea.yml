@@ -1,0 +1,13 @@
+name: Idea or feedback / 要望・感想
+description: What you would like to do, or how Orbfin worked for you / したいこと、使った感想
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What are you trying to do? / 何をしたいですか
+      description: The situation helps more than a solution. A short comment is welcome too. / 使う場面が分かると助かります。短い感想も歓迎します
+    validations: {required: true}
+  - type: textarea
+    id: now
+    attributes:
+      label: How do you do it today? / 今はどうしていますか

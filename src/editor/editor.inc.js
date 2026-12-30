@@ -48,7 +48,7 @@ class FigureEditor {
       url=URL.createObjectURL(new Blob([Uint8Array.from(atob(data),c=>c.charCodeAt(0))],{type:head.match(/:(.*?);/)[1]}));
       this.stops.push(()=>URL.revokeObjectURL(url));
     }
-    this.pictures.set(name,{from,url,w:a.w,h:a.h,added,mark:'data:image/png;base64,'+btoa('orbfin-asset-'+String(this.pictures.size).padStart(5,'0'))});
+    this.pictures.set(name,{from,url,data:/^data:/.test(a.url)?a.url:null,w:a.w,h:a.h,added,mark:'data:image/png;base64,'+btoa('orbfin-asset-'+String(this.pictures.size).padStart(5,'0'))});
     // The engine only sees a short stand-in, so a redraw stays quick.
     this.assets[name]=this.language==='orbfin'?{...this.pictures.get(name),url:this.pictures.get(name).mark}:{url,w:a.w,h:a.h};
   }
@@ -381,6 +381,8 @@ class FigureEditor {
     }
     const code=this.button(bar,T('Source'),glyph('code')+escapeText(T('Source')),()=>this.toggleSource());
     code.setAttribute('aria-pressed',String(!!(options.sourceShown?.()??this.code)));
+    const files=this.exportItems();
+    if(files.length){const b=this.button(bar,T('Save as a picture'),glyph('save'),()=>this.menuAt(files,b))}
     if(options.onRemove)this.button(bar,T('Delete figure'),glyph('delete'),()=>options.onRemove(this));
   }
   menuAt(items,b){const r=b.getBoundingClientRect();menu.open(this.doc,this.menuItems(items),r.left,r.bottom+4,{back:()=>b.isConnected&&b.focus(),dark:this.dark})}
@@ -731,7 +733,7 @@ class FigureEditor {
       const more=onInsert&&this.bodyOf(this.source).trim()?[{label:T('Insert another figure below'),icon:'shapes',items:go(this.kinds(f=>onInsert(f,this),true))}]:[];
       return [...adds,...(adds.length?[{divider:true}]:[]),...more,{label:T('Source'),icon:'code',go:()=>this.toggleSource()},{label:T('Copy source'),icon:'copy',go:async()=>{
         try{await navigator.clipboard.writeText('```'+this.language+'\n'+this.source.replace(/\n$/,'')+'\n```');this.say(T('Copied.'))}catch{this.say(T('Could not copy.'))}
-      }},...(this.options.onRemove?[{label:T('Delete figure'),icon:'delete',remove:true,go:()=>this.options.onRemove(this)}]:[])];
+      }},...(this.exportItems().length?[{label:T('Save as a picture'),icon:'save',items:this.exportItems()}]:[]),...(this.options.onRemove?[{label:T('Delete figure'),icon:'delete',remove:true,go:()=>this.options.onRemove(this)}]:[])];
     }
     this.select(h.key);
     const tools=A.tools(M,h.key,this.source,this);
