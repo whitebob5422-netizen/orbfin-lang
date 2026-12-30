@@ -6,7 +6,7 @@ Markdown の記号を打つと、見出しや箇条書き、表が、その場�
 
 [VS Code の拡張機能](https://marketplace.visualstudio.com/items?itemName=orbfin.orbfin) ・ [npm](https://www.npmjs.com/package/orbfin) ・ [English](README.md)
 
-![フローチャートの部品を動かし、図と写真に注釈を付け、その結果が文字で残る様子](integrations/vscode/demo/demo.ja.gif)
+![Markdown の文章を書き、フローチャートをマウスで組み立て、図と写真に注釈を付け、その結果が文字で残る様子](integrations/vscode/demo/demo.ja.gif)
 
 ## できること
 

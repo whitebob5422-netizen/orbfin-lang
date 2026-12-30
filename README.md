@@ -8,7 +8,7 @@ Type Markdown, and headings, lists and tables take their finished form on the sp
 
 [**Install for VS Code**](https://marketplace.visualstudio.com/items?itemName=orbfin.orbfin) · [Use it in your app](#use-it-in-your-app) · [日本語](README.ja.md)
 
-![Moving a part of a flowchart, adding a note to it, then to a photograph, and the text that this leaves in the file](https://raw.githubusercontent.com/whitebob5422-netizen/orbfin-lang/main/integrations/vscode/demo/demo.gif)
+![Writing a Markdown note, building a flowchart in it with the mouse, adding a note to the flowchart and to a photograph, and the text that this leaves in the file](https://raw.githubusercontent.com/whitebob5422-netizen/orbfin-lang/main/integrations/vscode/demo/demo.gif)
 
 ## Write notes in their finished look
 
