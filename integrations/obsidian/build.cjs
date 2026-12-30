@@ -3,7 +3,10 @@
 'use strict';
 const fs=require('node:fs'),path=require('node:path'),esbuild=require('esbuild');
 const from=(...p)=>path.join(__dirname,...p),out=path.resolve(process.argv[2]??from('plugin'));
-const version=require('../../package.json').version;
+// The same file builds the plugin in its own repository, where Orbfin comes from
+// npm. See standalone.cjs.
+const alone=!fs.existsSync(from('../../dist/orbfin-editor.mjs')),orbfin=(...p)=>alone?path.join(path.dirname(require.resolve('orbfin/package.json')),...p):from('../..',...p);
+const version=(alone?require('./manifest.json'):require('../../package.json')).version;
 for(const f of ['./manifest.json','./package.json'])if(require(f).version!==version)throw Error('Set the version in '+f+' to '+version+'.');
 fs.mkdirSync(out,{recursive:true});
 const {metafile}=esbuild.buildSync({
@@ -21,7 +24,7 @@ const terms=inside.map(dir=>{
   const p=require(from(dir,'package.json')),file=fs.readdirSync(from(dir)).find(f=>/^licen[sc]e/i.test(f));
   return p.name+' '+p.version+' ('+(p.license??'see its site')+')\n'+(file?fs.readFileSync(from(dir,file),'utf8').trim():'');
 });
-fs.appendFileSync(path.join(out,'main.js'),'\n/*\nOrbfin: https://github.com/whitebob5422-netizen/orbfin-lang\n'+[fs.readFileSync(from('../../LICENSE'),'utf8').trim(),...terms].join('\n\n----\n').replaceAll('*/','* /')+'\n*/\n');
-fs.writeFileSync(path.join(out,'styles.css'),fs.readFileSync(from('../../dist/orbfin-editor.css'),'utf8')+fs.readFileSync(from('src/styles.css'),'utf8'));
+fs.appendFileSync(path.join(out,'main.js'),'\n/*\nOrbfin: https://github.com/whitebob5422-netizen/orbfin-lang\n'+[fs.readFileSync(orbfin('LICENSE'),'utf8').trim(),...terms].join('\n\n----\n').replaceAll('*/','* /')+'\n*/\n');
+fs.writeFileSync(path.join(out,'styles.css'),fs.readFileSync(orbfin('dist/orbfin-editor.css'),'utf8')+fs.readFileSync(from('src/styles.css'),'utf8'));
 fs.copyFileSync(from('manifest.json'),path.join(out,'manifest.json'));
 console.log('Built '+out);

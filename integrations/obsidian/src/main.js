@@ -11,7 +11,7 @@ const words={
   en:{insert:'Insert figure',annotate:'Annotate this picture',saved:'Saved as {0}.',mermaid:'Show Mermaid diagrams with Orbfin',mermaidMore:'When on, Mermaid diagrams can be edited with the mouse and take annotations and pictures. When off, Obsidian draws them.'}
 };
 const isPicture=f=>/^(png|jpe?g|webp)$/i.test(f?.extension??'');
-const isDark=(doc=document)=>doc.body.classList.contains('theme-dark');
+const isDark=(doc=activeDocument)=>doc.body.classList.contains('theme-dark');
 
 export default class OrbfinPlugin extends Plugin {
   async onload() {
@@ -32,7 +32,8 @@ export default class OrbfinPlugin extends Plugin {
     },-100);
     this.registerEvent(this.app.workspace.on('editor-menu',(menu,editor)=>this.fillMenu(menu,editor)));
     // A right click on a shown picture opens Obsidian's menu for files instead.
-    this.registerDomEvent(document,'contextmenu',e=>{this.clicked=e.target},true);
+    const watch=doc=>this.registerDomEvent(doc,'contextmenu',e=>{this.clicked=e.target},true);
+    watch(activeDocument);this.registerEvent(this.app.workspace.on('window-open',w=>watch(w.doc)));
     this.registerEvent(this.app.workspace.on('file-menu',(menu,file,source)=>{
       const cm=source==='link-context-menu'&&isPicture(file)&&this.app.workspace.activeEditor?.editor?.cm;
       if(!cm||!cm.state.field(editorLivePreviewField,false)||!cm.contentDOM.contains(this.clicked))return;
@@ -85,7 +86,7 @@ export default class OrbfinPlugin extends Plugin {
     // Figures are measured, so they need a place on the page before they enter the note.
     el.addClass('orbfin-shown');
     // PDF export is a separate page, light even when Obsidian is dark.
-    const page=ctx.containerEl?.ownerDocument??document,place=page.body.createDiv('orbfin-measure'),child=new MarkdownRenderChild(el);
+    const page=ctx.containerEl?.ownerDocument??activeDocument,place=page.body.createDiv('orbfin-measure'),child=new MarkdownRenderChild(el);
     const editor=createEditor(place,{...this.common,...(this.settings.mermaid&&{mermaid:this.mermaid.on(page)}),language,source,readOnly:true,document:page,resolve:name=>this.picture(name,ctx.sourcePath)});
     this.shown.add(editor);
     child.register(()=>{this.shown.delete(editor);editor.destroy();place.remove()});
@@ -132,7 +133,7 @@ export default class OrbfinPlugin extends Plugin {
     const line=cm.state.doc.lineAt(head),from=cm.state.field(editorInfoField,false)?.file?.path??'';
     const all=[...line.text.matchAll(/!\[\[([^\]|#]+)[^\]]*\]\]|!\[[^\]]*\]\((?:<([^>]+)>|([^)\s]+))[^)]*\)/g)].map(m=>{
       let name=m[1]??m[2]??m[3];
-      if(!m[1])try{name=decodeURIComponent(name)}catch{}
+      if(!m[1])try{name=decodeURIComponent(name)}catch{/* The name holds a plain % sign. */}
       return {start:line.from+m.index,end:line.from+m.index+m[0].length,file:this.find(name.trim(),from)};
     }).filter(p=>isPicture(p.file));
     const found=all.find(p=>head>=p.start&&head<=p.end)??(all.length===1?all[0]:null);
@@ -187,6 +188,13 @@ export default class OrbfinPlugin extends Plugin {
 
 class OrbfinSettings extends PluginSettingTab {
   constructor(app,plugin){super(app,plugin);this.plugin=plugin}
+  // Obsidian 1.13 and later draw the settings from this list, and find them in
+  // their search. Older ones call display().
+  getSettingDefinitions() {
+    const {mermaid:name,mermaidMore:desc}=this.plugin.words;
+    return [{name,desc,control:{type:'toggle',key:'mermaid',defaultValue:true}}];
+  }
+  setControlValue(key,value){return key==='mermaid'?this.plugin.setMermaid(value):undefined}
   display() {
     this.containerEl.empty();
     new Setting(this.containerEl).setName(this.plugin.words.mermaid).setDesc(this.plugin.words.mermaidMore)
@@ -200,8 +208,8 @@ function lazyMermaid() {
   let loaded=null,was=null;
   const on=page=>({on,async render(id,source) {
     const mermaid=(await (loaded??=import('mermaid'))).default,dark=isDark(page);
-    if(dark!==was)mermaid.initialize({startOnLoad:false,suppressErrorRendering:true,theme:(was=dark)?'dark':'default'});
+    if(dark!==was){was=dark;mermaid.initialize({startOnLoad:false,suppressErrorRendering:true,theme:dark?'dark':'default'})}
     return mermaid.render(id,source);
   }});
-  return on(document);
+  return on(activeDocument);
 }
