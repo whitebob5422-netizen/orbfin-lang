@@ -16,11 +16,11 @@ write('package.json',JSON.stringify({...own,private:undefined,description:manife
 write('versions.json',JSON.stringify({[manifest.version]:manifest.minAppVersion},null,2)+'\n');
 write('.gitignore','node_modules/\nplugin/\n');
 write('.github/workflows/release.yml',`name: release
-# A tag such as ${manifest.version}, the same as in manifest.json, builds the plugin and puts
-# its three files on a release. Obsidian offers that release to everyone.
+# Publishing a release with a tag such as ${manifest.version}, the same as in manifest.json,
+# builds the plugin and adds its three files. Obsidian offers them to everyone.
 on:
-  push:
-    tags: ['[0-9]+.[0-9]+.[0-9]+']
+  release:
+    types: [published]
 permissions:
   contents: write
   id-token: write
@@ -38,7 +38,7 @@ jobs:
       - run: npm run build
       - uses: actions/attest-build-provenance@v4
         with: {subject-path: 'plugin/*'}
-      - run: gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" plugin/main.js plugin/manifest.json plugin/styles.css
+      - run: gh release upload "$GITHUB_REF_NAME" plugin/main.js plugin/manifest.json plugin/styles.css
         env:
           GH_TOKEN: \${{ github.token }}
 `);
