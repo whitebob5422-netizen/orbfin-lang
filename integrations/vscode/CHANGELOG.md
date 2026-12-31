@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.15.0
+
+- Paste a YouTube link on an empty line of the Orbfin editor to get its thumbnail. **Change look** on the thumbnail, or **Look of the video** in the right-click menu, switches between link and thumbnail, thumbnail only and link only. Pull a corner of the thumbnail to change its size. It is written as plain Markdown, so the preview and GitHub show it too. / Orbfin のエディタの空の行に YouTube のリンクを貼ると、サムネイルが出ます。「表示を変える」か右クリックの「動画の表示」で、リンクとサムネイル、サムネイルだけ、リンクだけを切り替えられます。サムネイルの角を引くと、大きさが変わります。
+
 ## 0.14.0
 
 - **Save as a picture** above a figure writes it to an SVG or PNG file, with its annotations and pictures inside. The file also looks right on GitHub, in a mail or in a slide. **Copy Markdown** then gives the link to it. / 図の上の「画像として保存」で、注釈と画像の入った SVG か PNG を作れます。GitHub やメール、スライドでも同じ見た目です。保存の後の「Markdown をコピー」で、ノートに貼るリンクが取れます。

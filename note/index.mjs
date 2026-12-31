@@ -16,6 +16,7 @@ import {shell} from '@codemirror/legacy-modes/mode/shell';
 import {tags} from '@lezer/highlight';
 import {live,nameOf} from './live.mjs';
 import {belowTable,emptyTable,enterTable,tableBefore,tableEditing} from './table.mjs';
+import {pasteVideo,videoAt,videoItems} from './video.mjs';
 import {phrases,setWords,w} from './words.mjs';
 import {codeMirror,insertItems,openMenu,openInsertMenu,insertInto,insertChange,figureFromImage,pictureFigure,samples,figuresIn} from '../dist/orbfin-editor.mjs';
 
@@ -50,7 +51,7 @@ function pictureAt(s,at) {
   const line=s.doc.lineAt(at),all=[];
   syntaxTree(s).iterate({from:line.from,to:line.to,enter(n){
     if(n.name!=='Image')return;
-    const url=n.node.getChild('URL'),marks=n.node.getChildren('LinkMark');
+    const url=n.node.getChildren('URL').at(-1),marks=n.node.getChildren('LinkMark');
     if(url)all.push({from:n.from,to:n.to,name:nameOf(s.sliceDoc(url.from,url.to)),alt:s.sliceDoc(marks[0].to,marks[1].from)});
   }});
   return all.find(p=>at>=p.from&&at<=p.to)??all[0];
@@ -125,6 +126,7 @@ const paste=async v=>{
   }catch{}
   let text='';try{text=(await clipboard(v).readText()).replace(/\r\n?/g,'\n')}catch{}
   v.focus();
+  if(text&&pasteVideo(v,text))return;
   if(text)v.dispatch(v.state.replaceSelection(text),{userEvent:'input.paste',scrollIntoView:true});
   else options.onMessage?.(w('There is no text or picture to paste.'),true);
 };
@@ -133,9 +135,10 @@ async function pastePicture(v,file) {
   if(f)select(v,insertInto(v,f));
 }
 function menuItems(v) {
-  const item=(label,run,more)=>({label:w(label),run:()=>run(v),...more}),r=v.state.selection.main,picture=pictureAt(v.state,r.head),options=v.state.facet(settings);
+  const item=(label,run,more)=>({label:w(label),run:()=>run(v),...more}),r=v.state.selection.main,video=videoAt(v.state,r.head),picture=!video&&pictureAt(v.state,r.head),options=v.state.facet(settings);
   return [
     ...(picture&&canAnnotate(options,picture.name)?[item('Annotate this picture',()=>annotate(v,picture.from),{icon:'photo'})]:[]),
+    ...(video?[{label:w('Look of the video'),art:'<path d="M3 5h18v14H3zM10 9v6l5-3z"/>',items:videoItems(v,video)}]:[]),
     item('Insert table',insertTable,{art:'<path d="M3 5h18v14H3zM3 10h18M9 5v14M15 5v14"/>'}),item('Link',link,{art:'<path d="M10 14a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-1 1M14 10a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l1-1"/>'}),{divider:true},
     {label:w('Format'),items:[item('Bold',wrap('**')),item('Italic',wrap('*')),item('Strike through',wrap('~~')),item('Code',wrap('`'))]},
     {label:w('Paragraph'),items:[item('Heading 1',start('# ')),item('Heading 2',start('## ')),item('Heading 3',start('### ')),item('Bullet list',start('- ')),item('Numbered list',start('1. ')),item('Task list',start('- [ ] ')),item('Quote',start('> ')),item('Plain text',start(''))]},{divider:true},
@@ -210,7 +213,8 @@ export function createNoteEditor(parent,options={}) {
   const doc=parent.ownerDocument,locale=/^ja\b/i.test(options.locale??doc.documentElement.lang)?'ja':'en';
   setWords(locale);
   const own={...options,locale},{mermaid,resolve,saveImage,saveFigure,onMessage,theme}=options,shared={mermaid,resolve,saveImage,saveFigure,onMessage,theme,locale};
-  const host={copy:text=>(options.clipboard??navigator.clipboard).writeText(text),url:name=>options.imageURL?.(name)??name,canAnnotate:name=>canAnnotate(options,name),annotate};
+  const host={copy:text=>(options.clipboard??navigator.clipboard).writeText(text),url:name=>options.imageURL?.(name)??name,canAnnotate:name=>canAnnotate(options,name),annotate,
+    videoMenu:(v,video,x,y)=>openMenu(videoItems(v,video),{x,y,locale,theme,document:doc,onClose:()=>v.focus()})};
   const cm=new EditorView({parent,state:state.EditorState.create({doc:options.markdown??'',selection:options.selection,extensions:[
     settings.of(own),
     state.Prec.high(keymap.of([
@@ -222,6 +226,7 @@ export function createNoteEditor(parent,options={}) {
     yamlFrontmatter({content:markdown({base:markdownLanguage,codeLanguages:codeLanguage,addKeymap:false,completeHTMLTags:false})}),
     syntaxHighlighting(colors),
     codeMirror({state,view,commands},{...shared,menuItems}),
+    EditorView.domEventHandlers({paste(e,v){if(e.clipboardData?.files.length||!pasteVideo(v,e.clipboardData?.getData('text/plain')??''))return false;e.preventDefault();return true}}),
     tableEditing((items,x,y,back)=>openMenu(items,{x,y,locale,theme,document:doc,onClose:back})),belowTable,live(host),
     search({top:true}),highlightSelectionMatches(),autocompletion({override:[slash],icons:false,maxRenderedOptions:60}),
     view.placeholder(w('Write here, or right-click to insert a figure or a table')),

@@ -2,6 +2,8 @@
 import {Decoration,EditorView,ViewPlugin,WidgetType} from '@codemirror/view';
 import {syntaxTree} from '@codemirror/language';
 import {w} from './words.mjs';
+import {inline} from './inline.mjs';
+import {defaultWidth,resizeVideo,videoAt,videoOf} from './video.mjs';
 import {codeName} from '../dist/orbfin-editor.mjs';
 
 class Dot extends WidgetType {
@@ -46,6 +48,31 @@ class Picture extends WidgetType {
   }
   get estimatedHeight(){return 240}
   ignoreEvent(e){return !!e.target.closest?.('.note-annotate')}
+}
+// A video opens like a link. The button changes how it looks.
+class Video extends WidgetType {
+  constructor(video,host){super();Object.assign(this,video);this.host=host}
+  eq(o){return o.mode===this.mode&&o.url===this.url&&o.words===this.words&&o.picture===this.picture&&o.width===this.width}
+  toDOM(view) {
+    const make=(tag,name)=>{const e=document.createElement(tag);e.className=name;return e};
+    const box=make('span','note-video'),face=make('span','note-link note-video-face'),img=document.createElement('img'),words=()=>{const s=make('span','note-link note-video-words');s.dataset.href=this.url;s.title=this.url;s.append(this.words===null?this.url:inline(this.words));return s};
+    face.dataset.href=this.url;face.title=this.url;face.style.width=(this.width??defaultWidth)+'px';
+    img.alt=this.words??this.url;img.draggable=false;
+    img.onload=()=>view.requestMeasure();
+    // Without the picture, such as offline, the link is still there.
+    img.onerror=()=>{frame.remove();if(this.mode==='thumbnail')box.prepend(words());view.requestMeasure()};
+    img.src=this.picture;
+    face.append(img,make('span','note-play'));const frame=make('span','note-video-frame');frame.append(face);box.append(frame);
+    for(const [corner,side] of [['nw',-1],['ne',1],['sw',-1],['se',1]]){const grip=make('span','note-grip note-grip-'+corner);grip.title=w('Pull to change the size');resizeVideo(view,box,face,grip,side);frame.append(grip)}
+    if(this.mode==='both')box.append(words());
+    const b=make('button','note-annotate');b.type='button';b.textContent=w('Change look');b.setAttribute('aria-haspopup','menu');
+    b.onmousedown=e=>{e.preventDefault();e.stopPropagation()};
+    b.onclick=e=>{e.stopPropagation();const video=videoAt(view.state,view.posAtDOM(box)),r=b.getBoundingClientRect();if(video)this.host.videoMenu(view,video,r.left,r.bottom+4)};
+    box.append(b);
+    return box;
+  }
+  get estimatedHeight(){return 200}
+  ignoreEvent(e){return !!e.target.closest?.('.note-annotate,.note-grip')}
 }
 
 class CodeName extends WidgetType {
@@ -115,7 +142,10 @@ function draw(view,host,definitions) {
       return name==='InlineCode'?false:undefined;
     }
     if(name==='Link'||name==='Image'){
-      const {node}=n,url=node.getChild('URL'),marks=node.getChildren('LinkMark'),label=node.getChild('LinkLabel');
+      const {node}=n,video=videoOf(state,node);
+      if(video&&video.mode!=='link'){solid(Decoration.replace({widget:new Video(video,host)}),n.from,n.to);return false}
+      // Words that are an address themselves come first.
+      const url=node.getChildren('URL').at(-1),marks=node.getChildren('LinkMark'),label=node.getChild('LinkLabel');
       if(marks.length<2)return;
       const words=doc.sliceString(marks[0].to,marks[1].from),known=label&&doc.sliceString(label.from+1,label.to-1)||words,to=url?doc.sliceString(url.from,url.to):definitions.get(known.toLowerCase());
       if(!to)return;
@@ -183,7 +213,7 @@ function draw(view,host,definitions) {
   return {deco:Decoration.set(out,true),atoms:Decoration.set(atoms,true)};
 }
 
-/** host: {url(name), canAnnotate(name), annotate(view, at)} */
+/** host: {url(name), canAnnotate(name), annotate(view, at), videoMenu(view, video, x, y), copy(text)} */
 export const live=host=>ViewPlugin.fromClass(class {
   constructor(view){this.known=definitions(view.state);Object.assign(this,draw(view,host,this.known))}
   update(u) {

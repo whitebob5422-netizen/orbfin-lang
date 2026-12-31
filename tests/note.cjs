@@ -97,6 +97,55 @@ const root=path.join(__dirname,'..'),modules=noteModules();
     await page.keyboard.press('Escape');await open('あ');await page.locator('.cm-line').click({button:'right'});await page.locator('.orbfin-menu').getByRole('menuitem',{name:'貼り付け'}).click();await page.waitForFunction(()=>/貼った\n文/.test(note.markdown));
 
     proved('NOTE-09');
+    // A video link shows its thumbnail, and changes between three looks.
+    let seen=[];
+    await page.route('https://i.ytimg.com/**',r=>{seen.push(r.request().url());return r.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="320" height="180"><rect width="320" height="180" fill="teal"/></svg>'})});
+    const url='https://www.youtube.com/watch?v=_aB-cdEf_12',named=url.replaceAll('_','\\_'),thumb='https://i.ytimg.com/vi/_aB-cdEf_12/mqdefault.jpg',both=`[![${named}](${thumb})<br>${named}](${url})`;
+    const pasteText=t=>page.evaluate(t=>{const d=new DataTransfer();d.setData('text/plain',t);document.activeElement.dispatchEvent(new ClipboardEvent('paste',{clipboardData:d,bubbles:true,cancelable:true}))},t);
+    const pick=async name=>{await page.locator('.note-video').hover();await page.locator('.note-video .note-annotate').click();await page.locator('.orbfin-menu').getByRole('menuitem',{name}).click()};
+    await open('');await pasteText(url+'\n');await is(both,'pasted');await page.waitForFunction(()=>document.querySelector('.note-video img')?.naturalWidth===320);assert.deepEqual(seen,[thumb]);
+    assert.equal(await page.locator('.note-video-words').innerText(),url);
+    await page.locator('.note-video-face').click();await page.locator('.note-video-words').click();assert.deepEqual(await page.evaluate(()=>opened),[url,url]);
+    await keys('Control+z');await is(url,'undo leaves the address');
+    // Only on a line of its own, and not in code.
+    await open('- ');await at(2);await pasteText('https://youtu.be/abcdefghijk?t=5');assert.match(await text(),/^- \[!\[.*\/vi\/abcdefghijk\/.*\?t=5\)$/);
+    for(const [before,n] of [['文 ',2],['```\n\n```',4]]){await open(before);await at(n);await pasteText(url);await is(before.slice(0,n)+url+before.slice(n))}
+    await open('');await pasteText('https://example.com/watch?v=abcdefghijk');await is('https://example.com/watch?v=abcdefghijk');
+    // Delete takes the whole video.
+    await open('前\n\n'+both);await keys('Control+End','Backspace');await is('前\n\n');
+    proved('NOTE-16');
+    await open('前\n\n'+both+'\n\n後');await pick('サムネイルだけ');await is(`前\n\n[![${named}](${thumb})](${url})\n\n後`);assert.equal(await page.locator('.note-video-words').count(),0);
+    await pick('リンクだけ');await is('前\n\n'+url+'\n\n後');assert.equal(await page.locator('.note-video').count(),0);
+    // The menu of the text, in the middle of a sentence and with words of its own.
+    await open(`見る: [**題** \\[1\\]](${url}) と続き`);await page.locator('.note-link').click({button:'right'});await page.locator('.orbfin-menu').getByRole('menuitem',{name:'動画の表示'}).click();await page.locator('.orbfin-menu').getByRole('menuitem',{name:'リンクとサムネイル'}).click();
+    await is(`見る: [![**題** \\[1\\]](${thumb})<br>**題** \\[1\\]](${url}) と続き`);assert.equal(await page.locator('.note-video-words strong').innerText(),'題');
+    await pick('リンクだけ');await is(`見る: [**題** \\[1\\]](${url}) と続き`);
+    await open(`[題 [1]](${url}) 後`);await at(3);await page.locator('.cm-line').click({button:'right'});assert.equal(await page.locator('.orbfin-menu').getByRole('menuitem',{name:'動画の表示'}).count(),0);await keys('Escape');
+    // Pull a corner to change the size. The text keeps it.
+    const pull=async(corner,dx,drop=true)=>{await page.locator('.note-video').hover();const b=await page.locator('.note-grip-'+corner).boundingBox(),x=b.x+6,y=b.y+6;await page.mouse.move(x,y);await page.mouse.down();await page.waitForTimeout(100);await page.mouse.move(x+dx/2,y);await page.mouse.move(x+dx,y);if(drop)await page.mouse.up()};
+    const wide=()=>page.locator('.note-video-face').evaluate(e=>[e.offsetWidth,e.offsetHeight]),big=thumb.replace('mq','maxres');
+    const sized=(src,width,words='題 "a" &amp; b')=>`[<img src="${src}" alt="題 &quot;a&quot; &amp;amp; b" width="${width}"><br>${words}](${url})`;
+    const small=`[![題 "a" &amp; b](${thumb})<br>題 "a" &amp; b](${url})`;
+    await open('前\n\n'+small+'\n\n後');await pull('se',-120);await is('前\n\n'+sized(thumb,200)+'\n\n後');assert.deepEqual(await wide(),[200,113]);
+    assert.deepEqual(await page.evaluate(()=>opened),[],'a pull opens nothing');
+    await keys('Control+z');await is('前\n\n'+small+'\n\n後');
+    await pull('nw',-160);await is('前\n\n'+sized(thumb,480)+'\n\n後','no large picture');await keys('Control+z');
+    await page.unroute('https://i.ytimg.com/**');await page.route('https://i.ytimg.com/**',r=>r.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720"/>'}));
+    await open('前\n\n'+small+'\n\n後');await pull('ne',160);await is('前\n\n'+sized(big,480)+'\n\n後','the large picture');
+    await pull('sw',-80,false);await keys('Escape');await page.mouse.up();await is('前\n\n'+sized(big,480)+'\n\n後','Escape');assert.equal((await wide())[0],480);
+    await pull('se',5000);assert.ok((await wide())[0]<=await page.locator('.cm-line').first().evaluate(e=>e.clientWidth));await keys('Control+z');
+    await pull('se',-5000);assert.equal((await wide())[0],120);await keys('Control+z');
+    await pick('サムネイルだけ');await is(('前\n\n'+sized(big,480)+'\n\n後').replace(/<br>[^\]]*/,''));await pick('リンクとサムネイル');await is('前\n\n'+sized(big,480)+'\n\n後');
+    // An <img> with more than a size is the writer's own.
+    await open(sized(thumb,200).replace(' width',' style="x" width')+'\n\n後');await keys('Control+End');assert.equal(await page.locator('.note-video').count(),0);
+    proved('NOTE-18');
+    // A picture of the writer's own that leads to a video is left alone.
+    await open(`[![絵](a.png)](${url})\n\n後`);await keys('Control+End');assert.equal(await page.locator('.note-video').count(),0);assert.equal(await page.locator('.note-picture').count(),1);
+    // Without the picture there is still a link.
+    await page.unroute('https://i.ytimg.com/**');await page.route('https://i.ytimg.com/**',r=>r.fulfill({status:404,body:''}));
+    await open(`[![題](${thumb.replace('mq','hq')})](${url})\n\n後`);await page.locator('.note-video-words').waitFor();assert.equal(await page.locator('.note-video-words').innerText(),'題');
+    errors.splice(0,errors.length,...errors.filter(e=>!/404/.test(e)));
+    proved('NOTE-17');
     // Two sides change the text at random. Both must end with the same one.
     for(let seed=1;seed<=60;seed++){
       const [a,b]=await page.evaluate(seed=>{
