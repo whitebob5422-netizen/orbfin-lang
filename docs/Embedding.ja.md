@@ -236,7 +236,7 @@ npm run build
 cd integrations/vscode
 npm install
 npm run package
-code --install-extension orbfin-0.14.0.vsix
+code --install-extension orbfin-0.15.0.vsix
 ```
 
 配布サイト(Visual Studio Marketplace)に出すときは、`integrations/vscode/package.json` の `version` を本体にそろえて `CHANGELOG.md` に変更点を書き、main に入れてから GitHub Actions の `vscode` を手動で実行します。最初に一度だけ、配布サイトの発行者 `orbfin` のページにある Trusted Publishing に、このリポジトリと `vscode.yml` を登録します。
@@ -257,7 +257,7 @@ npm run build
 ## 新しい版を npm に出す
 
 1. `package.json` の `version` を上げ、`node build.cjs` を実行して main に入れます。
-2. GitHub で `v0.14.0` のように版と同じ名前のリリースを作ります。`release.yml` がテストを実行し、npm の承認待ちに置きます。
+2. GitHub で `v0.15.0` のように版と同じ名前のリリースを作ります。`release.yml` がテストを実行し、npm の承認待ちに置きます。
 3. npm のサイトで承認すると公開されます。
 
 ライセンスは [MIT](../LICENSE) です。
