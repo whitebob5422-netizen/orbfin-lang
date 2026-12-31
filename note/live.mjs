@@ -3,7 +3,7 @@ import {Decoration,EditorView,ViewPlugin,WidgetType} from '@codemirror/view';
 import {syntaxTree} from '@codemirror/language';
 import {w} from './words.mjs';
 import {inline} from './inline.mjs';
-import {videoAt,videoOf} from './video.mjs';
+import {defaultWidth,resizeVideo,videoAt,videoOf} from './video.mjs';
 import {codeName} from '../dist/orbfin-editor.mjs';
 
 class Dot extends WidgetType {
@@ -52,17 +52,18 @@ class Picture extends WidgetType {
 // A video opens like a link. The button changes how it looks.
 class Video extends WidgetType {
   constructor(video,host){super();Object.assign(this,video);this.host=host}
-  eq(o){return o.mode===this.mode&&o.url===this.url&&o.words===this.words&&o.picture===this.picture}
+  eq(o){return o.mode===this.mode&&o.url===this.url&&o.words===this.words&&o.picture===this.picture&&o.width===this.width}
   toDOM(view) {
     const make=(tag,name)=>{const e=document.createElement(tag);e.className=name;return e};
     const box=make('span','note-video'),face=make('span','note-link note-video-face'),img=document.createElement('img'),words=()=>{const s=make('span','note-link note-video-words');s.dataset.href=this.url;s.title=this.url;s.append(this.words===null?this.url:inline(this.words));return s};
-    face.dataset.href=this.url;face.title=this.url;
+    face.dataset.href=this.url;face.title=this.url;face.style.width=(this.width??defaultWidth)+'px';
     img.alt=this.words??this.url;img.draggable=false;
     img.onload=()=>view.requestMeasure();
     // Without the picture, such as offline, the link is still there.
-    img.onerror=()=>{face.remove();if(this.mode==='thumbnail')box.prepend(words());view.requestMeasure()};
+    img.onerror=()=>{frame.remove();if(this.mode==='thumbnail')box.prepend(words());view.requestMeasure()};
     img.src=this.picture;
-    face.append(img,make('span','note-play'));box.append(face);
+    face.append(img,make('span','note-play'));const frame=make('span','note-video-frame');frame.append(face);box.append(frame);
+    for(const [corner,side] of [['nw',-1],['ne',1],['sw',-1],['se',1]]){const grip=make('span','note-grip note-grip-'+corner);grip.title=w('Pull to change the size');resizeVideo(view,box,face,grip,side);frame.append(grip)}
     if(this.mode==='both')box.append(words());
     const b=make('button','note-annotate');b.type='button';b.textContent=w('Change look');b.setAttribute('aria-haspopup','menu');
     b.onmousedown=e=>{e.preventDefault();e.stopPropagation()};
@@ -71,7 +72,7 @@ class Video extends WidgetType {
     return box;
   }
   get estimatedHeight(){return 200}
-  ignoreEvent(e){return !!e.target.closest?.('.note-annotate')}
+  ignoreEvent(e){return !!e.target.closest?.('.note-annotate,.note-grip')}
 }
 
 class CodeName extends WidgetType {

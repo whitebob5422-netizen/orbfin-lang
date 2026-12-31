@@ -121,6 +121,24 @@ const root=path.join(__dirname,'..'),modules=noteModules();
     await is(`見る: [![**題** \\[1\\]](${thumb})<br>**題** \\[1\\]](${url}) と続き`);assert.equal(await page.locator('.note-video-words strong').innerText(),'題');
     await pick('リンクだけ');await is(`見る: [**題** \\[1\\]](${url}) と続き`);
     await open(`[題 [1]](${url}) 後`);await at(3);await page.locator('.cm-line').click({button:'right'});assert.equal(await page.locator('.orbfin-menu').getByRole('menuitem',{name:'動画の表示'}).count(),0);await keys('Escape');
+    // Pull a corner to change the size. The text keeps it.
+    const pull=async(corner,dx,drop=true)=>{await page.locator('.note-video').hover();const b=await page.locator('.note-grip-'+corner).boundingBox(),x=b.x+6,y=b.y+6;await page.mouse.move(x,y);await page.mouse.down();await page.waitForTimeout(100);await page.mouse.move(x+dx/2,y);await page.mouse.move(x+dx,y);if(drop)await page.mouse.up()};
+    const wide=()=>page.locator('.note-video-face').evaluate(e=>[e.offsetWidth,e.offsetHeight]),big=thumb.replace('mq','maxres');
+    const sized=(src,width,words='題 "a" &amp; b')=>`[<img src="${src}" alt="題 &quot;a&quot; &amp;amp; b" width="${width}"><br>${words}](${url})`;
+    const small=`[![題 "a" &amp; b](${thumb})<br>題 "a" &amp; b](${url})`;
+    await open('前\n\n'+small+'\n\n後');await pull('se',-120);await is('前\n\n'+sized(thumb,200)+'\n\n後');assert.deepEqual(await wide(),[200,113]);
+    assert.deepEqual(await page.evaluate(()=>opened),[],'a pull opens nothing');
+    await keys('Control+z');await is('前\n\n'+small+'\n\n後');
+    await pull('nw',-160);await is('前\n\n'+sized(thumb,480)+'\n\n後','no large picture');await keys('Control+z');
+    await page.unroute('https://i.ytimg.com/**');await page.route('https://i.ytimg.com/**',r=>r.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720"/>'}));
+    await open('前\n\n'+small+'\n\n後');await pull('ne',160);await is('前\n\n'+sized(big,480)+'\n\n後','the large picture');
+    await pull('sw',-80,false);await keys('Escape');await page.mouse.up();await is('前\n\n'+sized(big,480)+'\n\n後','Escape');assert.equal((await wide())[0],480);
+    await pull('se',5000);assert.ok((await wide())[0]<=await page.locator('.cm-line').first().evaluate(e=>e.clientWidth));await keys('Control+z');
+    await pull('se',-5000);assert.equal((await wide())[0],120);await keys('Control+z');
+    await pick('サムネイルだけ');await is(('前\n\n'+sized(big,480)+'\n\n後').replace(/<br>[^\]]*/,''));await pick('リンクとサムネイル');await is('前\n\n'+sized(big,480)+'\n\n後');
+    // An <img> with more than a size is the writer's own.
+    await open(sized(thumb,200).replace(' width',' style="x" width')+'\n\n後');await keys('Control+End');assert.equal(await page.locator('.note-video').count(),0);
+    proved('NOTE-18');
     // A picture of the writer's own that leads to a video is left alone.
     await open(`[![絵](a.png)](${url})\n\n後`);await keys('Control+End');assert.equal(await page.locator('.note-video').count(),0);assert.equal(await page.locator('.note-picture').count(),1);
     // Without the picture there is still a link.

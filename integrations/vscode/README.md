@@ -28,7 +28,7 @@ Open a Markdown file you already have with the book button at the top right, or 
 
 **Add pictures.** Copy a picture and press Ctrl+V in the Orbfin editor, or right-click and choose **Paste**. In the Markdown preview, right-click and choose **Paste a Picture into the Note** or **Insert a Picture…**.
 
-**Show videos.** Paste a YouTube link on an empty line of the Orbfin editor to get its thumbnail, which opens the video. **Change look** on the thumbnail, or **Look of the video** in the right-click menu of a link, switches between link and thumbnail, thumbnail only and link only. It is plain Markdown, so the preview and GitHub show the thumbnail too.
+**Show videos.** Paste a YouTube link on an empty line of the Orbfin editor to get its thumbnail, which opens the video. **Change look** on the thumbnail, or **Look of the video** in the right-click menu of a link, switches between link and thumbnail, thumbnail only and link only. Pull a corner to change the size. It is plain Markdown, so the preview and GitHub show the thumbnail too.
 
 **Annotate pictures.** Press **Annotate this picture** above a picture in your note. Right-click the picture to add notes with leaders, numbers, frames and enlarged details. The picture file itself is never changed.
 

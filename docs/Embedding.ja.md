@@ -128,7 +128,7 @@ const note = createNoteEditor(要素, {
 | `imageURL(name)` | `![](名前)` の画像を表示する URL を返す |
 | `resolve(name)`、`saveImage(file, asset)` | 図と注釈で使う画像。`orbfin/editor` と同じ |
 | `onOpenLink(href)` | リンクが押されたとき。開いてよい宛先かどうかはアプリが確かめる |
-| 動画のリンク | 空の行に YouTube のリンクを貼ると、サムネイルの付いた Markdown になる。右クリックで見せ方を選べる。画像は `i.ytimg.com` から直接読むので、CSP の `img-src` で許可する |
+| 動画のリンク | 空の行に YouTube のリンクを貼ると、サムネイルの付いた Markdown になる。右クリックで見せ方を選べ、角を引いて大きさを変えられる(大きさは `<img width>` で書く)。画像は `i.ytimg.com` から直接読むので、CSP の `img-src` で許可する |
 | `menuItems(view)`、`extensions` | 右クリックの項目と、CodeMirror の拡張を足す |
 | `note.markdown`、`note.setMarkdown(text)` | 今の文章を読む、入れ替える |
 | `note.openInsertMenu()` | カーソルの位置に、図の一覧を出す |

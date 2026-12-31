@@ -24,9 +24,9 @@ const escape=url=>url.replace(/[\\_*~`[\]<>]/g,'\\$&');
 
 /** The video of a Link, Image, Autolink or URL node. words is null for a bare address. */
 export function videoOf(state,node) {
-  const {name,from,to}=node,text=state.sliceDoc(from,to),found=(mode,url,words,picture)=>{
+  const {name,from,to}=node,text=state.sliceDoc(from,to),found=(mode,url,words,picture,width=null)=>{
     url=full(plain(url));
-    return videoId(url)?{from,to,mode,url,words:!words||words===url||words===escape(url)?null:words,picture:picture??thumbnail(url)}:null;
+    return videoId(url)?{from,to,mode,url,words:!words||words===url||words===escape(url)?null:words,picture:picture??thumbnail(url),width}:null;
   };
   // [a [b]](address) is not a link for the parser. Leave its address alone.
   if(name==='URL'&&state.sliceDoc(Math.max(0,from-2),from)==='](')return null;
@@ -38,16 +38,28 @@ export function videoOf(state,node) {
   const inside=state.sliceDoc(marks[0].to,marks[1].from),address=state.sliceDoc(url.from,url.to);
   // ![words](video) is how some note apps show a video.
   if(name==='Image')return node.parent?.name==='Link'?null:found('thumbnail',address,inside);
+  // Markdown has no size for a picture, so one that was resized is an <img>.
+  const sized=inside.match(/^<img\s([^>]*)>(?:<br\s*\/?>(.*))?$/i);
+  if(sized){
+    const {src,alt='',width,...more}=Object.fromEntries([...sized[1].matchAll(/([\w-]+)="([^"]*)"/g)].map(m=>[m[1].toLowerCase(),unquote(m[2])]));
+    if(!isThumbnail(src??'')||!/^[1-9]\d{1,3}$/.test(width??'')||Object.keys(more).length)return null;
+    return found(sized[2]?'both':'thumbnail',address,sized[2]||alt,src,+width);
+  }
   const image=node.getChild('Image');
+  if(/^<img\b/i.test(inside))return null;
   if(!image)return found('link',address,inside);
   // A picture of the writer's own stays as it is.
   const m=inside.match(/^!\[(.*)\]\((\S+)\)(?:<br\s*\/?>(.*))?$/i);
   return m&&isThumbnail(m[2])?found(m[3]?'both':'thumbnail',address,m[3]||m[1],m[2]):null;
 }
-function write({url,words,picture},mode) {
+const quote=s=>s.replace(/[&"<>]/g,c=>({'&':'&amp;','"':'&quot;','<':'&lt;','>':'&gt;'})[c]);
+const unquote=s=>s.replace(/&(amp|quot|lt|gt);/g,(_,n)=>({amp:'&',quot:'"',lt:'<',gt:'>'})[n]);
+export const defaultWidth=320;
+const smallest=120;
+function write({url,words,picture,width},mode) {
   const label=words??escape(url),to=url.replace(/[()]/g,c=>c==='('?'%28':'%29');
   if(mode==='link')return words===null?to:'['+label+']('+to+')';
-  return '[!['+label+']('+picture+')'+(mode==='both'?'<br>'+label:'')+']('+to+')';
+  return '['+(width?'<img src="'+quote(picture)+'" alt="'+quote(words??url)+'" width="'+width+'">':'!['+label+']('+picture+')')+(mode==='both'?'<br>'+label:'')+']('+to+')';
 }
 /** The video at an offset, or the only one of its line. */
 export function videoAt(state,at) {
@@ -59,6 +71,36 @@ export function videoAt(state,at) {
     return false;
   }});
   return all.find(v=>at>=v.from&&at<=v.to)??(all.length===1?all[0]:null);
+}
+// A large picture exists only for some videos. For the others YouTube answers
+// with a small gray one.
+const larger=(url,done)=>{
+  const src='https://i.ytimg.com/vi/'+videoId(url)+'/maxresdefault.jpg',img=new Image();
+  img.onload=()=>done(img.naturalWidth>defaultWidth?src:null);img.onerror=()=>done(null);img.src=src;
+};
+/** Pull a corner of the thumbnail. side is 1 at the right and -1 at the left. */
+export function resizeVideo(view,box,face,grip,side) {
+  grip.onmousedown=e=>{e.preventDefault();e.stopPropagation()};
+  grip.onclick=e=>e.stopPropagation();
+  grip.onpointerdown=e=>{
+    if(e.button!==0)return;
+    e.preventDefault();e.stopPropagation();
+    const video=videoAt(view.state,view.posAtDOM(box)),x=e.clientX,was=face.offsetWidth,style=face.style.width,most=Math.max(smallest,Math.floor(view.contentDOM.querySelector('.cm-line')?.clientWidth??was)),doc=box.ownerDocument;
+    if(!video)return;
+    let width=was,big=null;larger(video.url,src=>{big=src});
+    grip.setPointerCapture(e.pointerId);box.classList.add('note-resizing');
+    const end=keep=>{
+      grip.onpointermove=grip.onpointerup=grip.onpointercancel=grip.onlostpointercapture=null;doc.removeEventListener('keydown',key,true);box.classList.remove('note-resizing');
+      const now=keep&&width!==was&&box.isConnected&&videoAt(view.state,view.posAtDOM(box));
+      if(!now||now.url!==video.url||now.mode==='link'){face.style.width=style;view.requestMeasure();return}
+      const insert=write({...now,width,picture:width>defaultWidth&&/\/mqdefault\./.test(now.picture)?big??now.picture:now.picture},now.mode);
+      view.dispatch({changes:{from:now.from,to:now.to,insert},annotations:isolateHistory.of('full'),userEvent:'input'});
+    };
+    const key=k=>{if(k.key==='Escape'){k.preventDefault();k.stopPropagation();end(false)}};
+    doc.addEventListener('keydown',key,true);
+    grip.onpointermove=m=>{width=Math.round(Math.max(smallest,Math.min(most,was+(m.clientX-x)*side)));face.style.width=width+'px';view.requestMeasure()};
+    grip.onpointerup=()=>end(true);grip.onpointercancel=grip.onlostpointercapture=()=>end(false);
+  };
 }
 /** The three looks, for a menu. */
 export const videoItems=(view,video)=>modes.map(([mode,label])=>({label:w(label),on:mode===video.mode,run(){
