@@ -28,6 +28,8 @@ Open a Markdown file you already have with the book button at the top right, or 
 
 **Add pictures.** Copy a picture and press Ctrl+V in the Orbfin editor, or right-click and choose **Paste**. In the Markdown preview, right-click and choose **Paste a Picture into the Note** or **Insert a Picture…**.
 
+**Show videos.** Paste a YouTube link on an empty line of the Orbfin editor to get its thumbnail, which opens the video. **Change look** on the thumbnail, or **Look of the video** in the right-click menu of a link, switches between link and thumbnail, thumbnail only and link only. It is plain Markdown, so the preview and GitHub show the thumbnail too.
+
 **Annotate pictures.** Press **Annotate this picture** above a picture in your note. Right-click the picture to add notes with leaders, numbers, frames and enlarged details. The picture file itself is never changed.
 
 ![A photograph with notes that point at two of its details](https://raw.githubusercontent.com/whitebob5422-netizen/orbfin-lang/main/integrations/vscode/media/picture.jpg)
@@ -71,7 +73,7 @@ note1: note "Tighten this first" labels photo at=[74.5%,48%]
 
 - Needs VS Code 1.121 or later on a computer. It does not run in the browser version, vscode.dev.
 - Pictures can be PNG, JPEG or WebP. Pictures from outside the workspace are copied to an `images` folder beside the note.
-- The extension itself uses no network. Pictures with an `https://` address in a note are loaded from there.
+- The extension itself uses no network. Pictures with an `https://` address in a note are loaded from there. Thumbnails of videos come from YouTube (`i.ytimg.com`).
 - The Orbfin editor shows HTML and formulas as text.
 - Choose the language of Orbfin, 日本語 or English, with the setting `orbfin.language`. At first it is the language of VS Code. The menus and command names of VS Code itself always follow VS Code.
 - Turn off the links above figures with the setting `orbfin.codeLens`.
