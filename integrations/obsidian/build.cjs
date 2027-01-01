@@ -15,7 +15,7 @@ const {metafile}=esbuild.buildSync({
   // Obsidian provides these. A second CodeMirror would not work with its editor.
   external:['obsidian','@codemirror/state','@codemirror/view','@codemirror/commands','@codemirror/language'],
   // Tests keep the packages in a folder of their own and name it in NODE_PATH.
-  nodePaths:(process.env.NODE_PATH??'').split(path.delimiter).filter(Boolean),
+  nodePaths:[from('node_modules'),...(process.env.NODE_PATH??'').split(path.delimiter).filter(Boolean)],
   logLevel:'warning'
 });
 // The licenses of everything inside, since only three files are installed.
