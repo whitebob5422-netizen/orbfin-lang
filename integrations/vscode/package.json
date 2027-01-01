@@ -3,7 +3,7 @@
   "displayName": "%displayName%",
   "description": "%description%",
   "license": "MIT",
-  "version": "0.14.0",
+  "version": "0.15.0",
   "publisher": "orbfin",
   "icon": "media/icon.png",
   "galleryBanner": {"color": "#f4f7ff", "theme": "light"},
@@ -270,7 +270,7 @@
   "devDependencies": {
     "@codemirror/autocomplete": "6.20.4", "@codemirror/commands": "6.11.2", "@codemirror/lang-javascript": "6.2.5", "@codemirror/lang-json": "6.0.2", "@codemirror/lang-markdown": "6.5.3",
     "@codemirror/lang-python": "6.2.1", "@codemirror/lang-yaml": "6.1.4", "@codemirror/language": "6.13.1", "@codemirror/legacy-modes": "6.5.5", "@codemirror/search": "6.7.3",
-    "@codemirror/state": "6.7.6", "@codemirror/view": "6.44.5", "@lezer/highlight": "1.2.5", "@vscode/vsce": "4.1.1", "@vscode/web-editors": "0.0.2-189", "esbuild": "0.28.2", "mermaid": "13.0.0"
+    "@codemirror/state": "6.7.6", "@codemirror/view": "6.44.5", "@lezer/highlight": "1.2.5", "@lezer/markdown": "1.8.3", "@vscode/vsce": "4.1.1", "@vscode/web-editors": "0.0.2-189", "esbuild": "0.28.2", "mermaid": "13.0.0"
   },
   "files": ["extension.cjs", "src/*.cjs", "src/preview.css", "lib", "l10n", "media", "sample", "syntaxes", "package.nls*.json", "README.md", "README.ja.md", "CHANGELOG.md", "LICENSE"]
 }

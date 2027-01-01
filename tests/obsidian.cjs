@@ -24,7 +24,7 @@ const mermaid=path.resolve(path.dirname(install(wanted).file),'../..');
   }
   const obsidian={Plugin,PluginSettingTab:class{constructor(app){this.app=app}},Setting:class{},Notice:class{},MarkdownRenderChild:class{},getLanguage:()=>'ja',normalizePath:s=>s,editorInfoField:{},editorLivePreviewField:{}};
   const load=Module._load;
-  Module._load=(name,...rest)=>name==='obsidian'?obsidian:/^@codemirror\/(state|view|commands)$/.test(name)?load(path.join(modules,name),...rest):load(name,...rest);
+  Module._load=(name,...rest)=>name==='obsidian'?obsidian:/^@codemirror\/(state|view|commands|language)$/.test(name)?load(path.join(modules,name),...rest):load(name,...rest);
   const Main=require(path.join(out,'main.js')).default;
   globalThis.activeDocument={body:{classList:{contains:()=>false}}};
   const plugin=new Main();await plugin.onload();
@@ -34,6 +34,20 @@ const mermaid=path.resolve(path.dirname(install(wanted).file),'../..');
   assert.deepEqual(tab.getSettingDefinitions().map(d=>[typeof d.name,d.control.type,d.control.key]),[['string','toggle','mermaid']]);
   await tab.setControlValue('mermaid',false);assert.deepEqual(set,[false]);delete got.tab;
   proved('OBSIDIAN-01');
+  // The menu of a link to a video.
+  const {EditorState}=require(path.join(modules,'@codemirror/state')),address='https://youtu.be/abcdefghijk';
+  class Menu {
+    items=[];addSeparator(){}
+    addItem(f){const i={setTitle:t=>(i.title=t,i),setIcon:()=>i,setSection:()=>i,setChecked:on=>(i.on=on,i),onClick:run=>(i.run=run,i),setSubmenu:()=>i.sub=new Menu()};f(i);this.items.push(i)}
+  }
+  plugin.pictureAt=()=>null;plugin.insertOptions=()=>({locale:'ja'});
+  const cm={state:EditorState.create({doc:address}),focus(){},dispatch(t){this.state=this.state.update(t).state}},menu=new Menu();
+  plugin.fillMenu(menu,{cm});const looks=menu.items.find(i=>i.title==='動画の表示').sub.items;
+  assert.deepEqual(looks.map(i=>[i.title,!!i.on]),[['リンクとサムネイル',false],['サムネイルだけ',false],['リンクだけ',true]]);
+  looks[1].run();assert.match(cm.state.doc.toString(),/^\[!\[.*\]\(https:\/\/i\.ytimg\.com\/vi\/abcdefghijk\/mqdefault\.jpg\)\]\(https:\/\/youtu\.be\/abcdefghijk\)$/);
+  assert.match(fs.readFileSync(path.join(out,'styles.css'),'utf8'),/\.note-grip-se\{/);
+  const other=new Menu();plugin.fillMenu(other,{cm:{state:EditorState.create({doc:'文'})}});assert.ok(!other.items.some(i=>i.title==='動画の表示'));
+  proved('OBSIDIAN-03');
   // The same plugin as a repository of its own, with Orbfin from a package.
   const own=path.join(out,'own'),built=path.join(out,'built');
   execFileSync(process.execPath,[path.join(dir,'standalone.cjs'),own],{stdio:'ignore'});

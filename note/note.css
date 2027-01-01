@@ -46,9 +46,11 @@
 .note-picture{display:inline-block;position:relative;max-width:100%;text-indent:0;vertical-align:bottom}
 .note-picture img{display:block;max-width:100%;max-height:70vh}
 .note-picture.note-missing{padding:6px 12px;border:1px dashed var(--note-line);border-radius:6px;color:var(--note-muted)}
+
+/* Videos. The Obsidian plugin takes this part. */
+:where(.cm-editor:not(.orbfin-note)) .note-video{--note-font:inherit;--note-paper:light-dark(#fff,#1b1d24);--note-code:light-dark(#f3f4f7,#252833);--note-link:light-dark(#1240e0,#8ea6ff);--note-accent:#2152d9;--note-on-accent:#fff}
 .note-annotate{position:absolute;right:8px;top:8px;padding:4px 12px;border:0;border-radius:4px;background:var(--note-accent);color:var(--note-on-accent);font:13px/1.6 var(--note-font);cursor:pointer;opacity:0}
 :is(.note-picture,.note-video):hover .note-annotate,.note-annotate:focus-visible{opacity:1}
-
 .note-video{display:inline-block;position:relative;max-width:100%;text-indent:0;vertical-align:bottom}
 .note-video-face{display:block;position:relative;max-width:100%;aspect-ratio:16/9;border-radius:8px;overflow:hidden;background:var(--note-code)}
 .note-video img{display:block;width:100%;height:100%;object-fit:cover}
@@ -61,6 +63,7 @@
 .note-video-words{display:block;width:fit-content;max-width:100%;overflow-wrap:anywhere}
 .note-play{position:absolute;left:50%;top:50%;width:56px;height:40px;margin:-20px 0 0 -28px;border-radius:10px;background:#000b}
 .note-play::after{content:"";position:absolute;left:21px;top:11px;border:solid transparent;border-width:9px 0 9px 16px;border-left-color:#fff}
+/* End of videos. */
 
 /* Padding, not margin: CodeMirror measures the box. */
 .note-table{position:relative;width:fit-content;max-width:100%;padding:8px 26px 26px 2px;box-sizing:border-box;line-height:1.6}
