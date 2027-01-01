@@ -42,6 +42,10 @@
       "types": "./types/note.d.ts",
       "default": "./note/index.mjs"
     },
+    "./video": {
+      "types": "./types/video.d.ts",
+      "default": "./note/video.mjs"
+    },
     "./note.css": "./note/note.css",
     "./node": {
       "types": "./types/node.d.ts",
@@ -88,7 +92,8 @@
     "@codemirror/search": "^6.0.0",
     "@codemirror/state": "^6.0.0",
     "@codemirror/view": "^6.0.0",
-    "@lezer/highlight": "^1.0.0"
+    "@lezer/highlight": "^1.0.0",
+    "@lezer/markdown": "^1.0.0"
   },
   "peerDependenciesMeta": {
     "@codemirror/autocomplete": {"optional": true},
@@ -103,7 +108,8 @@
     "@codemirror/search": {"optional": true},
     "@codemirror/state": {"optional": true},
     "@codemirror/view": {"optional": true},
-    "@lezer/highlight": {"optional": true}
+    "@lezer/highlight": {"optional": true},
+    "@lezer/markdown": {"optional": true}
   },
   "sideEffects": [
     "./dist/*.js",

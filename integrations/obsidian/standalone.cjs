@@ -9,10 +9,13 @@ const from=(...p)=>path.join(__dirname,...p),write=(f,text)=>{const to=path.join
 const manifest=require('./manifest.json'),own=require('./package.json'),{version}=require('../../package.json');
 for(const f of ['README.md','README.ja.md','manifest.json','build.cjs','src/styles.css'])write(f,fs.readFileSync(from(f)));
 write('LICENSE',fs.readFileSync(from('../../LICENSE')));
-const code=fs.readFileSync(from('src/main.js'),'utf8'),inside="'../../../dist/orbfin-editor.mjs'";
-if(!code.includes(inside))throw Error('src/main.js no longer imports '+inside);
-write('src/main.js',code.replace(inside,"'orbfin/editor'"));
-write('package.json',JSON.stringify({...own,private:undefined,description:manifest.description,repository:{type:'git',url:'git+https://github.com/whitebob5422-netizen/orbfin-obsidian.git'},dependencies:{...own.dependencies,orbfin:version},devDependencies:{...own.devDependencies,'@codemirror/commands':'^6.0.0','@codemirror/state':'^6.0.0','@codemirror/view':'^6.0.0',obsidian:'latest'},private:true},null,2)+'\n');
+let code=fs.readFileSync(from('src/main.js'),'utf8');
+for(const [inside,name] of [["'../../../dist/orbfin-editor.mjs'","'orbfin/editor'"],["'../../../note/video.mjs'","'orbfin/video'"]]){
+  if(!code.includes(inside))throw Error('src/main.js no longer imports '+inside);
+  code=code.replace(inside,name);
+}
+write('src/main.js',code);
+write('package.json',JSON.stringify({...own,private:undefined,description:manifest.description,repository:{type:'git',url:'git+https://github.com/whitebob5422-netizen/orbfin-obsidian.git'},dependencies:{...own.dependencies,orbfin:version},devDependencies:{...own.devDependencies,'@codemirror/commands':'^6.0.0','@codemirror/language':'^6.0.0','@codemirror/state':'^6.0.0','@codemirror/view':'^6.0.0',obsidian:'latest'},private:true},null,2)+'\n');
 write('versions.json',JSON.stringify({[manifest.version]:manifest.minAppVersion},null,2)+'\n');
 write('.gitignore','node_modules/\nplugin/\n');
 write('.github/workflows/release.yml',`name: release

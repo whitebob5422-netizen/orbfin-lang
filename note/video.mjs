@@ -1,10 +1,15 @@
 // Links to videos: as a link, as a thumbnail, or both. All three are plain
-// Markdown, so other viewers show the same.
+// Markdown, so other viewers show the same. The note editor uses this file, and
+// videoLinks() adds the same to another editor made with CodeMirror 6.
+import {EditorView,ViewPlugin,WidgetType,Decoration} from '@codemirror/view';
 import {isolateHistory} from '@codemirror/commands';
 import {syntaxTree} from '@codemirror/language';
-import {w} from './words.mjs';
+import {GFM,parser} from '@lezer/markdown';
+import {inline} from './inline.mjs';
+import {setWords,w} from './words.mjs';
+import {openMenu} from '../dist/orbfin-editor.mjs';
 
-export const modes=[['both','Link and thumbnail'],['thumbnail','Thumbnail only'],['link','Link only']];
+const modes=[['both','Link and thumbnail'],['thumbnail','Thumbnail only'],['link','Link only']];
 const plain=raw=>raw.replace(/^<|>$/g,'');
 const full=url=>/^www\./i.test(url)?'https://'+url:url;
 /** The id of a YouTube video, or null for any other address. */
@@ -54,22 +59,37 @@ export function videoOf(state,node) {
 }
 const quote=s=>s.replace(/[&"<>]/g,c=>({'&':'&amp;','"':'&quot;','<':'&lt;','>':'&gt;'})[c]);
 const unquote=s=>s.replace(/&(amp|quot|lt|gt);/g,(_,n)=>({amp:'&',quot:'"',lt:'<',gt:'>'})[n]);
-export const defaultWidth=320;
+const defaultWidth=320;
 const smallest=120;
 function write({url,words,picture,width},mode) {
   const label=words??escape(url),to=url.replace(/[()]/g,c=>c==='('?'%28':'%29');
   if(mode==='link')return words===null?to:'['+label+']('+to+')';
   return '['+(width?'<img src="'+quote(picture)+'" alt="'+quote(words??url)+'" width="'+width+'">':'!['+label+']('+picture+')')+(mode==='both'?'<br>'+label:'')+']('+to+')';
 }
-/** The video at an offset, or the only one of its line. */
-export function videoAt(state,at) {
-  const line=state.doc.lineAt(at),all=[];
-  syntaxTree(state).iterate({from:line.from,to:line.to,enter(n){
-    if(!/^(Link|Image|Autolink|URL)$/.test(n.name))return;
-    const video=videoOf(state,n.node);
-    if(video)all.push(video);
+// Editors name the parts of their text in their own way. A line is read by
+// itself, so that only code has to be told from text.
+const markdown=parser.configure(GFM);
+const code=/^(FencedCode|CodeBlock|HTMLBlock|CommentBlock|Frontmatter)|codeblock|frontmatter|math/i;
+function inCode(state,line) {
+  const at=line.from+line.text.search(/\S|$/);let found=false;
+  // Obsidian marks an empty line of code with a node of no length, which only iterate() finds.
+  syntaxTree(state).iterate({from:at,to:at,enter(n){found||=code.test(n.name);return !found}});
+  return found;
+}
+function videosIn(state,line) {
+  if(!/youtu/i.test(line.text)||inCode(state,line))return [];
+  const indent=line.text.search(/\S/),text=line.text.slice(indent),start=line.from+indent,all=[];
+  markdown.parse(text).iterate({enter({name,node}){
+    if(!/^(Link|Image|Autolink|URL)$/.test(name))return;
+    const video=videoOf({sliceDoc:(a,b)=>text.slice(a,b)},node);
+    if(video)all.push({...video,from:start+video.from,to:start+video.to,embed:name==='Image'});
     return false;
   }});
+  return all;
+}
+/** The video at an offset, or the only one of its line. */
+export function videoAt(state,at) {
+  const all=videosIn(state,state.doc.lineAt(at));
   return all.find(v=>at>=v.from&&at<=v.to)??(all.length===1?all[0]:null);
 }
 // A large picture exists only for some videos. For the others YouTube answers
@@ -78,8 +98,8 @@ const larger=(url,done)=>{
   const src='https://i.ytimg.com/vi/'+videoId(url)+'/maxresdefault.jpg',img=new Image();
   img.onload=()=>done(img.naturalWidth>defaultWidth?src:null);img.onerror=()=>done(null);img.src=src;
 };
-/** Pull a corner of the thumbnail. side is 1 at the right and -1 at the left. */
-export function resizeVideo(view,box,face,grip,side) {
+// Pull a corner of the thumbnail. side is 1 at the right and -1 at the left.
+function resizeVideo(view,box,face,grip,side) {
   grip.onmousedown=e=>{e.preventDefault();e.stopPropagation()};
   grip.onclick=e=>e.stopPropagation();
   grip.onpointerdown=e=>{
@@ -111,14 +131,73 @@ export const videoItems=(view,video)=>modes.map(([mode,label])=>({label:w(label)
   view.dispatch({changes:{from:now.from,to:now.to,insert},selection:{anchor:now.from+insert.length},annotations:isolateHistory.of('full'),userEvent:'input'});
   view.focus();
 }}));
+// A video opens like a link. The button changes how it looks.
+export class Video extends WidgetType {
+  constructor(video,menu){super();Object.assign(this,video);this.menu=menu}
+  eq(o){return o.mode===this.mode&&o.url===this.url&&o.words===this.words&&o.picture===this.picture&&o.width===this.width}
+  toDOM(view) {
+    const doc=view.dom.ownerDocument,make=(tag,name)=>{const e=doc.createElement(tag);e.className=name;return e};
+    const box=make('span','note-video'),face=make('span','note-link note-video-face'),img=doc.createElement('img'),words=()=>{const s=make('span','note-link note-video-words');s.dataset.href=this.url;s.title=this.url;s.append(this.words===null?this.url:inline(this.words));return s};
+    face.dataset.href=this.url;face.title=this.url;face.style.width=(this.width??defaultWidth)+'px';
+    img.alt=this.words??this.url;img.draggable=false;
+    img.onload=()=>view.requestMeasure();
+    // Without the picture, such as offline, the link is still there.
+    img.onerror=()=>{frame.remove();if(this.mode==='thumbnail')box.prepend(words());view.requestMeasure()};
+    img.src=this.picture;
+    face.append(img,make('span','note-play'));const frame=make('span','note-video-frame');frame.append(face);box.append(frame);
+    for(const [corner,side] of [['nw',-1],['ne',1],['sw',-1],['se',1]]){const grip=make('span','note-grip note-grip-'+corner);grip.title=w('Pull to change the size');resizeVideo(view,box,face,grip,side);frame.append(grip)}
+    if(this.mode==='both')box.append(words());
+    const b=make('button','note-annotate');b.type='button';b.textContent=w('Change look');b.setAttribute('aria-haspopup','menu');
+    b.onmousedown=e=>{e.preventDefault();e.stopPropagation()};
+    b.onclick=e=>{e.stopPropagation();const video=videoAt(view.state,view.posAtDOM(box)),r=b.getBoundingClientRect();if(video)this.menu(view,video,r.left,r.bottom+4)};
+    box.append(b);
+    return box;
+  }
+  get estimatedHeight(){return 200}
+  ignoreEvent(e){return !!e.target.closest?.('.note-annotate,.note-grip')}
+}
 /** An address pasted on a line of its own gets its thumbnail. Undo brings back the address. */
 export function pasteVideo(view,text) {
   const url=text.trim(),{state}=view,r=state.selection.main,line=state.doc.lineAt(r.head);
   if(/\s/.test(url)||!videoId(url)||!r.empty||state.selection.ranges.length>1||state.readOnly)return false;
   if(state.sliceDoc(r.head,line.to).trim()||!/^\s*(?:>\s?|(?:[-*+]|\d+[.)])\s+(?:\[[ xX]\]\s)?)*$/.test(state.sliceDoc(line.from,r.head)))return false;
-  for(let n=syntaxTree(state).resolveInner(r.head,-1);n;n=n.parent)if(/^(FencedCode|CodeBlock|HTMLBlock|CommentBlock|Frontmatter)/i.test(n.name))return false;
+  if(inCode(state,line))return false;
   const step=(to,insert)=>view.dispatch({changes:{from:r.head,to,insert},selection:{anchor:r.head+insert.length},annotations:isolateHistory.of('full'),userEvent:'input.paste',scrollIntoView:true});
   step(r.head,url);
   step(r.head+url.length,write({url:full(url),words:null,picture:thumbnail(url)},'both'));
   return true;
+}
+/** The same for another editor. options: see types/video.d.ts. */
+export function videoLinks(options={}) {
+  const locale=/^ja\b/i.test(options.locale??'')?'ja':'en',active=state=>options.active?.(state)??true;
+  setWords(locale);
+  const menu=(view,video,x,y)=>openMenu(videoItems(view,video),{x,y,locale,theme:options.theme,document:view.dom.ownerDocument,onClose:()=>view.focus()});
+  const draw=view=>{
+    const out=[];
+    if(active(view.state))for(const {from,to} of view.visibleRanges)for(let at=from;at<=to;){
+      const line=view.state.doc.lineAt(at);at=line.to+1;
+      // ![words](video) belongs to the host, which may play it in the note.
+      for(const v of videosIn(view.state,line))if(v.mode!=='link'&&!v.embed)out.push(Decoration.replace({widget:new Video(v,menu)}).range(v.from,v.to));
+    }
+    return Decoration.set(out,true);
+  };
+  return ViewPlugin.fromClass(class {
+    constructor(view){this.deco=draw(view)}
+    update(u){if(u.docChanged||u.viewportChanged||active(u.state)!==active(u.startState)||syntaxTree(u.state)!==syntaxTree(u.startState))this.deco=draw(u.view)}
+  },{
+    decorations:p=>p.deco,provide:p=>EditorView.atomicRanges.of(v=>v.plugin(p)?.deco??Decoration.none),
+    eventHandlers:{
+      paste(e,view) {
+        if(!active(view.state)||e.clipboardData?.files.length||!pasteVideo(view,e.clipboardData?.getData('text/plain')??''))return false;
+        e.preventDefault();return true;
+      },
+      mousedown(e,view) {
+        const link=e.button===0&&e.target.closest?.('.note-video .note-link');
+        if(!link)return false;
+        e.preventDefault();
+        options.onOpenLink?options.onOpenLink(link.dataset.href):view.dom.ownerDocument.defaultView.open(link.dataset.href,'_blank','noopener');
+        return true;
+      }
+    }
+  });
 }

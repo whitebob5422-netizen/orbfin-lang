@@ -8,7 +8,7 @@ const {chromium}=require('playwright');
 const root=path.join(__dirname,'..'),modules=noteModules();
 (async()=>{
   const out=path.join(fs.mkdtempSync(path.join(os.tmpdir(),'orbfin-note-')),'note.js');
-  require(path.join(modules,'esbuild')).buildSync({stdin:{contents:"import {createNoteEditor} from './note/index.mjs';import {Sync} from './integrations/vscode/src/sync.js';Object.assign(window,{createNoteEditor,Sync});",resolveDir:root},outfile:out,bundle:true,format:'iife',nodePaths:[modules],logLevel:'warning'});
+  require(path.join(modules,'esbuild')).buildSync({stdin:{contents:"import {createNoteEditor} from './note/index.mjs';import * as video from './note/video.mjs';import {EditorView} from '@codemirror/view';import {history,historyKeymap} from '@codemirror/commands';import {keymap} from '@codemirror/view';import {Sync} from './integrations/vscode/src/sync.js';Object.assign(window,{createNoteEditor,Sync,video,EditorView,base:[history(),keymap.of(historyKeymap)]});",resolveDir:root},outfile:out,bundle:true,format:'iife',nodePaths:[modules],logLevel:'warning'});
   const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined}),errors=[];
   try{
     const page=await browser.newPage({viewport:{width:1000,height:900}});page.setDefaultTimeout(5000);
@@ -146,6 +146,18 @@ const root=path.join(__dirname,'..'),modules=noteModules();
     await open(`[![題](${thumb.replace('mq','hq')})](${url})\n\n後`);await page.locator('.note-video-words').waitFor();assert.equal(await page.locator('.note-video-words').innerText(),'題');
     errors.splice(0,errors.length,...errors.filter(e=>!/404/.test(e)));
     proved('NOTE-17');
+    // The same in another editor, which does not know Markdown.
+    await page.unroute('https://i.ytimg.com/**');await page.route('https://i.ytimg.com/**',r=>r.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720"/>'}));
+    await page.evaluate(()=>{note.destroy();window.opened=[];window.live=true;window.cm=new EditorView({parent:document.querySelector('main'),extensions:[base,video.videoLinks({locale:'ja',active:()=>live,onOpenLink:h=>opened.push(h)})]});cm.focus()});
+    const plainText=()=>page.evaluate(()=>cm.state.doc.toString()),put=t=>page.evaluate(t=>cm.dispatch({changes:{from:0,to:cm.state.doc.length,insert:t},selection:{anchor:t.length}}),t);
+    await pasteText(url);assert.equal(await plainText(),both);await page.locator('.note-video-face').click();assert.deepEqual(await page.evaluate(()=>opened),[url]);
+    await pick('サムネイルだけ');assert.equal(await plainText(),`[![${named}](${thumb})](${url})`);await pull('se',-120);assert.match(await plainText(),/width="200"/);
+    await keys('Control+z','Control+z');assert.equal(await plainText(),both);await keys('Control+z');assert.equal(await plainText(),url);
+    assert.deepEqual(await page.evaluate(()=>{const v=video.videoAt(cm.state,3);video.videoItems(cm,v)[0].run();return [v.mode,v.words]}),['link',null]);assert.equal(await plainText(),both);
+    await put('    - ');await pasteText(url);assert.equal(await plainText(),'    - '+both);assert.equal(await page.locator('.note-video').count(),1);
+    await put(`![題](${url})`);assert.equal(await page.locator('.note-video').count(),0,'the host plays these');
+    await page.evaluate(()=>{live=false});await put('');await pasteText(url);assert.equal(await page.locator('.note-video').count(),0);
+    await page.evaluate(()=>cm.destroy());proved('NOTE-19');
     // Two sides change the text at random. Both must end with the same one.
     for(let seed=1;seed<=60;seed++){
       const [a,b]=await page.evaluate(seed=>{

@@ -105,7 +105,7 @@ new view.EditorView({ parent, doc: ノート, extensions: [commands.history(), f
 CodeMirror 6 のパッケージを部品として使います。アプリに次を入れ、esbuild や Vite などでまとめてください。
 
 ```sh
-npm install @codemirror/{autocomplete,commands,lang-javascript,lang-json,lang-markdown,lang-python,lang-yaml,language,legacy-modes,search,state,view} @lezer/highlight
+npm install @codemirror/{autocomplete,commands,lang-javascript,lang-json,lang-markdown,lang-python,lang-yaml,language,legacy-modes,search,state,view} @lezer/{highlight,markdown}
 ```
 
 ```js
@@ -135,6 +135,16 @@ const note = createNoteEditor(要素, {
 | `note.view` | CodeMirror の `EditorView` |
 
 色と文字は、`note/note.css` の先頭にある `--note-` で始まる変数で変えます。HTML と数式は文字のまま表示します。引用と箇条書きの中の表も、記号のまま書きます。[VS Code の拡張機能](../integrations/vscode)のエディタは、この部品で作っています。
+
+CodeMirror 6 のエディタがすでにあるアプリには、動画のサムネイルだけを足せます。`@codemirror/commands`、`language`、`state`、`view` と `@lezer/markdown` を使い、見た目は `orbfin/note.css` と `orbfin/editor.css` です。
+
+```js
+import { videoLinks } from 'orbfin/video'
+
+extensions: [videoLinks({ locale: 'ja', onOpenLink: href => 開く(href) })]
+```
+
+右クリックのメニューには、`videoAt(view.state, 位置)` で見つけた動画を `videoItems(view, 動画)` に渡すと、見せ方の項目を足せます。
 
 ### 表示済みの HTML に組み込む
 
