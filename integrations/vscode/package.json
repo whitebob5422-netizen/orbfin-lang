@@ -3,7 +3,7 @@
   "displayName": "%displayName%",
   "description": "%description%",
   "license": "MIT",
-  "version": "0.15.0",
+  "version": "0.16.0",
   "publisher": "orbfin",
   "icon": "media/icon.png",
   "galleryBanner": {"color": "#f4f7ff", "theme": "light"},
