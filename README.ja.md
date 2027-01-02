@@ -1,4 +1,4 @@
-# Orbfin 0.15.0
+# Orbfin 0.16.0
 
 **Markdown を書きながら、Mermaid の図をマウスで組み立てるエディタです。**
 

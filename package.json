@@ -1,6 +1,6 @@
 {
   "name": "orbfin",
-  "version": "0.15.0",
+  "version": "0.16.0",
   "description": "Write Markdown in its finished look. Build and edit Mermaid diagrams with the mouse, and add shapes, pictures and annotations. Everything stays text.",
   "license": "MIT",
   "main": "./dist/orbfin.cjs",

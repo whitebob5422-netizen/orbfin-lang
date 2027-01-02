@@ -1,4 +1,4 @@
-# Orbfin 0.15.0 quickstart
+# Orbfin 0.16.0 quickstart
 
 Orbfin turns text into a diagram and a structured description of that diagram. You can start with a group of shapes and let Orbfin calculate their sizes and positions. Install it with `npm install orbfin`. The license is [MIT](../LICENSE).
 
