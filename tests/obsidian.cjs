@@ -22,7 +22,7 @@ const mermaid=path.resolve(path.dirname(install(wanted).file),'../..');
     registerEvent(name){got.events.push(name)}
     registerDomEvent(){} addSettingTab(t){got.tabs++;Object.defineProperty(got,'tab',{value:t,configurable:true})}
   }
-  const obsidian={Plugin,PluginSettingTab:class{constructor(app){this.app=app}},Setting:class{},Notice:class{},MarkdownRenderChild:class{},getLanguage:()=>'ja',normalizePath:s=>s,editorInfoField:{},editorLivePreviewField:{}};
+  const icons={},obsidian={Plugin,PluginSettingTab:class{constructor(app){this.app=app}},Setting:class{},Notice:class{},MarkdownRenderChild:class{},addIcon:(id,svg)=>{icons[id]=svg},getLanguage:()=>'ja',normalizePath:s=>s,editorInfoField:{},editorLivePreviewField:{}};
   const load=Module._load;
   Module._load=(name,...rest)=>name==='obsidian'?obsidian:/^@codemirror\/(state|view|commands|language)$/.test(name)?load(path.join(modules,name),...rest):load(name,...rest);
   const Main=require(path.join(out,'main.js')).default;
@@ -38,12 +38,14 @@ const mermaid=path.resolve(path.dirname(install(wanted).file),'../..');
   const {EditorState}=require(path.join(modules,'@codemirror/state')),address='https://youtu.be/abcdefghijk';
   class Menu {
     items=[];addSeparator(){}
-    addItem(f){const i={setTitle:t=>(i.title=t,i),setIcon:()=>i,setSection:()=>i,setChecked:on=>(i.on=on,i),onClick:run=>(i.run=run,i),setSubmenu:()=>i.sub=new Menu()};f(i);this.items.push(i)}
+    addItem(f){const i={setTitle:t=>(i.title=t,i),setIcon:name=>(i.icon=name,i),setSection:()=>i,setChecked:on=>(i.on=on,i),onClick:run=>(i.run=run,i),setSubmenu:()=>i.sub=new Menu()};f(i);this.items.push(i)}
   }
   plugin.pictureAt=()=>null;plugin.insertOptions=()=>({locale:'ja'});
   const cm={state:EditorState.create({doc:address}),focus(){},dispatch(t){this.state=this.state.update(t).state}},menu=new Menu();
   plugin.fillMenu(menu,{cm});const looks=menu.items.find(i=>i.title==='動画の表示').sub.items;
   assert.deepEqual(looks.map(i=>[i.title,!!i.on]),[['リンクとサムネイル',false],['サムネイルだけ',false],['リンクだけ',true]]);
+  assert.match(icons[menu.items.find(i=>i.title==='図を挿入').icon]??'',/^<path fill="currentColor" stroke="none" d="M[^"]+Z"\/>$/);
+  proved('OBSIDIAN-04');
   looks[1].run();assert.match(cm.state.doc.toString(),/^\[!\[.*\]\(https:\/\/i\.ytimg\.com\/vi\/abcdefghijk\/mqdefault\.jpg\)\]\(https:\/\/youtu\.be\/abcdefghijk\)$/);
   assert.match(fs.readFileSync(path.join(out,'styles.css'),'utf8'),/\.note-grip-se\{/);
   const other=new Menu();plugin.fillMenu(other,{cm:{state:EditorState.create({doc:'文'})}});assert.ok(!other.items.some(i=>i.title==='動画の表示'));
